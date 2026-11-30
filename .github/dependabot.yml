@@ -24,8 +24,16 @@ updates:
     open-pull-requests-limit: 10
     # TypeScript закреплён на 6.x: typescript-eslint 8 требует
     # peer typescript <6.1.0 (см. AGENTS.md).
+    # eslint 10 пока не поддержан eslint-plugin-react 7.x (peer <10),
+    # async-storage обновляется только вместе с Expo SDK.
     ignore:
       - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@react-native-async-storage/async-storage"
         update-types: ["version-update:semver-major"]
     groups:
       npm-minor:
