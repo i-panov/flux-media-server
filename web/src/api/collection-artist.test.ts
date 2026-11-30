@@ -9,13 +9,26 @@ function jsonResponse(body: unknown, status = 200): Response {
 	});
 }
 
+function collectionResponse(): Response {
+	return jsonResponse({
+		id: 2,
+		user_id: 1,
+		name: "Collection 2",
+		type: "video",
+		parent_id: null,
+		created_at: "2026-01-01T00:00:00Z",
+		updated_at: "2026-01-01T00:00:00Z",
+		deleted_at: null,
+	});
+}
+
 afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
 describe("moveCollection", () => {
 	it("отправляет parent_id явно, включая null для корня", async () => {
-		const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 2 }));
+		const fetchMock = vi.fn().mockResolvedValue(collectionResponse());
 		vi.stubGlobal("fetch", fetchMock);
 
 		await moveCollection(2, null);
@@ -29,7 +42,7 @@ describe("moveCollection", () => {
 	});
 
 	it("переезд под родителя шлёт его id", async () => {
-		const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 2 }));
+		const fetchMock = vi.fn().mockResolvedValue(collectionResponse());
 		vi.stubGlobal("fetch", fetchMock);
 
 		await moveCollection(2, 1);

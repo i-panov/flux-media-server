@@ -73,9 +73,9 @@ func InitDB(path string, debug ...bool) (*gorm.DB, error) {
 	})
 	db, err := gorm.Open(sqlite.New(sqlite.Config{
 		DriverName: fluxDriverName,
-	// 15s busy_timeout: при одном писателе (BEGIN IMMEDIATE) параллельные
-	// загрузки/транскод/скан чаще ждут, чем падают; 5s давали 500 клиенту.
-		DSN:        path + "?_journal=WAL&_busy_timeout=15000&_foreign_keys=on&_synchronous=NORMAL&_cache_size=-8000&_txlock=immediate",
+		// 15s busy_timeout: при одном писателе (BEGIN IMMEDIATE) параллельные
+		// загрузки/транскод/скан чаще ждут, чем падают; 5s давали 500 клиенту.
+		DSN: path + "?_journal=WAL&_busy_timeout=15000&_foreign_keys=on&_synchronous=NORMAL&_cache_size=-8000&_txlock=immediate",
 	}), &gorm.Config{
 		Logger: gormLogger,
 	})
@@ -1358,6 +1358,9 @@ func dropColumnIfExists(db *gorm.DB, table, column string) error {
 	}
 
 	log.Printf("migration: dropping column %s.%s", table, column)
+	// table и column — константы миграций, не пользовательский ввод;
+	// идентификаторы DDL нельзя параметризовать плейсхолдерами.
+	// nosemgrep: string-formatted-query
 	return db.Exec("ALTER TABLE " + table + " DROP COLUMN " + column).Error
 }
 
@@ -1382,6 +1385,9 @@ func dropIndexesOnColumn(db *gorm.DB, table, column string) error {
 		for _, c := range cols {
 			if c.Name == column {
 				log.Printf("migration: dropping index %s on %s (references %s)", idx.Name, table, column)
+				// idx.Name приходит из PRAGMA index_list, а не из запроса;
+				// имя индекса в DDL нельзя параметризовать.
+				// nosemgrep: string-formatted-query
 				if err := db.Exec("DROP INDEX IF EXISTS " + idx.Name).Error; err != nil {
 					return err
 				}
@@ -1422,6 +1428,9 @@ func dropUniqueIndexesOnColumn(db *gorm.DB, table, column string) error {
 		}
 		if len(cols) == 1 && cols[0].Name == column {
 			log.Printf("migration: dropping wrong unique index %s on %s(%s)", idx.Name, table, column)
+			// idx.Name приходит из PRAGMA index_list, а не из запроса;
+			// имя индекса в DDL нельзя параметризовать.
+			// nosemgrep: string-formatted-query
 			if err := db.Exec("DROP INDEX IF EXISTS " + idx.Name).Error; err != nil {
 				return err
 			}

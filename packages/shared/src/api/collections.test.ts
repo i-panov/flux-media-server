@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ZodError } from "zod";
 import { ApiError } from "./client";
 import {
 	addToCollection,
@@ -59,6 +60,21 @@ function mediaItem(id: number) {
 	};
 }
 
+function collectionItemBody(
+	id: number,
+	collectionId: number,
+	mediaId: number,
+	position = 0,
+) {
+	return {
+		id,
+		collection_id: collectionId,
+		media_id: mediaId,
+		position,
+		added_at: "2026-01-01T00:00:00Z",
+	};
+}
+
 function firstCall(fetchMock: ReturnType<typeof vi.fn>): [string, RequestInit] {
 	return fetchMock.mock.calls[0] as [string, RequestInit];
 }
@@ -81,6 +97,47 @@ describe("fetchCollections", () => {
 		expect(collections.map((item) => item.id)).toEqual([1, 2]);
 		expect(collections[1]?.parent_id).toBe(1);
 		expect(firstCall(fetchMock)[0]).toBe("/api/collections");
+	});
+
+	it("парсит deleted_at: null", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi
+				.fn()
+				.mockResolvedValue(
+					jsonResponse([{ ...collectionBody(1), deleted_at: null }]),
+				),
+		);
+
+		await expect(fetchCollections()).resolves.toMatchObject([
+			{ id: 1, deleted_at: null },
+		]);
+	});
+
+	it("парсит deleted_at как RFC3339-строку", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi
+				.fn()
+				.mockResolvedValue(
+					jsonResponse([
+						{ ...collectionBody(1), deleted_at: "2026-11-27T10:00:00Z" },
+					]),
+				),
+		);
+
+		await expect(fetchCollections()).resolves.toMatchObject([
+			{ id: 1, deleted_at: "2026-11-27T10:00:00Z" },
+		]);
+	});
+
+	it("парсит отсутствие deleted_at", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValue(jsonResponse([collectionBody(1)])),
+		);
+
+		await expect(fetchCollections()).resolves.toMatchObject([{ id: 1 }]);
 	});
 });
 
@@ -135,7 +192,10 @@ describe("createCollection", () => {
 			.mockResolvedValue(jsonResponse(collectionBody(5), 201));
 		vi.stubGlobal("fetch", fetchMock);
 
-		await createCollection("Сезон 1", "video");
+		await expect(createCollection("Сезон 1", "video")).resolves.toMatchObject({
+			id: 5,
+			name: "Collection 5",
+		});
 
 		const [url, init] = firstCall(fetchMock);
 		expect(url).toBe("/api/collections");
@@ -144,6 +204,17 @@ describe("createCollection", () => {
 			name: "Сезон 1",
 			type: "video",
 		});
+	});
+
+	it("отклоняет невалидный ответ", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValue(jsonResponse({ id: "x" }, 201)),
+		);
+
+		await expect(createCollection("Сезон 1", "video")).rejects.toBeInstanceOf(
+			ZodError,
+		);
 	});
 });
 
@@ -154,7 +225,9 @@ describe("renameCollection", () => {
 			.mockResolvedValue(jsonResponse(collectionBody(5)));
 		vi.stubGlobal("fetch", fetchMock);
 
-		await renameCollection(5, "Новое имя");
+		await expect(renameCollection(5, "Новое имя")).resolves.toMatchObject({
+			id: 5,
+		});
 
 		const [url, init] = firstCall(fetchMock);
 		expect(url).toBe("/api/collections/5");
@@ -170,7 +243,9 @@ describe("deleteCollection", () => {
 			.mockResolvedValue(jsonResponse({ message: "Collection deleted" }));
 		vi.stubGlobal("fetch", fetchMock);
 
-		await deleteCollection(5);
+		await expect(deleteCollection(5)).resolves.toEqual({
+			message: "Collection deleted",
+		});
 
 		const [url, init] = firstCall(fetchMock);
 		expect(url).toBe("/api/collections/5");
@@ -182,10 +257,12 @@ describe("addToCollection", () => {
 	it("отправляет media_id", async () => {
 		const fetchMock = vi
 			.fn()
-			.mockResolvedValue(jsonResponse({ id: 1, media_id: 7 }, 201));
+			.mockResolvedValue(jsonResponse(collectionItemBody(1, 3, 7), 201));
 		vi.stubGlobal("fetch", fetchMock);
 
-		await addToCollection(3, 7);
+		await expect(addToCollection(3, 7)).resolves.toEqual(
+			collectionItemBody(1, 3, 7),
+		);
 
 		const [url, init] = firstCall(fetchMock);
 		expect(url).toBe("/api/collections/3/items");
@@ -238,10 +315,12 @@ describe("moveCollectionItem", () => {
 	it("отправляет media_id и to_collection_id", async () => {
 		const fetchMock = vi
 			.fn()
-			.mockResolvedValue(jsonResponse({ id: 3, collection_id: 2 }));
+			.mockResolvedValue(jsonResponse(collectionItemBody(3, 2, 7)));
 		vi.stubGlobal("fetch", fetchMock);
 
-		await moveCollectionItem(1, 2, 7);
+		await expect(moveCollectionItem(1, 2, 7)).resolves.toEqual(
+			collectionItemBody(3, 2, 7),
+		);
 
 		const [url, init] = firstCall(fetchMock);
 		expect(url).toBe("/api/collections/1/items/move");
@@ -255,10 +334,12 @@ describe("moveCollectionItem", () => {
 
 describe("moveCollection", () => {
 	it("шлёт parent_id явно, включая null для корня", async () => {
-		const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 2 }));
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValue(jsonResponse(collectionBody(2)));
 		vi.stubGlobal("fetch", fetchMock);
 
-		await moveCollection(2, null);
+		await expect(moveCollection(2, null)).resolves.toMatchObject({ id: 2 });
 
 		const [url, init] = firstCall(fetchMock);
 		expect(url).toBe("/api/collections/2");
@@ -275,7 +356,9 @@ describe("removeFromCollection", () => {
 			.mockResolvedValue(jsonResponse({ message: "Item removed" }));
 		vi.stubGlobal("fetch", fetchMock);
 
-		await removeFromCollection(3, 7);
+		await expect(removeFromCollection(3, 7)).resolves.toEqual({
+			message: "Item removed",
+		});
 
 		const [url, init] = firstCall(fetchMock);
 		expect(url).toBe("/api/collections/3/items/7");

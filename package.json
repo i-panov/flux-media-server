@@ -2,6 +2,14 @@
 	"private": true,
 	"name": "flux-media-server",
 	"version": "0.0.0",
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"test": "npm run test -w @flux/shared && npm run test -w web && npm run test -w mobile",
+		"typecheck": "npm run typecheck -w @flux/shared && npm run typecheck -w web && npm run typecheck -w mobile",
+		"lint": "npm run lint -w @flux/shared && npm run lint -w web && npm run lint -w mobile"
+	},
 	"workspaces": [
 		"web",
 		"mobile",

@@ -20,7 +20,7 @@ const webIndexBody = "<!doctype html><html>flux</html>"
 const webAssetBody = "console.log('app')"
 
 // webTestDist собирает минимальный web/dist: индекс, хэшированный бандл,
-// sw.js, манифест, иконка и подкаталог без индекса.
+// sw.js, theme-init.js, манифест, иконка и подкаталог без индекса.
 func webTestDist(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
@@ -28,6 +28,7 @@ func webTestDist(t *testing.T) string {
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "assets"), 0755))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "assets", "app-abc123.js"), []byte(webAssetBody), 0644))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "sw.js"), []byte("sw"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "theme-init.js"), []byte("theme"), 0644))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "manifest.webmanifest"), []byte(`{"name":"flux"}`), 0644))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "icon-192.png"), []byte("png"), 0644))
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "nested"), 0755))
@@ -98,6 +99,10 @@ func TestWebAssetCaching(t *testing.T) {
 	assert.Equal(t, "public, max-age=31536000, immutable", header.Get("Cache-Control"))
 
 	status, header, _ = webGet(t, app, "/sw.js")
+	assert.Equal(t, fiber.StatusOK, status)
+	assert.Equal(t, "no-cache", header.Get("Cache-Control"))
+
+	status, header, _ = webGet(t, app, "/theme-init.js")
 	assert.Equal(t, fiber.StatusOK, status)
 	assert.Equal(t, "no-cache", header.Get("Cache-Control"))
 

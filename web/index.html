@@ -13,27 +13,7 @@
 		<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
 		<link rel="apple-touch-icon" href="/icon-180.png" />
 		<title>Flux</title>
-		<script>
-			(() => {
-				try {
-					const stored = localStorage.getItem("mantine-color-scheme-value");
-					const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-					const scheme =
-						stored === "light" || stored === "dark"
-							? stored
-							: dark
-								? "dark"
-								: "light";
-					document.documentElement.setAttribute(
-						"data-mantine-color-scheme",
-						scheme,
-					);
-				} catch {
-					// Приватный режим или отключённое хранилище: Mantine выберет
-					// схему сам, вспышка темы не критична.
-				}
-			})();
-		</script>
+		<script src="/theme-init.js"></script>
 	</head>
 	<body>
 		<div id="root"></div>

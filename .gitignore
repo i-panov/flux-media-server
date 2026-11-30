@@ -41,6 +41,7 @@ mobile/.artifacts/
 # Local artifacts
 .artifacts/
 .codeql/
+.gigaide/
 
 # Static analysis outputs
 *.sarif

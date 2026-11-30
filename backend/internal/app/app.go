@@ -524,6 +524,8 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		},
 	})
 	fiberApp.Use(fiberrecover.New())
+	// Request ID — до access-логгера: лог пишет его первой колонкой.
+	fiberApp.Use(middleware.RequestID())
 	// Доверенные прокси парсим один раз: X-Forwarded-For принимаем
 	// только от них, иначе клиент подделает IP и обойдёт лимитер.
 	// Нужно и лимитерам, access-логгеру и HSTS — поэтому вычисляем до них.
@@ -539,7 +541,8 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 	// IP прокси (шлюз docker-бриджа), потому что EnableTrustedProxyCheck не
 	// включён — доверять X-Forwarded-For целиком нельзя (Fiber берёт самый
 	// левый адрес, который клиент подставляет сам). Здесь IP берётся через
-	// getClientIP, формат строки сохранён как у Fiber.
+	// getClientIP, а формат основан на Fiber, но первой колонкой добавлен
+	// request_id.
 	fiberApp.Use(requestLogger(os.Stdout, clientKey))
 
 	// Per-route лимиты тела: fasthttp буферизует тело запроса целиком ДО
@@ -1189,9 +1192,10 @@ func (a *App) Listen() error {
 	return a.Fiber.Listen(fmt.Sprintf("%s:%d", host, port))
 }
 
-// requestLogger — access-лог в формате middleware/logger Fiber, но IP берётся
-// через getClientIP, то есть с учётом trusted_proxies. Пишем напрямую в
-// stdout: log.Printf добавил бы свой префикс даты к уже готовой строке.
+// requestLogger — access-лог, формат основан на middleware/logger Fiber, но
+// первой колонкой добавлен request_id, а IP берётся через getClientIP, то есть
+// с учётом trusted_proxies. Пишем напрямую в stdout: log.Printf добавил бы
+// свой префикс даты к уже готовой строке.
 func requestLogger(out io.Writer, clientIP func(*fiber.Ctx) string) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		start := time.Now()
@@ -1202,7 +1206,12 @@ func requestLogger(out io.Writer, clientIP func(*fiber.Ctx) string) fiber.Handle
 		if err != nil {
 			msg = err.Error()
 		}
-		fmt.Fprintf(out, "%s | %d | %13v | %s | %s | %s | %s\n",
+		requestID, _ := c.Locals("request_id").(string)
+		if requestID == "" {
+			requestID = "-"
+		}
+		fmt.Fprintf(out, "%s | %s | %d | %13v | %s | %s | %s | %s\n",
+			requestID,
 			stop.Format("15:04:05"),
 			c.Response().StatusCode(),
 			stop.Sub(start),

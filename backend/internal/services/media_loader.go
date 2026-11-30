@@ -123,11 +123,19 @@ func NewMediaLoader(cfgURL, token, originals string, maxBytes int64, timeout tim
 	}
 	pollTransport := baseTransport.Clone()
 	pollTransport.DisableKeepAlives = true
+	downloadTransport := baseTransport.Clone()
+	downloadTransport.ResponseHeaderTimeout = 30 * time.Second
 	m := &MediaLoader{
-		baseURL:   strings.TrimRight(cfgURL, "/"),
-		token:     token,
-		client:    &http.Client{Timeout: timeout, Transport: pollTransport},
-		download:  &http.Client{Timeout: 0},
+		baseURL: strings.TrimRight(cfgURL, "/"),
+		token:   token,
+		// Uvicorn закрывает idle keep-alive соединения, поэтому для поллинга
+		// нужен отдельный transport с DisableKeepAlives.
+		// nosemgrep: flux-inline-http-client
+		client: &http.Client{Timeout: timeout, Transport: pollTransport},
+		// Timeout не задаём: тело стримится; ResponseHeaderTimeout ограничивает
+		// ожидание заголовков; отмена — по context.
+		// nosemgrep: flux-inline-http-client
+		download:  &http.Client{Transport: downloadTransport},
 		originals: originals,
 		maxBytes:  maxBytes,
 		queue:     queue,

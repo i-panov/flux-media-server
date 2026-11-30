@@ -1,0 +1,29 @@
+name: Security
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master, develop]
+  schedule:
+    - cron: "41 4 * * 2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    # 1.175.0, pinned by digest; обновлять вручную.
+    container: semgrep/semgrep@sha256:b94b53d02fd4a022f9eac4e2af1380f5c3c4c21400e79d3336bdff1d1db5e796
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # Только правила репозитория; расширенный локальный скан — make semgrep.
+      - name: Scan
+        run: semgrep scan --metrics=off --config .semgrep/rules --error

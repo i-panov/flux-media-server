@@ -10,12 +10,25 @@ export const collectionSchema = z.object({
 	parent_id: z.number().nullish(),
 	created_at: z.string(),
 	updated_at: z.string(),
-	deleted_at: z.unknown().optional(),
+	// gorm.DeletedAt сериализуется как null (не удалена) или RFC3339-строкой.
+	deleted_at: z.string().nullish(),
 });
 
 export type Collection = z.infer<typeof collectionSchema>;
 
+export const collectionItemSchema = z.object({
+	id: z.number(),
+	collection_id: z.number(),
+	media_id: z.number(),
+	position: z.number(),
+	added_at: z.string(),
+});
+
+export type CollectionItem = z.infer<typeof collectionItemSchema>;
+
 const collectionsSchema = z.array(collectionSchema);
+
+const messageSchema = z.object({ message: z.string() });
 
 export const collectionStatsSchema = z.object({
 	subcollections: z.number(),
@@ -56,35 +69,46 @@ export async function fetchCollectionStats(
 	return collectionStatsSchema.parse(body);
 }
 
-export function createCollection(
+export async function createCollection(
 	name: string,
 	type: MediaType,
-): Promise<unknown> {
-	return apiFetch<unknown>("/collections", {
+): Promise<Collection> {
+	const body = await apiFetch<unknown>("/collections", {
 		method: "POST",
 		body: JSON.stringify({ name, type }),
 	});
+	return collectionSchema.parse(body);
 }
 
-export function renameCollection(id: number, name: string): Promise<unknown> {
-	return apiFetch<unknown>(`/collections/${id}`, {
+export async function renameCollection(
+	id: number,
+	name: string,
+): Promise<Collection> {
+	const body = await apiFetch<unknown>(`/collections/${id}`, {
 		method: "PUT",
 		body: JSON.stringify({ name }),
 	});
+	return collectionSchema.parse(body);
 }
 
-export function deleteCollection(id: number): Promise<unknown> {
-	return apiFetch<unknown>(`/collections/${id}`, { method: "DELETE" });
+export async function deleteCollection(
+	id: number,
+): Promise<{ message: string }> {
+	const body = await apiFetch<unknown>(`/collections/${id}`, {
+		method: "DELETE",
+	});
+	return messageSchema.parse(body);
 }
 
-export function addToCollection(
+export async function addToCollection(
 	collectionId: number,
 	mediaId: number,
-): Promise<unknown> {
-	return apiFetch<unknown>(`/collections/${collectionId}/items`, {
+): Promise<CollectionItem> {
+	const body = await apiFetch<unknown>(`/collections/${collectionId}/items`, {
 		method: "POST",
 		body: JSON.stringify({ media_id: mediaId }),
 	});
+	return collectionItemSchema.parse(body);
 }
 
 export async function bulkAddCollectionItems(
@@ -101,40 +125,46 @@ export async function bulkAddCollectionItems(
 	return bulkResultSchema.parse(body);
 }
 
-export function moveCollectionItem(
+export async function moveCollectionItem(
 	sourceId: number,
 	toCollectionId: number,
 	mediaId: number,
-): Promise<unknown> {
-	return apiFetch<unknown>(`/collections/${sourceId}/items/move`, {
+): Promise<CollectionItem> {
+	const body = await apiFetch<unknown>(`/collections/${sourceId}/items/move`, {
 		method: "POST",
 		body: JSON.stringify({
 			media_id: mediaId,
 			to_collection_id: toCollectionId,
 		}),
 	});
+	return collectionItemSchema.parse(body);
 }
 
 // Перенос коллекции под другого родителя (как во Flutter):
 // parent_id шлём всегда — отсутствие ключа бэкенд читает как
 // «не трогать», явный null переводит в корень.
-export function moveCollection(
+export async function moveCollection(
 	id: number,
 	parentId: number | null,
-): Promise<unknown> {
-	return apiFetch<unknown>(`/collections/${id}`, {
+): Promise<Collection> {
+	const body = await apiFetch<unknown>(`/collections/${id}`, {
 		method: "PUT",
 		body: JSON.stringify({ parent_id: parentId }),
 	});
+	return collectionSchema.parse(body);
 }
 
-export function removeFromCollection(
+export async function removeFromCollection(
 	collectionId: number,
 	mediaId: number,
-): Promise<unknown> {
-	return apiFetch<unknown>(`/collections/${collectionId}/items/${mediaId}`, {
-		method: "DELETE",
-	});
+): Promise<{ message: string }> {
+	const body = await apiFetch<unknown>(
+		`/collections/${collectionId}/items/${mediaId}`,
+		{
+			method: "DELETE",
+		},
+	);
+	return messageSchema.parse(body);
 }
 
 export async function bulkRemoveCollectionItems(

@@ -8,7 +8,7 @@ import {
 } from "@flux/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-export type { Tag, TagEntity, TagGroup } from "@flux/shared";
+export type { TagEntity, TagGroup } from "@flux/shared";
 
 import type { TagEntity, TagGroup } from "@flux/shared";
 

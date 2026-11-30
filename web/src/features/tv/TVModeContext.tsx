@@ -51,7 +51,7 @@ function replaceBrowserHistory(href: string): void {
 // URL-параметр при заходе сохраняется, дальше флаг живёт в localStorage.
 // Тумблер старше параметра, чтобы выключение на странице с `?tv=1`
 // в адресе срабатывало сразу, а не после первого перехода.
-export function useTVModeState(
+function useTVModeState(
 	replaceHistory: ReplaceHistory = replaceBrowserHistory,
 ): TVModeState {
 	const search = useRouterState({

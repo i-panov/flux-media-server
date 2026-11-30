@@ -14,3 +14,52 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      npm-minor:
+        patterns: ["*"]
+        exclude-patterns:
+          - "expo"
+          - "expo-*"
+          - "@expo/*"
+          - "react-native"
+          - "react-native-*"
+          - "@react-native/*"
+          - "@react-native-async-storage/*"
+          - "@react-native-tvos/*"
+          - "react"
+          - "react-dom"
+          - "react-test-renderer"
+          - "@types/react"
+        update-types: ["minor", "patch"]
+      expo-minor:
+        patterns:
+          - "expo"
+          - "expo-*"
+          - "@expo/*"
+          - "react-native"
+          - "react-native-*"
+          - "@react-native/*"
+          - "@react-native-async-storage/*"
+          - "@react-native-tvos/*"
+          - "react"
+          - "react-dom"
+          - "react-test-renderer"
+          - "@types/react"
+        update-types: ["minor", "patch"]
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+  - package-ecosystem: docker
+    directory: /web/e2e/real
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    ignore:
+      - dependency-name: "flux-media-loader"

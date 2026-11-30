@@ -26,13 +26,10 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export type {
-	CatalogEntry,
 	CatalogFranchise,
 	CatalogItem,
 	CatalogSeason,
-	CatalogTag,
 	CatalogWork,
-	MediaCatalogContext,
 	WorkKind,
 } from "@flux/shared";
 

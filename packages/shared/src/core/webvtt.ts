@@ -11,8 +11,6 @@ const BOM = /^\uFEFF/;
 const CRLF = /\r\n?/g;
 const BLANK_LINE = /\n{2,}/;
 const WHITESPACE = /\s+/;
-const INLINE_TAGS = /<[^>]*>/g;
-const ASS_OVERRIDES = /\{[^}]*\}/g;
 const ENTITY = /&(amp|lt|gt|nbsp|lrm|rlm|quot|#\d+|#x[0-9a-f]+);/gi;
 const NAMED_ENTITIES: Record<string, string> = {
 	amp: "&",
@@ -55,8 +53,36 @@ function decodeEntities(text: string): string {
 }
 
 // WebVTT/ASS-разметка: RN Text не парсит HTML, теги иначе видны буквально.
+// Вырезаем теги и ASS-оверрайды до декодирования сущностей: `&lt;` остаётся
+// литеральным `<`, а незакрытый тег не просачивается в текст.
 function stripMarkup(text: string): string {
-	return text.replace(INLINE_TAGS, "").replace(ASS_OVERRIDES, "");
+	let result = "";
+	let inTag = false;
+	let inOverride = false;
+	for (const ch of text) {
+		if (inTag) {
+			if (ch === ">") {
+				inTag = false;
+			}
+			continue;
+		}
+		if (inOverride) {
+			if (ch === "}") {
+				inOverride = false;
+			}
+			continue;
+		}
+		if (ch === "<") {
+			inTag = true;
+			continue;
+		}
+		if (ch === "{") {
+			inOverride = true;
+			continue;
+		}
+		result += ch;
+	}
+	return result;
 }
 
 // Поддерживает BOM/CRLF, NOTE/STYLE/REGION-блоки, идентификаторы cue,
@@ -100,8 +126,8 @@ export function parseWebVtt(input: string): VttCue[] {
 		if (start === null || end === null || end <= start) {
 			continue;
 		}
-		const text = stripMarkup(
-			decodeEntities(
+		const text = decodeEntities(
+			stripMarkup(
 				lines
 					.slice(timingIndex + 1)
 					.join("\n")

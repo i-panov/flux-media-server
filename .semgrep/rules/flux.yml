@@ -16,9 +16,9 @@ rules:
   - id: flux-inline-http-client
     languages: [go]
     message: >
-      Inline http.Client without project timeout/transport policy.
-      Use the shared client/streamer helper and annotate allowlisted
-      exceptions with // nosemgrep: flux-inline-http-client.
+      Inline http.Client without explicit timeout/transport policy. Prefer a
+      shared client if one exists; annotate allowlisted exceptions with
+      // nosemgrep: flux-inline-http-client.
     severity: WARNING
     patterns:
       - pattern-either:

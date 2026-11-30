@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"flux/internal/config"
+	"flux/internal/middleware"
 	"flux/internal/repository"
 	"flux/internal/response"
 	"flux/internal/services"
@@ -170,6 +171,49 @@ func TestSecurityHeaders(t *testing.T) {
 	assert.Equal(t, "no-referrer", resp.Header.Get("Referrer-Policy"))
 	assert.Equal(t, "camera=(), microphone=(), geolocation=()", resp.Header.Get("Permissions-Policy"))
 	assert.Empty(t, resp.Header.Get("Strict-Transport-Security"), "HSTS только на HTTPS")
+}
+
+func TestCSPHasNoUnsafeInlineScripts(t *testing.T) {
+	application := newTestApp(t)
+
+	resp, err := application.Fiber.Test(httptest.NewRequest("GET", "/api/health", nil))
+	require.NoError(t, err)
+	csp := resp.Header.Get("Content-Security-Policy")
+	assert.NotContains(t, csp, "script-src 'self' 'unsafe-inline'")
+	assert.Contains(t, csp, "script-src 'self'")
+}
+
+func TestRequestIDHeader(t *testing.T) {
+	application := newTestApp(t)
+
+	req := httptest.NewRequest("GET", "/api/health", nil)
+	req.Header.Set("X-Request-ID", "test-request-id")
+	resp, err := application.Fiber.Test(req)
+	require.NoError(t, err)
+	assert.Equal(t, "test-request-id", resp.Header.Get("X-Request-ID"))
+}
+
+func TestRequestIDGenerated(t *testing.T) {
+	application := newTestApp(t)
+
+	resp, err := application.Fiber.Test(httptest.NewRequest("GET", "/api/health", nil))
+	require.NoError(t, err)
+	assert.NotEmpty(t, resp.Header.Get("X-Request-ID"))
+}
+
+func TestRequestIDTooLongIsReplaced(t *testing.T) {
+	application := newTestApp(t)
+
+	tooLong := strings.Repeat("a", 129)
+	req := httptest.NewRequest("GET", "/api/health", nil)
+	req.Header.Set("X-Request-ID", tooLong)
+	resp, err := application.Fiber.Test(req)
+	require.NoError(t, err)
+
+	got := resp.Header.Get("X-Request-ID")
+	assert.NotEqual(t, tooLong, got)
+	assert.Len(t, got, 32)
+	assert.Regexp(t, "^[0-9a-f]{32}$", got)
 }
 
 // --- Auth flow ---
@@ -633,6 +677,7 @@ func TestRequestLoggerUsesTrustedProxyClientIP(t *testing.T) {
 		c.Request().Header.Set("X-Forwarded-For", "203.0.113.9, 10.1.2.3")
 		return c.Next()
 	})
+	app.Use(middleware.RequestID())
 	app.Use(requestLogger(&buf, func(c *fiber.Ctx) string {
 		return getClientIP(c, trusted)
 	}))
@@ -640,10 +685,13 @@ func TestRequestLoggerUsesTrustedProxyClientIP(t *testing.T) {
 		return c.SendString("ok")
 	})
 
-	resp, err := app.Test(httptest.NewRequest("GET", "/", nil))
+	req := httptest.NewRequest("GET", "/", nil)
+	req.Header.Set("X-Request-ID", "test-log-id")
+	resp, err := app.Test(req)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	logLine := buf.String()
+	assert.Contains(t, logLine, "test-log-id")
 	assert.Contains(t, logLine, "203.0.113.9")
 	assert.NotContains(t, logLine, "10.1.2.3")
 	assert.Contains(t, logLine, "| GET | / | -")

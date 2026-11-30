@@ -24,7 +24,7 @@ unit-тестами. Детали —
 
 ## Требования
 
-- Go **1.25** и CGO (SQLite `mattn/go-sqlite3`).
+- Go **1.27** и CGO (SQLite `mattn/go-sqlite3`).
 - Node **>=22**, npm workspaces.
 - `ffmpeg`/`ffprobe` в `PATH` — для превью, метаданных и транскода.
 - Docker — опционально.

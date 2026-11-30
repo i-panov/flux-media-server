@@ -12,12 +12,7 @@ import {
 } from "@flux/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-export type {
-	AdminUser,
-	OriginalItem,
-	StorageInfo,
-	StorageSettings,
-} from "@flux/shared";
+export type { AdminUser, OriginalItem, StorageInfo } from "@flux/shared";
 
 export {
 	deleteOriginal,

@@ -43,6 +43,24 @@ NOTE служебный блок
 		expect(cue?.text).toBe("Привет мир");
 	});
 
+	it("не пропускает незакрытый тег", () => {
+		const cues = parseWebVtt(`WEBVTT
+
+00:00:00.000 --> 00:00:01.000
+<script
+`);
+		expect(cues).toEqual([]);
+	});
+
+	it("сохраняет текст до незакрытого тега", () => {
+		const [cue] = parseWebVtt(`WEBVTT
+
+00:00:00.000 --> 00:00:01.000
+hello <script
+`);
+		expect(cue?.text).toBe("hello ");
+	});
+
 	it("декодирует сущности одним проходом", () => {
 		const [cue] = parseWebVtt(`WEBVTT
 

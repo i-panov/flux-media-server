@@ -97,6 +97,8 @@ func (h *WebHandler) serveFile(c *fiber.Ctx, rel, full string) error {
 		c.Set("Cache-Control", webCacheImmutable)
 	case filepath.Base(rel) == "sw.js":
 		c.Set("Cache-Control", webCacheNoStore)
+	case filepath.Base(rel) == "theme-init.js":
+		c.Set("Cache-Control", webCacheNoStore)
 	case strings.HasSuffix(rel, ".webmanifest"):
 		// fasthttp не знает этот тип и перезапишет заголовок своим
 		// text/plain — отдаём вручную с правильным типом.

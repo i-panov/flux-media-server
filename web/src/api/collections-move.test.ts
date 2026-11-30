@@ -14,9 +14,15 @@ afterEach(() => {
 
 describe("moveCollectionItem", () => {
 	it("отправляет POST с media_id и to_collection_id", async () => {
-		const fetchMock = vi
-			.fn()
-			.mockResolvedValue(jsonResponse({ id: 3, collection_id: 2 }));
+		const fetchMock = vi.fn().mockResolvedValue(
+			jsonResponse({
+				id: 3,
+				collection_id: 2,
+				media_id: 7,
+				position: 0,
+				added_at: "2026-01-01T00:00:00Z",
+			}),
+		);
 		vi.stubGlobal("fetch", fetchMock);
 
 		await moveCollectionItem(1, 2, 7);

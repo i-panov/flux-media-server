@@ -11,12 +11,15 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { initApiConfig, setAuthFailureHandler } from "../src/api/setup";
 import { SessionResetProvider } from "../src/auth/SessionResetProvider";
 import { markSessionSignedOut } from "../src/auth/session";
+import { AppErrorBoundary } from "../src/components/AppErrorBoundary";
 import { DownloadProvider } from "../src/downloads/DownloadProvider";
 import { setLanguage } from "../src/i18n";
 import { loadLanguage } from "../src/i18n/languageStorage";
 import { AudioProvider } from "../src/player/AudioProvider";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeProvider";
 import { isTV } from "../src/tv/profile";
+
+export const ErrorBoundary = AppErrorBoundary;
 
 SplashScreen.preventAutoHideAsync().catch(() => {
 	// Повторный вызов при Fast Refresh — не ошибка.
