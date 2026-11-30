@@ -23,7 +23,7 @@ jobs:
     container: semgrep/semgrep@sha256:b94b53d02fd4a022f9eac4e2af1380f5c3c4c21400e79d3336bdff1d1db5e796
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Только правила репозитория; расширенный локальный скан — make semgrep.
       - name: Scan
         run: semgrep scan --metrics=off --config .semgrep/rules --error
