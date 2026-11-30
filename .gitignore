@@ -44,3 +44,7 @@ mobile/.artifacts/
 
 # Static analysis outputs
 *.sarif
+
+# AGENTS.md игнорируется глобально (~/.gitignore), но в этом проекте должен версионироваться.
+# Глобальный файл не трогаем: negation в репозиторном .gitignore перекрывает core.excludesFile.
+!AGENTS.md
