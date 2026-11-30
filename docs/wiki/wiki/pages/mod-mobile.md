@@ -1,0 +1,57 @@
+---
+title: mod-mobile — Expo-клиент
+category: Modules
+summary: Mobile на Expo + expo-router: маршруты app/, SecureStore-сессия, AuthGate, offline-скачивания, плеер и очередь, 18 Maestro-flow без прогонов
+tags: [module, mobile, expo, react-native, secure-store]
+sources: [src-agents, src-readme]
+created: 2026-11-30
+updated: 2026-11-30
+---
+
+# mod-mobile — Expo-клиент
+
+## Description
+
+Mobile — Expo-приложение на expo-router с паритетом основных функций web: OTP-вход, видео (поиск и сортировка, детали, плеер, resume, скорость, fullscreen, PiP), аудио (поиск и сортировка, очередь, shuffle/repeat, фон и lock screen, lyrics, артисты), библиотека (continue watching, избранное, коллекции с bulk, корзина), загрузка и метаданные, offline-скачивание и экспорт, тема и локали ru/en.[^1] Текущий релиз — 0.1.53.[^2]
+
+Маршруты описаны в `app/`: табы `(tabs)/{video,audio,memes,settings}`, плюс `index`, `login`, `server`, `video/[id]`, `audio/[id]`, `player`, `artists/{index,[id]}`, `collections/[id]`, `upload`, `trash`, `downloads`, `activate`, `devices`, `media/[id]/edit`.[^3] Доменная логика разложена по `src/`: `auth/` (сессия, logout, `SessionResetProvider`, `AuthGate`), `api/` (shared `CoreFetcher` + query-хуки), `media/` (`authSource`/`imageSource`, `useAuthImageSource`), `player/` (`AudioProvider`, `AudioBar`, `VideoPlayer`, очередь, прогресс, offline-source), `downloads/` (`DownloadProvider`, индекс, лимит кеша, экспорт), `collections/`, `artists/`, `upload/`, `lyrics/`, `theme/`, `i18n/`, `components/`.[^4]
+
+## Границы и инварианты
+
+- **Сессия (access/refresh) — только SecureStore.** Logout очищает query cache, очередь, downloads, токены и persisted state.[^5]
+- **`AuthGate` защищает табы, включая Settings;** публичная настройка сервера — `/server` (`app/server.tsx`), доступна до входа.[^6]
+- **Вход — OTP по email плюс QR/device-code** для TV/веб с подтверждением через `/activate`.[^7]
+- **`@flux/shared` — единственный источник API/очереди/lyrics-логики;** fetch-контракты в mobile не дублируются.[^8]
+- **`android/` и `ios/` генерируются** через `expo prebuild` и в git не входят.[^9]
+- **Анализ:** biome (extends web) + `eslint-config-expo` + sonarjs.[^10]
+- **Dogfood-APK:** arm64-сборка ~30 МБ вместо ~92 МБ universal; подпись задаётся `FLUX_KEYSTORE_*`, без пути остаётся debug-подпись.[^11]
+
+## Не проверено (важно)
+
+18 Maestro-flow лежат в корневом `.maestro/`, но **ни разу не прогонялись**; ручной Android e2e-workflow `.github/workflows/mobile-e2e.yml` тоже не запускался и доступен только через `workflow_dispatch`, в push/PR не входит.[^12] Background audio, PiP и offline подтверждены только кодом и unit-тестами — не устройством.[^13]
+
+## Appearances in Sources
+
+- [[src-agents](pages/src-agents.md)] — команды, структура `app/` и `src/`, инварианты сессии
+- [[src-readme](pages/src-readme.md)] — перечень функций, ограничения, сборка бандла
+
+## Related Concepts
+
+- [[mod-shared](pages/mod-shared.md)] — контракты, транспорт Bearer и очередь
+- [[dec-shared-first](pages/dec-shared-first.md)] — почему mobile не дублирует логику
+- [[mod-web](pages/mod-web.md)] — web-клиент, где offline отсутствует
+- [[mod-backend](pages/mod-backend.md)] — API и очереди на стороне сервера
+
+[^1]: [[src-readme](pages/src-readme.md)] §«Что готово» L12 [synthesis] — строка таблицы перечисляет OTP-вход, видео, аудио, библиотеку, загрузку, offline-скачивание, тему и локали
+[^2]: [[src-agents](pages/src-agents.md)] §«Mobile» L122 — "текущий релиз 0.1.53"
+[^3]: [[src-agents](pages/src-agents.md)] §«Архитектура» L174-177 — перечень маршрутов expo-router
+[^4]: [[src-agents](pages/src-agents.md)] §«Архитектура» L178-188 [synthesis] — состав src/auth, src/api, src/media, src/player, src/downloads и доменных каталогов
+[^5]: [[src-agents](pages/src-agents.md)] §«Mobile» L114-118 — "Сессия (access/refresh) — только SecureStore", "Logout очищает query cache, очередь, downloads, токены и persisted state"
+[^6]: [[src-agents](pages/src-agents.md)] §«Mobile» L115-117 — "`AuthGate` защищает табы, публичная настройка сервера — `/server` (`app/server.tsx`, доступна до входа)"
+[^7]: [[src-agents](pages/src-agents.md)] §«Mobile» L114-116 — "OTP-вход и QR/device-code (TV/веб, подтверждение через `/activate`)"
+[^8]: [[src-agents](pages/src-agents.md)] §«Mobile» L120-121 — "`@flux/shared` — единственный источник API/очереди/lyrics-логики; не дублировать fetch-контракты в mobile"
+[^9]: [[src-agents](pages/src-agents.md)] §«Mobile» L113 — "`android/` и `ios/` генерируются (`expo prebuild`) и в git не входят"
+[^10]: [[src-agents](pages/src-agents.md)] §«Mobile» L119 — "Анализаторы: biome (extends web) + `eslint-config-expo` + sonarjs"
+[^11]: [[src-agents](pages/src-agents.md)] §«Mobile» L132-137 — "Dogfood-APK (arm64, ~30 МБ вместо ~92 МБ universal)", "без пути остаётся debug-подпись для dogfood"
+[^12]: [[src-agents](pages/src-agents.md)] §«Mobile» L125-129 и [[src-readme](pages/src-readme.md)] §«Что готово» L19-23 — "Прогонов не было", "ещё не запускался; в push/PR не входит (`workflow_dispatch`)"
+[^13]: [[src-readme](pages/src-readme.md)] §«Что готово» L21-22 — "Background audio, PiP и offline подтверждены только кодом и unit-тестами"

@@ -1,0 +1,48 @@
+---
+title: mod-shared — платформенно-нейтральный пакет
+category: Modules
+summary: packages/shared: apiFetch и ApiError, auth-контракт и транспорт, media-схемы, query client и KeyValueStore — единственный источник контрактов для web и mobile
+tags: [module, shared, typescript, contracts, transport]
+sources: [src-agents]
+created: 2026-11-30
+updated: 2026-11-30
+---
+
+# mod-shared — платформенно-нейтральный пакет
+
+## Description
+
+`packages/shared` — единственный источник API-, очереди- и lyrics-логики для обоих клиентов.[^1] Внутри `src/`: `api/` (`apiFetch`/`apiFetchBlob`, `ApiError`, auth-контракт, транспорт web-cookies / mobile-Bearer, `RefreshError`), `core/` (media-схемы, fetch, format), а также `query.ts` и `storage.ts` — общий query client и `KeyValueStore`.[^2]
+
+Пакет намеренно ограничен в зависимостях: чистый TypeScript без JSX, DOM, React Native и localStorage,[^3] рантайм-зависимости — только `zod`, `@tanstack/react-query` и `toqr` (QR-матрица).[^4] Платформенные различия не размазываются по коду, а инкапсулируются в двух абстракциях: `AuthTransport` (как передаются креденшелы) и `KeyValueStore` (где хранится состояние).[^5]
+
+Граница проведена по принципу «чистая логика — в shared, платформенные примитивы — в клиентах»: контракты и чистая логика trash/cover/metadata/upload/downloads живут в `packages/shared/src/api|core`, а XHR, FileSystem, SecureStore, React Query-хуки и UI остаются в web и mobile.[^6] Web получает те же контракты через тонкие реэкспорты `src/core/*`.[^7]
+
+## Границы и инварианты
+
+- **Никаких React/DOM/RN-импортов** — иначе пакет перестанет быть платформенно-нейтральным.[^5]
+- **Контракты не дублируются в клиентах** — mobile обязан использовать shared-`apiFetch`/`CoreFetcher`, а не собственные fetch-обёртки.[^8]
+- **Версионирование:** `0.x.y`, patch на совместимые изменения, minor на ломающие транспорт или модели; при бампе нужно обновить зависимости web/mobile и `package-lock.json`.[^9]
+
+> Verified ~2026-11: `packages/shared/package.json` → `0.1.17`; сборка и тесты пакета — `npm run typecheck|lint|test -w @flux/shared`.
+
+## Appearances in Sources
+
+- [[src-agents](pages/src-agents.md)] — состав `src/`, ограничения зависимостей, версионирование, граница «логика vs платформа»
+
+## Related Concepts
+
+- [[dec-shared-first](pages/dec-shared-first.md)] — решение о едином источнике контрактов и его последствия
+- [[mod-web](pages/mod-web.md)] — потребитель через реэкспорты `src/core/*`
+- [[mod-mobile](pages/mod-mobile.md)] — потребитель через `CoreFetcher` и Bearer-транспорт
+- [[mod-backend](pages/mod-backend.md)] — поставщик API, которому соответствуют схемы
+
+[^1]: [[src-agents](pages/src-agents.md)] §«Mobile» L120-121 — "`@flux/shared` — единственный источник API/очереди/lyrics-логики"
+[^2]: [[src-agents](pages/src-agents.md)] §«Архитектура» L194-197 — "`api/` — `apiFetch`/`apiFetchBlob`, `ApiError`, auth-контракт, transport (web cookies / mobile Bearer), `RefreshError`", "`query.ts`, `storage.ts` — общий query client и `KeyValueStore`"
+[^3]: [[src-agents](pages/src-agents.md)] §«Shared» L93 — "Чистый TS без JSX, DOM, React Native и localStorage"
+[^4]: [[src-agents](pages/src-agents.md)] §«Shared» L94 — "Рантайм-зависимости: `zod`, `@tanstack/react-query`, `toqr` (QR-матрица)"
+[^5]: [[src-agents](pages/src-agents.md)] §«Ключевые паттерны» L214-215 — "Shared не импортирует React/DOM/RN; платформенные различия — через `AuthTransport`/`KeyValueStore`"
+[^6]: [[src-agents](pages/src-agents.md)] §«Ключевые паттерны» L215-217 — "Контракты и чистая логика trash/cover/metadata/upload/downloads живут в `packages/shared/src/api|core`; XHR, FileSystem, SecureStore, React Query hooks и UI остаются в клиентах"
+[^7]: [[src-agents](pages/src-agents.md)] §«Shared» L95 — "Web-модули `src/core/*` — тонкие именованные реэкспорты shared"
+[^8]: [[src-agents](pages/src-agents.md)] §«Ключевые паттерны» L212-213 — "Mobile-запросы — через shared `apiFetch`/`CoreFetcher`; очередь, progress и lyrics-логика не дублируются в mobile"
+[^9]: [[src-agents](pages/src-agents.md)] §«Версионирование» L225-227 — "`packages/shared/`: `0.x.y`; patch на совместимые изменения, minor на ломающие транспорт/модели. При бампе обновить зависимости web/mobile и `package-lock.json`"

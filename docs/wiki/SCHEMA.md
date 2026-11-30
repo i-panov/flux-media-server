@@ -240,6 +240,7 @@ Wiki-Op: ingest
   `Uncategorized`.
 
 ## Index Categories
+- Sources
 - Modules
 - APIs
 - Decisions
@@ -310,3 +311,8 @@ Wiki-Op: ingest
    `bin/hooks/` `prepare-commit-msg`, который делегирует глобальному хуку.
    **Свежий клон:** `core.hooksPath` не клонируется — повторите
    `git config core.hooksPath docs/wiki/bin/hooks`.
+5. **Снимок AGENTS.md лежит в `raw/` как `agents-md.md`.** Глобальный `~/.gitignore`
+   содержит правило `AGENTS.md`, которое игнорирует файлы с таким именем в любой
+   директории; под исходным именем снимок не попал бы в коммит, и сноски на него
+   указывали бы на отсутствующий файл. Переименование выбрано вместо добавления
+   `!raw/AGENTS.md` в `.gitignore`, чтобы не спорить с глобальным правилом пользователя.
