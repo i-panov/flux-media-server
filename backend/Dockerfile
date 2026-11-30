@@ -16,7 +16,7 @@ RUN CGO_ENABLED=1 go build -ldflags="-s -w" -o /build/flux-server ./cmd/server
 # рассинхрон «бинарник одной версии, веб другой» исключён: образ
 # самодостаточен, отдельный деплой dist не нужен.
 # glibc-база осознанно: lock-файл содержит glibc-вариант tailwind-биндинга, на alpine/musl сборка падает
-FROM node:22-slim AS web
+FROM node:26-slim AS web
 
 WORKDIR /build
 
