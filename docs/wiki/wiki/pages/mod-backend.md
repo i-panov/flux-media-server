@@ -3,7 +3,7 @@ title: mod-backend — Go API, очереди и хранилище
 category: Modules
 summary: Go-сервис на Fiber + GORM + SQLite: composition root, слои handlers/services/repository, очереди upload/transcode/extract, сканер и настройки инстанса
 tags: [module, backend, go, fiber, gorm, sqlite]
-sources: [src-agents, src-readme, src-fixes-2026-11-25]
+sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
 updated: 2026-11-30
 ---
@@ -34,6 +34,10 @@ Backend — слой, владеющий данными и отдающий API 
 - **Пути к контенту абсолютные,** относительные строки переписаны миграцией v14 — см. [[dec-content-path-v14](pages/dec-content-path-v14.md)].[^15]
 - **Мутации под лимитером:** write-лимитер по пользователю с отдельными бюджетами у upload/extract/cover/clip — см. [[dec-write-limiter](pages/dec-write-limiter.md)].[^16]
 - **Инвариант авторизации проверяется тестом:** обход всех зарегистрированных `/api`-роутов требует 401 без токена, кроме health и публичного auth.[^17]
+
+## Авторизация и устройства
+
+Вход по коду добавляет в backend два публичных маршрута и пять под access-токеном (подтверждение, список, отзыв, переименование); поверхность и лимитеры — [[api-auth-device](pages/api-auth-device.md)], поток — [[flow-device-code-auth](pages/flow-device-code-auth.md)]. Два решения из этой области стоит держать в голове при правках: в базе лежат только SHA-256-хэши кодов, а в JWT добавлен `jti`, иначе два входа одного пользователя в одну секунду давали одинаковый refresh-токен.[^18]
 
 ## Appearances in Sources
 
@@ -68,3 +72,4 @@ Backend — слой, владеющий данными и отдающий API 
 [^15]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Целостность библиотеки и данных» L20-24 — "существующие относительные... переписываются миграцией v14"
 [^16]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«DoS и устойчивость» L49-51 — "Мутации закрыты write-лимитером по пользователю"
 [^17]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Второй проход» L125-126 — "тест обходит все зарегистрированные `/api`-роуты и требует 401 без токена"
+[^18]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Безопасность» L31-32, L44-45 — "В БД хранятся только SHA-256 `device_code` и `user_code`", "В JWT добавлен `jti`"

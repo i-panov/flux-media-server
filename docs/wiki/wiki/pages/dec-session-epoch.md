@@ -48,6 +48,7 @@ updated: 2026-11-30
 - [[mod-mobile](pages/mod-mobile.md)] — увеличивает поколение при выходе, смене сервера и входе
 - [[dec-write-limiter](pages/dec-write-limiter.md)] — второе решение из того же отчёта про серверную устойчивость
 - [[dec-shared-first](pages/dec-shared-first.md)] — почему механизм живёт в shared, а не в клиентах
+- [[flow-device-code-auth](pages/flow-device-code-auth.md)] — поток входа, который опирается на эту защиту
 
 [^1]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Сессия и авторизация» L33-35 — "Общий refresh привязан к **поколению сессии** (`ApiConfig.sessionEpoch`): refresh старого поколения не пишет токены после logout/смены сервера."
 [^2]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Сессия и авторизация» L35 — "Mobile увеличивает поколение при выходе, смене сервера и входе."

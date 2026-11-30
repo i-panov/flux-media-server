@@ -1,7 +1,7 @@
 ---
 title: Overview
 tags: [overview, synthesis]
-sources: [src-readme, src-agents, src-fixes-2026-11-25]
+sources: [src-readme, src-agents, src-fixes-2026-11-25, src-device-code-auth]
 updated: 2026-11-30
 ---
 
@@ -19,6 +19,8 @@ Flux — self-hosted медиа-сервер из четырёх частей: G
 
 Поверх этой архитектуры лежит слой защит, добавленный итерацией ревью 2026-11-25: **целостность библиотеки** (relink вместо удаления при дедупе по хэшу, sweep не хоронит живое медиа, абсолютные пути и миграция v14), **поколение сессии** (refresh старого поколения не пишет токены, поздний 401 не стирает свежие) и **сужение DoS-поверхности** (write-лимитер по пользователю на все мутации, тело 512 КБ / auth 64 КБ, отдельный бюджет обложек, семафор на клипы). Характерная черта этого слоя — ошибки доступа к файлам нигде не трактуются как «файла нет»: ни в sweep, ни в relink.
 
+Вход в систему двухрежимный: OTP по email и device-code с QR для ТВ и устройств без клавиатуры. Второй режим — это не отдельная авторизация, а способ провести устройство через ту же выдачу токенов: сервер хранит только SHA-256-хэши кодов, код одноразовый (`approved → consumed` атомарно), подтверждение требует уже авторизованной сессии, а опрос вынесен на отдельный лимит, чтобы трёхсекундный интервал не упирался в общий auth-лимит.
+
 Документация честно фиксирует непроверенное: 18 Maestro-flow ни разу не прогонялись, ручной Android e2e-workflow не запускался, background audio/PiP/offline в mobile подтверждены только кодом и unit-тестами, реальный ТВ не проверялся.
 
 ## Open Questions
@@ -30,6 +32,7 @@ Flux — self-hosted медиа-сервер из четырёх частей: G
 - Почему release-notes mobile упоминаются под тремя разными версиями (0.1.33 / 0.1.36 / 0.1.44)? Дрейф метаданных документации, не влияет на код.
 - Что происходит при коллизии хвостов путей в миграции v14 — двух файлов с одинаковым относительным путём в разных корнях? ([[dec-content-path-v14](pages/dec-content-path-v14.md)])
 - Есть ли инвариант, проверяющий, что каждый новый мутирующий роут покрыт write-лимитером или осознанно исключён? ([[dec-write-limiter](pages/dec-write-limiter.md)])
+- Почему таблица эндпоинтов device-code в документе не содержит `PATCH /auth/devices/:device_id` — расхождение документации или маршрут добавлен позже? ([[api-auth-device](pages/api-auth-device.md)])
 
 ## Key Entities / Concepts
 
@@ -37,4 +40,8 @@ Flux — self-hosted медиа-сервер из четырёх частей: G
 
 **Решения:** [[dec-shared-first](pages/dec-shared-first.md)], [[dec-sqlite-cgo](pages/dec-sqlite-cgo.md)], [[dec-web-no-offline](pages/dec-web-no-offline.md)], [[dec-session-epoch](pages/dec-session-epoch.md)], [[dec-write-limiter](pages/dec-write-limiter.md)], [[dec-content-path-v14](pages/dec-content-path-v14.md)].
 
-**Источники:** [[src-readme](pages/src-readme.md)], [[src-agents](pages/src-agents.md)], [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)].
+**API:** [[api-auth-device](pages/api-auth-device.md)].
+
+**Потоки:** [[flow-device-code-auth](pages/flow-device-code-auth.md)].
+
+**Источники:** [[src-readme](pages/src-readme.md)], [[src-agents](pages/src-agents.md)], [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)], [[src-device-code-auth](pages/src-device-code-auth.md)].

@@ -3,7 +3,7 @@ title: mod-mobile — Expo-клиент
 category: Modules
 summary: Mobile на Expo + expo-router: маршруты app/, SecureStore-сессия, AuthGate, offline-скачивания, плеер и очередь, 18 Maestro-flow без прогонов
 tags: [module, mobile, expo, react-native, secure-store]
-sources: [src-agents, src-readme, src-fixes-2026-11-25]
+sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
 updated: 2026-11-30
 ---
@@ -34,9 +34,11 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 - **Поколение сессии** увеличивается при выходе, смене сервера и входе — см. [[dec-session-epoch](pages/dec-session-epoch.md).[^15]
 - **`AuthGate` различает `undefined` и `null`** и показывает «Повторить» при сетевой ошибке, а 401 от старого `/auth/me` при смене поколения больше не даёт экран ошибки.[^16]
 
+- **Подтверждение чужого входа:** `/activate` принимает код из deep link или вручную, в настройках есть «Активные устройства» с отзывом; на TV deep link подтверждения скрыт, потому что профиль read-only.[^17] Детали — [[flow-device-code-auth](pages/flow-device-code-auth.md)].
+
 ## Не проверено (важно)
 
-18 Maestro-flow лежат в корневом `.maestro/`, но **ни разу не прогонялись**; ручной Android e2e-workflow `.github/workflows/mobile-e2e.yml` тоже не запускался и доступен только через `workflow_dispatch`, в push/PR не входит.[^17] Background audio, PiP и offline подтверждены только кодом и unit-тестами — не устройством.[^18]
+18 Maestro-flow лежат в корневом `.maestro/`, но **ни разу не прогонялись**; ручной Android e2e-workflow `.github/workflows/mobile-e2e.yml` тоже не запускался и доступен только через `workflow_dispatch`, в push/PR не входит.[^18] Background audio, PiP и offline подтверждены только кодом и unit-тестами — не устройством.[^19]
 
 ## Appearances in Sources
 
@@ -68,5 +70,6 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 [^14]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Mobile» L94-95 — "Перед скачиванием выполняется авторизованный запрос: истёкший access-токен обновляется через обычный refresh-путь."
 [^15]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Сессия и авторизация» L35 — "Mobile увеличивает поколение при выходе, смене сервера и входе."
 [^16]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«По замечаниям повторного ревью» L161-163 — "401 от старого `/auth/me` при смене поколения больше не даёт экран ошибки; `AuthGate` различает `undefined`/`null` и показывает «Повторить» при сетевой ошибке"
-[^17]: [[src-agents](pages/src-agents.md)] §«Mobile» L125-129 и [[src-readme](pages/src-readme.md)] §«Что готово» L19-23 — "Прогонов не было", "ещё не запускался; в push/PR не входит (`workflow_dispatch`)"
-[^18]: [[src-readme](pages/src-readme.md)] §«Что готово» L21-22 — "Background audio, PiP и offline подтверждены только кодом и unit-тестами"
+[^17]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Клиенты» L73-75 — "Mobile: `/activate` — подтверждение по deep link/коду; в настройках «Активные устройства» и отзыв; на TV deep link подтверждения скрыт (read-only профиль)."
+[^18]: [[src-agents](pages/src-agents.md)] §«Mobile» L125-129 и [[src-readme](pages/src-readme.md)] §«Что готово» L19-23 — "Прогонов не было", "ещё не запускался; в push/PR не входит (`workflow_dispatch`)"
+[^19]: [[src-readme](pages/src-readme.md)] §«Что готово» L21-22 — "Background audio, PiP и offline подтверждены только кодом и unit-тестами"
