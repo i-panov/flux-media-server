@@ -1,24 +1,32 @@
 version: 2
 updates:
+  # Legacy frontend/ (Flutter) не развивается — обновления не запрашиваем.
   - package-ecosystem: gomod
     directory: /backend
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
-  - package-ecosystem: pub
-    directory: /frontend
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 10
+    groups:
+      go-minor:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    # TypeScript закреплён на 6.x: typescript-eslint 8 требует
+    # peer typescript <6.1.0 (см. AGENTS.md).
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-minor:
         patterns: ["*"]
@@ -56,6 +64,9 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    groups:
+      docker:
+        patterns: ["*"]
   - package-ecosystem: docker
     directory: /web/e2e/real
     schedule:
