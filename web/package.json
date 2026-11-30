@@ -81,7 +81,7 @@
 		"postcss-simple-vars": "^7.0.1",
 		"size-limit": "^14.3.0",
 		"tailwindcss": "^4.1.18",
-		"typescript": "^6.0.3",
+		"typescript": "^7.0.2",
 		"typescript-eslint": "^8.68.0",
 		"vite": "^8.0.0",
 		"vite-plugin-pwa": "^2.0.0",
