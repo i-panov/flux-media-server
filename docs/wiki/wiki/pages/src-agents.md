@@ -10,7 +10,7 @@ updated: 2026-11-30
 
 # AGENTS.md — структура, команды и конвенции
 
-**Source:** `raw/AGENTS.md` (снимок корневого `AGENTS.md` на коммите `47735e1`, 2026-11-30). Глобальный `~/.gitignore` игнорирует любые `AGENTS.md`, поэтому корневой `.gitignore` проекта содержит negation `!AGENTS.md` — без неё снимок не попал бы в коммит.
+**Source:** `raw/AGENTS.md` — снимок корневого `AGENTS.md` из рабочего дерева на 2026-11-30. Относительно коммита `47735e1` в нём две незакоммиченные правки: `Go 1.25` исправлен на `Go 1.27` и добавлена строка про CI workflow `.github/workflows/security.yml`. Глобальный `~/.gitignore` игнорирует любые `AGENTS.md`, поэтому корневой `.gitignore` проекта содержит negation `!AGENTS.md` — без неё снимок не попал бы в коммит.
 **Date ingested:** 2026-11-30
 **Type:** document (agent instructions / engineering conventions)
 
