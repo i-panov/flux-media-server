@@ -41,21 +41,21 @@ jobs:
       # Установщик Maestro читает MAESTRO_VERSION; пустое значение — latest.
       MAESTRO_VERSION: ${{ inputs.maestro_version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: package-lock.json
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.27'
           cache: true
           cache-dependency-path: backend/go.sum
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -225,7 +225,7 @@ jobs:
 
       - name: Upload backend, Metro and Maestro artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mobile-e2e-artifacts
           path: ${{ runner.temp }}/flux-e2e/
