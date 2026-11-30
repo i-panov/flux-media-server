@@ -54,6 +54,8 @@ Backend — слой, владеющий данными и отдающий API 
 - [[dec-content-path-v14](pages/dec-content-path-v14.md)] — абсолютные пути и миграция v14
 - [[dec-write-limiter](pages/dec-write-limiter.md)] — лимитер мутаций и бюджеты маршрутов
 - [[dec-session-epoch](pages/dec-session-epoch.md)] — поколение сессии на стыке shared и сервера
+- [[api-surface](pages/api-surface.md)] — маршруты, middleware и лимитеры в `app.go`
+- [[flow-upload-to-library](pages/flow-upload-to-library.md)] — путь файла от загрузки до записи
 
 [^1]: [[src-agents](pages/src-agents.md)] §вступление L5-6 — "Go backend (Fiber + GORM + SQLite)"
 [^2]: [[src-agents](pages/src-agents.md)] §«Backend» L41 — "Module: `flux`, не `flux-media-server`"
