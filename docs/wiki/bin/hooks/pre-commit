@@ -1,0 +1,18 @@
+#!/bin/sh
+# Wiki pre-commit gates: block a commit that stages a page with an unresolved contradiction
+# flag (check-contradictions.py) or a structural problem — missing frontmatter, a broken
+# link, or a slug collision (lint-mechanical.py --staged). Both are deterministic, no LLM.
+# Override: git commit --no-verify.
+#
+# Adapted for a wiki nested at docs/wiki inside a host git repo (upstream asset assumed the
+# wiki root IS the git root, and used `uv run` unconditionally):
+#   - WIKI_ROOT is derived from this hook's own location, not `git rev-parse --show-toplevel`.
+#   - Falls back to python3 when `uv` is not installed.
+WIKI_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+if command -v uv >/dev/null 2>&1; then
+	RUN="uv run"
+else
+	RUN="python3"
+fi
+$RUN "$WIKI_ROOT/bin/check-contradictions.py" || exit 1
+$RUN "$WIKI_ROOT/bin/lint-mechanical.py" --staged || exit 1
