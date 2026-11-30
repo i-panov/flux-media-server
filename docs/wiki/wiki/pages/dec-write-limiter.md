@@ -14,7 +14,7 @@ updated: 2026-11-30
 
 ## Решение
 
-Все мутации `/api` закрыты write-лимитером **по пользователю**: middleware в группе `/api` покрывает POST/PUT/DELETE, кроме `upload`, `extract`, `cover` и `clip`, у которых собственные бюджеты.[^1] Порог и окно настраиваются через `write_max` / `write_expiration`.[^2]
+Все мутации `/api` закрыты write-лимитером **по пользователю**: middleware в группе `/api` покрывает все методы, кроме `GET`/`HEAD`/`OPTIONS`, за вычетом `upload`, `extract`, `cover` и `clip`, у которых собственные бюджеты.[^1] Отчёт называет только POST/PUT/DELETE, но код шире: под предикат попадает и `PATCH` (переименование устройства). Порог и окно настраиваются через `write_max` / `write_expiration`.[^2]
 
 Параллельно снижены лимиты тела запроса: JSON — с 4 МБ до 512 КБ, для `/api/auth/*` — 64 КБ, а обложки получили отдельный лимит 12 МБ вместо общего `max_upload_size`.[^3] Список «мутаций-исключений» задан явными предикатами, а не поиском подстрок: `cover/from-frame` и обложка артиста получили свой лимитер, а `DELETE /clips/:id` снова считается мутацией.[^4]
 
@@ -50,6 +50,8 @@ updated: 2026-11-30
 - [[mod-backend](pages/mod-backend.md)] — middleware, роутинг и лимиты тела
 - [[dec-session-epoch](pages/dec-session-epoch.md)] — второе решение того же отчёта
 - [[dec-content-path-v14](pages/dec-content-path-v14.md)] — миграция, которая тоже защищает от потери данных
+- [[api-surface](pages/api-surface.md)] — где именно лимитер включён в цепочку middleware
+- [[api-auth-device](pages/api-auth-device.md)] — device-роуты, которые тоже попадают под лимитер
 
 [^1]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«DoS и устойчивость» L49-51 — "Мутации закрыты write-лимитером по пользователю: middleware в группе `/api` покрывает все POST/PUT/DELETE, кроме upload/extract/cover/clip, у которых свои бюджеты."
 [^2]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«DoS и устойчивость» L51 — "`write_max`/`write_expiration` настраиваются."

@@ -30,11 +30,10 @@ Flux — self-hosted медиа-сервер из четырёх частей: G
 - Как откатываются ad-hoc миграции и что происходит при частично применённой миграции? ([[dec-sqlite-cgo](pages/dec-sqlite-cgo.md)])
 - Где проходит граница для новой логики, которой нужны и чистота, и платформенное API? ([[dec-shared-first](pages/dec-shared-first.md)])
 - Пересматривалось ли решение об отсутствии offline в web? ([[dec-web-no-offline](pages/dec-web-no-offline.md)])
-- Что именно происходит в очередях upload/transcode/extract на уровне состояний и ретраев — в документах не описано. ([[mod-backend](pages/mod-backend.md)])
+- Как ведут себя ретраи очередей при повторных сбоях (сколько попыток, что с файлом между ними) — в документах не описано; сами статусы уже разобраны в [[flow-upload-to-library](pages/flow-upload-to-library.md)].
 - Почему release-notes mobile упоминаются под тремя разными версиями (0.1.33 / 0.1.36 / 0.1.44)? Дрейф метаданных документации, не влияет на код.
 - Что происходит при коллизии хвостов путей в миграции v14 — двух файлов с одинаковым относительным путём в разных корнях? ([[dec-content-path-v14](pages/dec-content-path-v14.md)])
 - Есть ли инвариант, проверяющий, что каждый новый мутирующий роут покрыт write-лимитером или осознанно исключён? ([[dec-write-limiter](pages/dec-write-limiter.md)])
-- Почему таблица эндпоинтов device-code в документе не содержит `PATCH /auth/devices/:device_id` — расхождение документации или маршрут добавлен позже? ([[api-auth-device](pages/api-auth-device.md)])
 - Есть ли прямой сигнал «транскод завершён» → скан, или появление видео в библиотеке всегда ждёт периодического прохода? ([[flow-upload-to-library](pages/flow-upload-to-library.md)])
 
 ## Key Entities / Concepts
@@ -48,3 +47,5 @@ Flux — self-hosted медиа-сервер из четырёх частей: G
 **Потоки:** [[flow-device-code-auth](pages/flow-device-code-auth.md)], [[flow-upload-to-library](pages/flow-upload-to-library.md)].
 
 **Источники:** [[src-readme](pages/src-readme.md)], [[src-agents](pages/src-agents.md)], [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)], [[src-device-code-auth](pages/src-device-code-auth.md)].
+
+**Обслуживание:** [[lint-2026-11-30](pages/lint-2026-11-30.md)] — отчёт плановой проверки здоровья вики.

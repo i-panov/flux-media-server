@@ -35,7 +35,8 @@ updated: 2026-11-30
 
 | Группа | Маршрутов | Доступ |
 |---|---|---|
-| `/api/auth` | 6 | публично, все под лимитерами[^3] |
+| `/api/auth` (публичная группа) | 6 | публично, все под лимитерами[^3] |
+| `/auth/*` в защищённой группе | 7 | access token (подтверждение, устройства) |
 | `/api` (ядро) | 55 | access token |
 | `/api/admin` | 17 | access token + `RequireAdmin` |
 | `/api/media` | 19 | access token |
@@ -71,6 +72,7 @@ updated: 2026-11-30
 
 - [[api-auth-device](pages/api-auth-device.md)] — детальная поверхность входа по коду
 - [[dec-write-limiter](pages/dec-write-limiter.md)] — политика лимитов на мутации
+- [[flow-device-code-auth](pages/flow-device-code-auth.md)] — поток, который использует отдельный лимитер опроса
 - [[mod-backend](pages/mod-backend.md)] — слои и lifecycle
 - [[flow-upload-to-library](pages/flow-upload-to-library.md)] — один из потоков поверх этой поверхности
 

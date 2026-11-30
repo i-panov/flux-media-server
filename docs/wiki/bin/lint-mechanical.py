@@ -119,10 +119,21 @@ def load_pages():
     return pages
 
 
+# Поля-списки: пустой список допустим — у отчётов wiki-lint нет источников,
+# и шаблон скилла прямо предписывает `sources: []`.
+LIST_FIELDS = ("tags", "sources")
+
+
 def missing_fields(fm):
-    """Required frontmatter fields that are absent or empty."""
+    """Required frontmatter fields that are absent, or empty for scalar fields."""
     fm = fm or {}
-    return [f for f in REQUIRED_FIELDS if not fm.get(f)]
+    out = []
+    for field in REQUIRED_FIELDS:
+        if field not in fm:
+            out.append(field)
+        elif field not in LIST_FIELDS and not fm.get(field):
+            out.append(field)
+    return out
 
 
 def check_missing_frontmatter(pages):
@@ -150,7 +161,10 @@ def check_orphans(pages):
         for target in page["links"]:
             if target in inbound and target != slug:
                 inbound[target] += 1
-    return [{"page": slug} for slug, n in inbound.items() if n == 0]
+    # Точечные отчёты (lint/audit) — артефакты прогона: на них по смыслу никто
+    # не ссылается, поэтому сиротами они не считаются.
+    return [{"page": slug} for slug, n in inbound.items()
+            if n == 0 and not slug.startswith(("lint-", "audit-"))]
 
 
 def check_slug_collisions(pages):
