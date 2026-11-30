@@ -221,8 +221,16 @@ test("корзина: восстановление и окончательное
 	await page.getByRole("button", { name: "Восстановить" }).first().click();
 	await expect(page.getByText("Старая коллекция")).toBeHidden();
 
+	// Purge требует подтверждения: иконка открывает модалку, стирает кнопка в ней.
 	await page.getByRole("button", { name: "Удалить навсегда" }).click();
-	await expect(page.getByText("Удалённый фильм")).toBeHidden();
+	await page
+		.getByRole("dialog")
+		.getByRole("button", { name: "Удалить навсегда" })
+		.click();
+	// Ждём закрытия модалки: её текст тоже содержит название фильма, а strict
+	// mode violation Playwright не ретраит.
+	await expect(page.getByRole("dialog")).toBeHidden();
+	await expect(page.getByText("Удалённый фильм", { exact: true })).toBeHidden();
 	await expect(page.getByText("Корзина пуста")).toBeVisible();
 });
 

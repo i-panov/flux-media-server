@@ -424,7 +424,13 @@ test("перенос элемента в другую коллекцию", async
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ id: 1, collection_id: 2 }),
+				body: JSON.stringify({
+					id: 1,
+					collection_id: 2,
+					media_id: 1,
+					position: 0,
+					added_at: "2026-01-01T00:00:00Z",
+				}),
 			});
 		},
 	);
