@@ -11,9 +11,9 @@ module.exports = function withReleaseSigning(config) {
 				"signingConfigs {",
 				`signingConfigs {
         // fluxReleaseSigning: реальный ключ только из окружения.
-        if (process.env.FLUX_KEYSTORE_PATH) {
+        if (System.getenv("FLUX_KEYSTORE_PATH")) {
             release {
-                storeFile file(process.env.FLUX_KEYSTORE_PATH)
+                storeFile file(System.getenv("FLUX_KEYSTORE_PATH"))
                 storePassword System.getenv("FLUX_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("FLUX_KEY_ALIAS")
                 keyPassword System.getenv("FLUX_KEY_PASSWORD")
@@ -38,12 +38,12 @@ module.exports = function withReleaseSigning(config) {
 		}
 		contents = contents.replace(
 			releaseRe,
-			`$1signingConfig process.env.FLUX_KEYSTORE_PATH ? signingConfigs.release : signingConfigs.debug
-            if (!process.env.FLUX_KEYSTORE_PATH) {
+			`$1signingConfig System.getenv("FLUX_KEYSTORE_PATH") ? signingConfigs.release : signingConfigs.debug
+            if (!System.getenv("FLUX_KEYSTORE_PATH")) {
                 logger.warn("fluxReleaseSigning: FLUX_KEYSTORE_PATH is not set; release is signed with debug.keystore")
             }$2`,
 		);
-		if (!contents.includes('process.env.FLUX_KEYSTORE_PATH ? signingConfigs.release')) {
+		if (!contents.includes('System.getenv("FLUX_KEYSTORE_PATH") ? signingConfigs.release')) {
 			throw new Error("withReleaseSigning: failed to replace release signingConfig");
 		}
 		cfg.modResults.contents = contents;
