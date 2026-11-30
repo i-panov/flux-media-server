@@ -3,7 +3,7 @@ title: mod-shared — платформенно-нейтральный пакет
 category: Modules
 summary: packages/shared: apiFetch и ApiError, auth-контракт и транспорт, media-схемы, query client и KeyValueStore — единственный источник контрактов для web и mobile
 tags: [module, shared, typescript, contracts, transport]
-sources: [src-agents]
+sources: [src-agents, src-fixes-2026-11-25]
 created: 2026-11-30
 updated: 2026-11-30
 ---
@@ -26,9 +26,16 @@ updated: 2026-11-30
 
 > Verified ~2026-11: `packages/shared/package.json` → `0.1.17`; сборка и тесты пакета — `npm run typecheck|lint|test -w @flux/shared`.
 
+## Расширение контрактов (по отчёту 2026-11-25)
+
+Курс «контракты в shared» не остался на четырёх модулях: в `packages/shared` переехали схемы и запросы для `tags`, `clip`, `mediaLoader`, `import`, `extract`, `catalog` и `admin`. Клиенты оставили только хуки, инвалидации и UX-политику, из-за чего `web/src/api` и `mobile/src/api` стали заметно тоньше.[^10]
+
+Туда же попал парсер WebVTT: mobile рисует субтитры своим overlay, потому что внешние `.vtt` expo-video не поддерживает, а разбор формата логично держать вне платформы.[^11] В `packages/shared/src/api/client.ts` живёт и поколение сессии (`sessionEpoch` в `ApiConfig`) — см. [[dec-session-epoch](pages/dec-session-epoch.md)].[^12]
+
 ## Appearances in Sources
 
 - [[src-agents](pages/src-agents.md)] — состав `src/`, ограничения зависимостей, версионирование, граница «логика vs платформа»
+- [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] — переезд контрактов tags/clip/mediaLoader/import/extract/catalog/admin
 
 ## Related Concepts
 
@@ -36,6 +43,7 @@ updated: 2026-11-30
 - [[mod-web](pages/mod-web.md)] — потребитель через реэкспорты `src/core/*`
 - [[mod-mobile](pages/mod-mobile.md)] — потребитель через `CoreFetcher` и Bearer-транспорт
 - [[mod-backend](pages/mod-backend.md)] — поставщик API, которому соответствуют схемы
+- [[dec-session-epoch](pages/dec-session-epoch.md)] — механизм сессии, живущий в этом пакете
 
 [^1]: [[src-agents](pages/src-agents.md)] §«Mobile» L120-121 — "`@flux/shared` — единственный источник API/очереди/lyrics-логики"
 [^2]: [[src-agents](pages/src-agents.md)] §«Архитектура» L194-197 — "`api/` — `apiFetch`/`apiFetchBlob`, `ApiError`, auth-контракт, transport (web cookies / mobile Bearer), `RefreshError`", "`query.ts`, `storage.ts` — общий query client и `KeyValueStore`"
@@ -46,3 +54,6 @@ updated: 2026-11-30
 [^7]: [[src-agents](pages/src-agents.md)] §«Shared» L95 — "Web-модули `src/core/*` — тонкие именованные реэкспорты shared"
 [^8]: [[src-agents](pages/src-agents.md)] §«Ключевые паттерны» L212-213 — "Mobile-запросы — через shared `apiFetch`/`CoreFetcher`; очередь, progress и lyrics-логика не дублируются в mobile"
 [^9]: [[src-agents](pages/src-agents.md)] §«Версионирование» L225-227 — "`packages/shared/`: `0.x.y`; patch на совместимые изменения, minor на ломающие транспорт/модели. При бампе обновить зависимости web/mobile и `package-lock.json`"
+[^10]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Второй проход» L127-130 — "Контракты `tags`, `clip`, `mediaLoader`, `import`, `extract`, `catalog` и `admin` переехали в `packages/shared`... Клиенты оставили только хуки, инвалидации и UX-политику"
+[^11]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Второй проход» L138-139 — "субтитры — свой overlay с парсером WebVTT в shared"
+[^12]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Сессия и авторизация» L33-34 — "Общий refresh привязан к **поколению сессии** (`ApiConfig.sessionEpoch`)"

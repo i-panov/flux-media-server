@@ -3,7 +3,7 @@ title: mod-backend — Go API, очереди и хранилище
 category: Modules
 summary: Go-сервис на Fiber + GORM + SQLite: composition root, слои handlers/services/repository, очереди upload/transcode/extract, сканер и настройки инстанса
 tags: [module, backend, go, fiber, gorm, sqlite]
-sources: [src-agents, src-readme]
+sources: [src-agents, src-readme, src-fixes-2026-11-25]
 created: 2026-11-30
 updated: 2026-11-30
 ---
@@ -26,10 +26,20 @@ Backend — слой, владеющий данными и отдающий API 
 - **Память** — HTTP-движок буферизует тело загрузки в RAM, поэтому `server.max_upload_size` (2 ГБ в примере) напрямую влияет на потребление памяти.[^10]
 - **Секреты и OTP** — `auth.jwt_secret` не короче 32 символов; связка `debug + allow_unknown_email` возвращает OTP в ответе вместо отправки по SMTP.[^11]
 
+## Устойчивость и целостность (по отчёту 2026-11-25)
+
+- **Порядок остановки уточнён:** скан/watcher отменяются до дренажа HTTP, а очереди останавливаются последними — иначе воркер может писать в уже закрытую БД; при этом `Shutdown` по-прежнему дожидается backfill dimensions.[^12][^6]
+- **Переименование файла не теряет медиа:** при дедупе по хэшу живая и auto-trashed строка различаются, запись переносится на новый путь с сохранением избранного, прогресса и коллекций; watcher обрабатывает Remove/Rename раньше Create.[^13]
+- **Sweep не хоронит живое медиа:** перед `TrashMissing` проверяются publishing-пути и `os.Stat`, ошибки доступа пропажей не считаются.[^14]
+- **Пути к контенту абсолютные,** относительные строки переписаны миграцией v14 — см. [[dec-content-path-v14](pages/dec-content-path-v14.md)].[^15]
+- **Мутации под лимитером:** write-лимитер по пользователю с отдельными бюджетами у upload/extract/cover/clip — см. [[dec-write-limiter](pages/dec-write-limiter.md)].[^16]
+- **Инвариант авторизации проверяется тестом:** обход всех зарегистрированных `/api`-роутов требует 401 без токена, кроме health и публичного auth.[^17]
+
 ## Appearances in Sources
 
 - [[src-agents](pages/src-agents.md)] — слои, очереди, миграции, настройки, паттерны
 - [[src-readme](pages/src-readme.md)] — требования, запуск, Docker, конфигурация, память при загрузке
+- [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] — целостность библиотеки, shutdown, DoS-лимиты
 
 ## Related Concepts
 
@@ -37,6 +47,9 @@ Backend — слой, владеющий данными и отдающий API 
 - [[mod-shared](pages/mod-shared.md)] — общие контракты, которыми backend отвечает клиентам
 - [[mod-web](pages/mod-web.md)] — потребитель API через same-origin `/api`
 - [[mod-mobile](pages/mod-mobile.md)] — потребитель API через Bearer-транспорт
+- [[dec-content-path-v14](pages/dec-content-path-v14.md)] — абсолютные пути и миграция v14
+- [[dec-write-limiter](pages/dec-write-limiter.md)] — лимитер мутаций и бюджеты маршрутов
+- [[dec-session-epoch](pages/dec-session-epoch.md)] — поколение сессии на стыке shared и сервера
 
 [^1]: [[src-agents](pages/src-agents.md)] §вступление L5-6 — "Go backend (Fiber + GORM + SQLite)"
 [^2]: [[src-agents](pages/src-agents.md)] §«Backend» L41 — "Module: `flux`, не `flux-media-server`"
@@ -49,3 +62,9 @@ Backend — слой, владеющий данными и отдающий API 
 [^9]: [[src-agents](pages/src-agents.md)] §«Конфиг и Docker» L241 — "Данные: `/app/data`; медиа — каталог библиотеки (rw), конфиг монтируется ro."
 [^10]: [[src-readme](pages/src-readme.md)] §«Память при загрузке» L145-147 — "HTTP-движок буферизует тело загрузки в RAM"
 [^11]: [[src-readme](pages/src-readme.md)] §«Конфигурация» L153-154 — "`auth.jwt_secret` — не короче 32 символов", "`auth.allow_unknown_email: true` + `debug: true` — OTP без SMTP"
+[^12]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«DoS и устойчивость» L59-60 — "Shutdown сначала отменяет скан/watcher, затем дренирует HTTP и только потом останавливает очереди."
+[^13]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Целостность библиотеки и данных» L11-16 — "`createNewMedia` при дедупе по хэшу различает живую и auto-trashed строку... сохраняя избранное, прогресс и коллекции"
+[^14]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Целостность библиотеки и данных» L17-19 — "перед `TrashMissing` проверяются зарезервированные publishing-пути и фактическое наличие файла (`os.Stat`); ошибки доступа не считаются пропажей"
+[^15]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Целостность библиотеки и данных» L20-24 — "существующие относительные... переписываются миграцией v14"
+[^16]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«DoS и устойчивость» L49-51 — "Мутации закрыты write-лимитером по пользователю"
+[^17]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Второй проход» L125-126 — "тест обходит все зарегистрированные `/api`-роуты и требует 401 без токена"

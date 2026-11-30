@@ -3,7 +3,7 @@ title: mod-mobile — Expo-клиент
 category: Modules
 summary: Mobile на Expo + expo-router: маршруты app/, SecureStore-сессия, AuthGate, offline-скачивания, плеер и очередь, 18 Maestro-flow без прогонов
 tags: [module, mobile, expo, react-native, secure-store]
-sources: [src-agents, src-readme]
+sources: [src-agents, src-readme, src-fixes-2026-11-25]
 created: 2026-11-30
 updated: 2026-11-30
 ---
@@ -26,14 +26,23 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 - **Анализ:** biome (extends web) + `eslint-config-expo` + sonarjs.[^10]
 - **Dogfood-APK:** arm64-сборка ~30 МБ вместо ~92 МБ universal; подпись задаётся `FLUX_KEYSTORE_*`, без пути остаётся debug-подпись.[^11]
 
+## Уточнения по отчёту 2026-11-25
+
+- **Субтитры — свой overlay** с парсером WebVTT в shared, потому что внешние `.vtt` expo-video не поддерживает; дорожки переключаются по CC.[^12]
+- **Массовая разметка тегами** через мультивыбор в видео-вкладке и `/tags/bulk`.[^13]
+- **Перед скачиванием** выполняется авторизованный запрос, поэтому истёкший access-токен обновляется обычным refresh-путём.[^14]
+- **Поколение сессии** увеличивается при выходе, смене сервера и входе — см. [[dec-session-epoch](pages/dec-session-epoch.md).[^15]
+- **`AuthGate` различает `undefined` и `null`** и показывает «Повторить» при сетевой ошибке, а 401 от старого `/auth/me` при смене поколения больше не даёт экран ошибки.[^16]
+
 ## Не проверено (важно)
 
-18 Maestro-flow лежат в корневом `.maestro/`, но **ни разу не прогонялись**; ручной Android e2e-workflow `.github/workflows/mobile-e2e.yml` тоже не запускался и доступен только через `workflow_dispatch`, в push/PR не входит.[^12] Background audio, PiP и offline подтверждены только кодом и unit-тестами — не устройством.[^13]
+18 Maestro-flow лежат в корневом `.maestro/`, но **ни разу не прогонялись**; ручной Android e2e-workflow `.github/workflows/mobile-e2e.yml` тоже не запускался и доступен только через `workflow_dispatch`, в push/PR не входит.[^17] Background audio, PiP и offline подтверждены только кодом и unit-тестами — не устройством.[^18]
 
 ## Appearances in Sources
 
 - [[src-agents](pages/src-agents.md)] — команды, структура `app/` и `src/`, инварианты сессии
 - [[src-readme](pages/src-readme.md)] — перечень функций, ограничения, сборка бандла
+- [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] — субтитры, теги, сессия, мемы
 
 ## Related Concepts
 
@@ -41,6 +50,7 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 - [[dec-shared-first](pages/dec-shared-first.md)] — почему mobile не дублирует логику
 - [[mod-web](pages/mod-web.md)] — web-клиент, где offline отсутствует
 - [[mod-backend](pages/mod-backend.md)] — API и очереди на стороне сервера
+- [[dec-session-epoch](pages/dec-session-epoch.md)] — поколение сессии, которое увеличивает mobile
 
 [^1]: [[src-readme](pages/src-readme.md)] §«Что готово» L12 [synthesis] — строка таблицы перечисляет OTP-вход, видео, аудио, библиотеку, загрузку, offline-скачивание, тему и локали
 [^2]: [[src-agents](pages/src-agents.md)] §«Mobile» L122 — "текущий релиз 0.1.53"
@@ -53,5 +63,10 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 [^9]: [[src-agents](pages/src-agents.md)] §«Mobile» L113 — "`android/` и `ios/` генерируются (`expo prebuild`) и в git не входят"
 [^10]: [[src-agents](pages/src-agents.md)] §«Mobile» L119 — "Анализаторы: biome (extends web) + `eslint-config-expo` + sonarjs"
 [^11]: [[src-agents](pages/src-agents.md)] §«Mobile» L132-137 — "Dogfood-APK (arm64, ~30 МБ вместо ~92 МБ universal)", "без пути остаётся debug-подпись для dogfood"
-[^12]: [[src-agents](pages/src-agents.md)] §«Mobile» L125-129 и [[src-readme](pages/src-readme.md)] §«Что готово» L19-23 — "Прогонов не было", "ещё не запускался; в push/PR не входит (`workflow_dispatch`)"
-[^13]: [[src-readme](pages/src-readme.md)] §«Что готово» L21-22 — "Background audio, PiP и offline подтверждены только кодом и unit-тестами"
+[^12]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Второй проход» L138-139 — "субтитры — свой overlay с парсером WebVTT в shared (внешние `.vtt` expo-video не поддерживает), переключение дорожек по CC"
+[^13]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Второй проход» L139-140 — "массовая разметка тегами через мультивыбор в видео-вкладке и `/tags/bulk`"
+[^14]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Mobile» L94-95 — "Перед скачиванием выполняется авторизованный запрос: истёкший access-токен обновляется через обычный refresh-путь."
+[^15]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Сессия и авторизация» L35 — "Mobile увеличивает поколение при выходе, смене сервера и входе."
+[^16]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«По замечаниям повторного ревью» L161-163 — "401 от старого `/auth/me` при смене поколения больше не даёт экран ошибки; `AuthGate` различает `undefined`/`null` и показывает «Повторить» при сетевой ошибке"
+[^17]: [[src-agents](pages/src-agents.md)] §«Mobile» L125-129 и [[src-readme](pages/src-readme.md)] §«Что готово» L19-23 — "Прогонов не было", "ещё не запускался; в push/PR не входит (`workflow_dispatch`)"
+[^18]: [[src-readme](pages/src-readme.md)] §«Что готово» L21-22 — "Background audio, PiP и offline подтверждены только кодом и unit-тестами"

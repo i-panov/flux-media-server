@@ -1,7 +1,7 @@
 ---
 title: Overview
 tags: [overview, synthesis]
-sources: [src-readme, src-agents]
+sources: [src-readme, src-agents, src-fixes-2026-11-25]
 updated: 2026-11-30
 ---
 
@@ -17,6 +17,8 @@ Flux — self-hosted медиа-сервер из четырёх частей: G
 
 Клиенты расходятся осознанно, а не случайно: offline/downloads реализованы только в mobile, потому что это отдельная модель данных (локальный индекс, лимит кеша, экспорт), а web сознательно остаётся тонким клиентом с API строго same-origin. Версионирование разнесено по пакетам: backend `1.0.x` в `cmd/server/main.go`, web и mobile — patch в `package.json`, mobile дополнительно синхронизирует `app.json` и `version-code`.
 
+Поверх этой архитектуры лежит слой защит, добавленный итерацией ревью 2026-11-25: **целостность библиотеки** (relink вместо удаления при дедупе по хэшу, sweep не хоронит живое медиа, абсолютные пути и миграция v14), **поколение сессии** (refresh старого поколения не пишет токены, поздний 401 не стирает свежие) и **сужение DoS-поверхности** (write-лимитер по пользователю на все мутации, тело 512 КБ / auth 64 КБ, отдельный бюджет обложек, семафор на клипы). Характерная черта этого слоя — ошибки доступа к файлам нигде не трактуются как «файла нет»: ни в sweep, ни в relink.
+
 Документация честно фиксирует непроверенное: 18 Maestro-flow ни разу не прогонялись, ручной Android e2e-workflow не запускался, background audio/PiP/offline в mobile подтверждены только кодом и unit-тестами, реальный ТВ не проверялся.
 
 ## Open Questions
@@ -26,11 +28,13 @@ Flux — self-hosted медиа-сервер из четырёх частей: G
 - Пересматривалось ли решение об отсутствии offline в web? ([[dec-web-no-offline](pages/dec-web-no-offline.md)])
 - Что именно происходит в очередях upload/transcode/extract на уровне состояний и ретраев — в документах не описано. ([[mod-backend](pages/mod-backend.md)])
 - Почему release-notes mobile упоминаются под тремя разными версиями (0.1.33 / 0.1.36 / 0.1.44)? Дрейф метаданных документации, не влияет на код.
+- Что происходит при коллизии хвостов путей в миграции v14 — двух файлов с одинаковым относительным путём в разных корнях? ([[dec-content-path-v14](pages/dec-content-path-v14.md)])
+- Есть ли инвариант, проверяющий, что каждый новый мутирующий роут покрыт write-лимитером или осознанно исключён? ([[dec-write-limiter](pages/dec-write-limiter.md)])
 
 ## Key Entities / Concepts
 
 **Модули:** [[mod-backend](pages/mod-backend.md)], [[mod-web](pages/mod-web.md)], [[mod-mobile](pages/mod-mobile.md)], [[mod-shared](pages/mod-shared.md)].
 
-**Решения:** [[dec-shared-first](pages/dec-shared-first.md)], [[dec-sqlite-cgo](pages/dec-sqlite-cgo.md)], [[dec-web-no-offline](pages/dec-web-no-offline.md)].
+**Решения:** [[dec-shared-first](pages/dec-shared-first.md)], [[dec-sqlite-cgo](pages/dec-sqlite-cgo.md)], [[dec-web-no-offline](pages/dec-web-no-offline.md)], [[dec-session-epoch](pages/dec-session-epoch.md)], [[dec-write-limiter](pages/dec-write-limiter.md)], [[dec-content-path-v14](pages/dec-content-path-v14.md)].
 
-**Источники:** [[src-readme](pages/src-readme.md)], [[src-agents](pages/src-agents.md)].
+**Источники:** [[src-readme](pages/src-readme.md)], [[src-agents](pages/src-agents.md)], [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)].

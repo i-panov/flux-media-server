@@ -3,7 +3,7 @@ title: mod-web — React-клиент
 category: Modules
 summary: Web-клиент на React 19 + Vite + Mantine + TanStack: features/api/routes/core, PWA, same-origin API и осознанный отказ от offline
 tags: [module, web, react, vite, tanstack, pwa]
-sources: [src-agents, src-readme]
+sources: [src-agents, src-readme, src-fixes-2026-11-25]
 created: 2026-11-30
 updated: 2026-11-30
 ---
@@ -26,10 +26,19 @@ Web — основной и, по оценке README, production-ready клие
 - **Offline и downloads отсутствуют осознанно**, как и скорость/PiP и пользовательское скачивание видео.[^8]
 - **Доменная логика не дублируется** — она приходит из [[mod-shared](pages/mod-shared.md)] через `src/core/*`.[^9]
 
+## Уточнения по отчёту 2026-11-25
+
+- **Purge в корзине требует подтверждения:** безвозвратное удаление больше не срабатывает одним кликом.[^10]
+- **SW работает network-first:** на deep link в offline отдаётся precached `index.html`, статика определяется по расширениям, а не по точке в пути, и SW её не перехватывает.[^11] Это кеш оболочки — он не отменяет [[dec-web-no-offline](pages/dec-web-no-offline.md)].
+- **Ошибка фонового refetch детали не размонтирует играющий плеер,** а состояние ошибки медиа привязано к `mediaId` — переход 1 → 2 не показывает «битый файл».[^12]
+- **Инвалидации избранного/прогресса/lyrics** выполняются после метаданных, тегов, корзины и обложки из кадра.[^13]
+- **`MAX_UPLOAD_BYTES` проверяется до POST,** в том числе при retry/force.[^14]
+
 ## Appearances in Sources
 
 - [[src-agents](pages/src-agents.md)] — команды, структура `src/`, инварианты PWA и same-origin
 - [[src-readme](pages/src-readme.md)] — статус клиента, перечень функций, ограничения
+- [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] — purge-модалка, SW, инвалидации
 
 ## Related Concepts
 
@@ -37,6 +46,7 @@ Web — основной и, по оценке README, production-ready клие
 - [[mod-shared](pages/mod-shared.md)] — источник контрактов и query-логики
 - [[mod-backend](pages/mod-backend.md)] — API, к которому обращается клиент
 - [[mod-mobile](pages/mod-mobile.md)] — второй клиент, где offline реализован
+- [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] — источник уточнений выше
 
 [^1]: [[src-agents](pages/src-agents.md)] §«Структура» L14 — "web/ React 19 + TypeScript + Vite + Mantine + TanStack"
 [^2]: [[src-readme](pages/src-readme.md)] §«Что готово» L11 — "основной, production-ready" и перечень возможностей web
@@ -47,3 +57,8 @@ Web — основной и, по оценке README, production-ready клие
 [^7]: [[src-agents](pages/src-agents.md)] §«Web» L61-62 — "PWA service worker `src/sw.ts` обязан сохранять литерал `self.__WB_MANIFEST`"
 [^8]: [[src-agents](pages/src-agents.md)] §«Web» L64 и [[src-readme](pages/src-readme.md)] §«Что готово» L15-16 — "Offline/downloads в web не поддерживаются осознанно", "Ограничения web: нет offline/downloads, скорости/PiP и пользовательского скачивания видео"
 [^9]: [[src-agents](pages/src-agents.md)] §«Shared» L95 — "Web-модули `src/core/*` — тонкие именованные реэкспорты shared"
+[^10]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Web» L83-84 — "Подтверждение безвозвратного purge в корзине (раньше удалялось одним кликом)."
+[^11]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«По замечаниям повторного ревью» L159-160 — "SW: network-first с fallback на precached `index.html`; статика определяется по расширениям, а не по точке в пути."
+[^12]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Web» L82, L88-89 — "Ошибка фонового refetch детали больше не размонтирует играющий плеер", "Состояние ошибки медиа привязано к `mediaId`"
+[^13]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Web» L86-87 — "Инвалидации избранного/прогресса/lyrics после метаданных, тегов, корзины и обложки из кадра"
+[^14]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Web» L85 — "Проверка `MAX_UPLOAD_BYTES` перед POST, в том числе при retry/force."
