@@ -24,7 +24,8 @@
 | POST | `/api/auth/device/inspect` | access token |
 | POST | `/api/auth/device/approve` | access token |
 | GET | `/api/auth/devices` | access token |
-| DELETE | `/api/auth/devices/:id` | access token |
+| DELETE | `/api/auth/devices/:device_id` | access token |
+| PATCH | `/api/auth/devices/:device_id` | access token |
 
 ## Безопасность
 

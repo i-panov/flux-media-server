@@ -190,6 +190,10 @@ cd web && npm run test:e2e && npm run build && npm run size
 - [docs/admin-release-notes-2026-11-11.md](docs/admin-release-notes-2026-11-11.md)
   — web 0.1.36, backend 1.0.30 (исторические): авточистка, `used_bytes`
   в карточках хранилища и подсказка в таблице пользователей.
+- [docs/device-code-auth-2026-11-12.md](docs/device-code-auth-2026-11-12.md)
+  — вход по QR/device-code для ТВ: flow, эндпоинты, безопасность, конфиг.
+- [docs/fixes-2026-11-25.md](docs/fixes-2026-11-25.md) — исправления по ревью:
+  целостность библиотеки, сессия, DoS-лимиты, web/mobile и список непроверенного.
 - [docs/tv-roadmap-2026-11-11.md](docs/tv-roadmap-2026-11-11.md)
   — Android TV, web-TV, read-only, QR-вход и порядок работ.
 
