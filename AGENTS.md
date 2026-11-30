@@ -41,7 +41,7 @@ CGO_ENABLED=1 go build -o flux-server ./cmd/server
 - Module: `flux`, не `flux-media-server`.
 - CGO обязателен для `mattn/go-sqlite3`.
 - SQLite WAL, `busy_timeout=5000`, `_txlock=immediate`.
-- Go 1.25 (см. `go.mod`).
+- Go 1.27 (см. `go.mod`).
 
 ### Web (`web/`)
 
@@ -79,6 +79,7 @@ make analyze             # Semgrep + CodeQL
   или `CODEQL_PACKS`.
 - `.golangci.yml` намеренно не включает стилевой шум; стиль — gofmt/gci.
 - Semgrep-правила: `.semgrep/rules/flux.yml`; исключения — `.semgrepignore`.
+  CI workflow `.github/workflows/security.yml` запускает только `.semgrep/rules`; полные наборы — `make semgrep`.
 - CodeQL workflow: `.github/workflows/codeql.yml` (security-extended).
 
 ### Shared (`packages/shared/`)
