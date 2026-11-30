@@ -30,12 +30,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export type {
-	CatalogEntry,
 	CatalogFranchise,
-	CatalogItem,
-	CatalogMedia,
-	CatalogSeason,
-	CatalogTag,
 	CatalogWork,
 	MediaCatalogContext,
 	WorkKind,

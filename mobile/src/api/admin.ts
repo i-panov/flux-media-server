@@ -14,15 +14,6 @@ import {
 } from "@flux/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-export type {
-	AdminUser,
-	MaintenanceInfo,
-	OriginalItem as OriginalRow,
-	StorageDisk,
-	StorageInfo,
-	TranscodeRow,
-} from "@flux/shared";
-
 export function useAdminUsers() {
 	return useQuery({
 		queryKey: ["admin", "users"],

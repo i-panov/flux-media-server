@@ -1,8 +1,6 @@
 import { cancelClip, createClip, fetchClip } from "@flux/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-export type { ClipTask } from "@flux/shared";
-
 export function useCreateClip() {
 	const queryClient = useQueryClient();
 	return useMutation({

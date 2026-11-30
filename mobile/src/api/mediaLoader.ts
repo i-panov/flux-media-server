@@ -3,7 +3,6 @@
 export {
 	cancelMediaLoaderJob,
 	fetchMediaLoaderJobs,
-	isActiveMediaLoaderJob,
 	type MediaLoaderJob,
 	startMediaLoader,
 } from "@flux/shared";
