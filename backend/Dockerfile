@@ -32,7 +32,7 @@ COPY packages/shared/ ./packages/shared/
 RUN npm run build --workspace=flux-web
 
 # Runtime stage
-FROM alpine:3.22
+FROM alpine:3.24
 
 RUN apk add --no-cache ca-certificates tzdata ffmpeg
 
