@@ -10,7 +10,7 @@ updated: 2026-11-30
 
 # AGENTS.md — структура, команды и конвенции
 
-**Source:** `raw/agents-md.md` (снимок корневого `AGENTS.md` на коммите `47735e1`, 2026-11-30). Имя файла отличается от исходного, потому что глобальный `~/.gitignore` игнорирует любые `AGENTS.md`, и снимок под исходным именем не попал бы в коммит.
+**Source:** `raw/AGENTS.md` (снимок корневого `AGENTS.md` на коммите `47735e1`, 2026-11-30). Глобальный `~/.gitignore` игнорирует любые `AGENTS.md`, поэтому корневой `.gitignore` проекта содержит negation `!AGENTS.md` — без неё снимок не попал бы в коммит.
 **Date ingested:** 2026-11-30
 **Type:** document (agent instructions / engineering conventions)
 
@@ -52,17 +52,17 @@ AGENTS.md — самый плотный структурный документ 
 
 Документ ссылается на `docs/mobile-release-notes-2026-11-11.md` как на «release notes mobile 0.1.36» (L280), тогда как сам файл в заголовке говорит `0.1.36`, в теле — `0.1.44`, а корневой README — `0.1.44`. Это единственное найденное расхождение метаданных; содержательных противоречий с README нет.
 
-[^1]: raw/agents-md.md §вступление L5-8 — "Self-hosted media streaming server: Go backend (Fiber + GORM + SQLite), React web client и Expo mobile client. Общий код — `packages/shared`."
-[^2]: raw/agents-md.md §«Backend» L41-43 — "Module: `flux`, не `flux-media-server`", "CGO обязателен для `mattn/go-sqlite3`", "SQLite WAL, `busy_timeout=5000`, `_txlock=immediate`"
-[^3]: raw/agents-md.md §«Shared» L93-94 — "Чистый TS без JSX, DOM, React Native и localStorage", "Рантайм-зависимости: `zod`, `@tanstack/react-query`, `toqr` (QR-матрица)"
-[^4]: raw/agents-md.md §«Web» L63-64 — "API same-origin (`/api`), `VITE_API_BASE` не используется", "Offline/downloads в web не поддерживаются осознанно"
-[^5]: raw/agents-md.md §заголовок L3 — "ОБЯЗАТЕЛЬНОЕ ПРАВИЛО: ВСЕГДА ПИСАТЬ ТОЛЬКО ПО-РУССКИ"
-[^6]: raw/agents-md.md §«Архитектура» L143 — "`app/app.go` — DI, маршруты, lifecycle (composition root)"
-[^7]: raw/agents-md.md §«Архитектура» L145-148 — "`handlers/` — Fiber-хендлеры", "`services/` — бизнес-логика; интерфейсы в `services/interfaces.go`", "ad-hoc миграции в `db.go` с версией в `schema_migrations`"
-[^8]: raw/agents-md.md §«Архитектура» L159-160 — "Очереди upload/transcode/extract стартуют после создания каталогов и валидации `contentDirs`; `Shutdown` ждёт скан и backfill dimensions."
-[^9]: raw/agents-md.md §«Архитектура» L150-153 — "persisted-значение (`storage.auto_cleanup_originals`) перекрывает YAML, конфиг остаётся fallback'ом"
-[^10]: raw/agents-md.md §«Web» L60-62 — "`src/routeTree.gen.ts` генерируется `tsr`; коммитится", "PWA service worker `src/sw.ts` обязан сохранять литерал `self.__WB_MANIFEST`"
-[^11]: raw/agents-md.md §«Mobile» L120-121 и §«Web» L95 — "`@flux/shared` — единственный источник API/очереди/lyrics-логики", "Web-модули `src/core/*` — тонкие именованные реэкспорты shared"
-[^12]: raw/agents-md.md §«Mobile» L114-118 — "Сессия (access/refresh) — только SecureStore", "`AuthGate` защищает табы, публичная настройка сервера — `/server`"
-[^13]: raw/agents-md.md §«Версионирование» L221-227 [synthesis] — четыре правила версионирования по пакетам и синхронизация mobile
-[^14]: raw/agents-md.md §«Mobile» L122 — "текущий релиз 0.1.53"
+[^1]: raw/AGENTS.md §вступление L5-8 — "Self-hosted media streaming server: Go backend (Fiber + GORM + SQLite), React web client и Expo mobile client. Общий код — `packages/shared`."
+[^2]: raw/AGENTS.md §«Backend» L41-43 — "Module: `flux`, не `flux-media-server`", "CGO обязателен для `mattn/go-sqlite3`", "SQLite WAL, `busy_timeout=5000`, `_txlock=immediate`"
+[^3]: raw/AGENTS.md §«Shared» L93-94 — "Чистый TS без JSX, DOM, React Native и localStorage", "Рантайм-зависимости: `zod`, `@tanstack/react-query`, `toqr` (QR-матрица)"
+[^4]: raw/AGENTS.md §«Web» L63-64 — "API same-origin (`/api`), `VITE_API_BASE` не используется", "Offline/downloads в web не поддерживаются осознанно"
+[^5]: raw/AGENTS.md §заголовок L3 — "ОБЯЗАТЕЛЬНОЕ ПРАВИЛО: ВСЕГДА ПИСАТЬ ТОЛЬКО ПО-РУССКИ"
+[^6]: raw/AGENTS.md §«Архитектура» L143 — "`app/app.go` — DI, маршруты, lifecycle (composition root)"
+[^7]: raw/AGENTS.md §«Архитектура» L145-148 — "`handlers/` — Fiber-хендлеры", "`services/` — бизнес-логика; интерфейсы в `services/interfaces.go`", "ad-hoc миграции в `db.go` с версией в `schema_migrations`"
+[^8]: raw/AGENTS.md §«Архитектура» L159-160 — "Очереди upload/transcode/extract стартуют после создания каталогов и валидации `contentDirs`; `Shutdown` ждёт скан и backfill dimensions."
+[^9]: raw/AGENTS.md §«Архитектура» L150-153 — "persisted-значение (`storage.auto_cleanup_originals`) перекрывает YAML, конфиг остаётся fallback'ом"
+[^10]: raw/AGENTS.md §«Web» L60-62 — "`src/routeTree.gen.ts` генерируется `tsr`; коммитится", "PWA service worker `src/sw.ts` обязан сохранять литерал `self.__WB_MANIFEST`"
+[^11]: raw/AGENTS.md §«Mobile» L120-121 и §«Web» L95 — "`@flux/shared` — единственный источник API/очереди/lyrics-логики", "Web-модули `src/core/*` — тонкие именованные реэкспорты shared"
+[^12]: raw/AGENTS.md §«Mobile» L114-118 — "Сессия (access/refresh) — только SecureStore", "`AuthGate` защищает табы, публичная настройка сервера — `/server`"
+[^13]: raw/AGENTS.md §«Версионирование» L221-227 [synthesis] — четыре правила версионирования по пакетам и синхронизация mobile
+[^14]: raw/AGENTS.md §«Mobile» L122 — "текущий релиз 0.1.53"

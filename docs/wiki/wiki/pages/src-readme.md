@@ -55,7 +55,7 @@ README — входная точка: он даёт операционную к�
 [^4]: raw/README.md §«Что готово» L19-21 — "18 Maestro-flow лежат в корневом `.maestro/`, но ни разу не прогонялись"
 [^5]: raw/README.md §«Требования» L27-30 — "Go **1.27** и CGO (SQLite `mattn/go-sqlite3`)", "Node **>=22**, npm workspaces", "`ffmpeg`/`ffprobe` в `PATH`"
 [^6]: raw/README.md §«Docker» L105-106 — "Внутри контейнера — порт `8080`, на хосте — `${HOST_PORT:-8095}`", "Данные: `/app/data`; медиа — каталог библиотеки (rw)."
-[^7]: raw/README.md §вступление L3-5 — "Go-бэкенд, web-клиент на React и mobile-клиент на Expo"; состав общего кода — raw/agents-md.md §вступление L6 — "Общий код — `packages/shared`."
+[^7]: raw/README.md §вступление L3-5 — "Go-бэкенд, web-клиент на React и mobile-клиент на Expo"; состав общего кода — raw/AGENTS.md §вступление L6 — "Общий код — `packages/shared`."
 [^8]: raw/README.md §«Backend» L40-47 — "go run ./cmd/server -config configs/config.yaml", "API по умолчанию: `http://127.0.0.1:8080`."
 [^9]: raw/README.md §«Web» L51-55 — "npm run dev -w web", "Vite: `http://127.0.0.1:5173`, `/api` проксируется на `:8080`."
 [^10]: raw/README.md §«Mobile» L60-67 — "При первом запуске укажите адрес сервера на публичном экране `/server`", "Вход — OTP по email; в `debug`-режиме код возвращается в ответе."
