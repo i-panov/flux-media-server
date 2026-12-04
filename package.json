@@ -16,7 +16,7 @@
 		"packages/shared"
 	],
 	"devDependencies": {
-		"knip": "^6.48.0",
+		"knip": "^6.49.0",
 		"react-native-gesture-handler": "3.3.0",
 		"react-native-worklets": "0.13.0",
 		"react-native-reanimated": "4.7.1"
