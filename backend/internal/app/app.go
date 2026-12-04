@@ -202,9 +202,9 @@ type App struct {
 	dimensionsCancel context.CancelFunc
 }
 
-// Scanner возвращает сервис сканирования для консольного режима (-scan).
-func (a *App) Scanner() *services.ScannerService {
-	return a.scanner
+// ScanAll запускает полный скан библиотек для консольного режима (-scan).
+func (a *App) ScanAll(ctx context.Context) error {
+	return a.scanner.ScanAll(ctx)
 }
 
 // Option модифицирует поведение New.
@@ -425,8 +425,8 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		time.Duration(cfg.MediaLoader.Timeout)*time.Second,
 		uploadQueue,
 		transcodeQueue,
+		mediaRepo,
 	)
-	mediaLoader.SetSourceStore(mediaRepo)
 	downloadHandler := handlers.NewDownloadHandler(mediaLoader)
 
 	// File watcher for automatic library monitoring.
@@ -435,8 +435,13 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		watcherService = services.NewWatcherService(scanner)
 	}
 
+	// Доверенные прокси парсим один раз: X-Forwarded-For принимаем
+	// только от них, иначе клиент подделает IP и обойдёт лимитер.
+	// Нужно auth-хендлеру, лимитерам, access-логгеру и HSTS.
+	trustedProxies := parseTrustedProxies(cfg.Server.TrustedProxies)
+
 	// Handlers
-	authHandler := handlers.NewAuthHandler(userRepo, refreshTokenRepo, deviceAuthRepo, otpStore, jwtService, smtpClient, cfg)
+	authHandler := handlers.NewAuthHandler(userRepo, refreshTokenRepo, deviceAuthRepo, otpStore, jwtService, smtpClient, trustedProxies, cfg)
 	mediaHandler := handlers.NewMediaHandler(mediaRepo, streamer, thumbSvc)
 	thumbHandler := handlers.NewThumbHandler(mediaRepo, thumbSvc)
 	uploadHandler := handlers.NewUploadHandler(mediaRepo, uploadQueue, transcodeQueue, cfg.Media, cfg.Storage, handlers.UploadConfig{
@@ -526,11 +531,6 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 	fiberApp.Use(fiberrecover.New())
 	// Request ID — до access-логгера: лог пишет его первой колонкой.
 	fiberApp.Use(middleware.RequestID())
-	// Доверенные прокси парсим один раз: X-Forwarded-For принимаем
-	// только от них, иначе клиент подделает IP и обойдёт лимитер.
-	// Нужно и лимитерам, access-логгеру и HSTS — поэтому вычисляем до них.
-	trustedProxies := parseTrustedProxies(cfg.Server.TrustedProxies)
-	authHandler.SetTrustedProxies(trustedProxies)
 	fiberApp.Use(middleware.SecurityHeaders(trustedProxies))
 
 	clientKey := func(c *fiber.Ctx) string {

@@ -1,8 +1,8 @@
 import { ApiError, apiFetch, type Media } from "@flux/shared";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
+import { getPlayingMediaId } from "../media/playbackRegistry";
 import { type AuthSource, authSource, streamPath } from "../media/source";
-import { getPlayingMediaId } from "../player/playbackRegistry";
 import {
 	checkDownloadedSize,
 	contentLength,

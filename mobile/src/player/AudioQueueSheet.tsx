@@ -123,7 +123,6 @@ export function AudioQueueSheet({ visible, onClose }: AudioQueueSheetProps) {
 					</View>
 					{queue.length === 0 ? (
 						<EmptyState
-							icon="list-outline"
 							title={t("audio.player.empty")}
 							testID="audio-queue-empty"
 						/>

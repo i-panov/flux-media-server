@@ -90,7 +90,6 @@ function NotFoundScreen() {
 		<Screen testID={EDIT_SCREEN_TEST_ID}>
 			<DefaultHeader onBack={closeWithoutMedia} />
 			<EmptyState
-				icon="document-text-outline"
 				title={t("metadata.notFound")}
 				description={t("metadata.notFoundHint")}
 				testID="metadata-not-found"

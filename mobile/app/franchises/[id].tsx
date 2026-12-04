@@ -90,7 +90,7 @@ function FranchiseDetailContent() {
 					onRetry={() => void franchise.refetch()}
 				/>
 			) : entries.length === 0 ? (
-				<EmptyState title={t("catalog.emptyFranchise")} icon="film-outline" />
+				<EmptyState title={t("catalog.emptyFranchise")} />
 			) : (
 				entries.map((entry) => {
 					const title =

@@ -11,12 +11,12 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useImageList } from "../../api/media";
-import { CardGridSkeletons } from "../../components/CardGridSkeletons";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useVisibleMedia } from "../../hooks/useVisibleMedia";
 import { CollectionsSection } from "../collections/CollectionsSection";
 import { LEGACY_COLLECTIONS_ENABLED } from "../collections/legacy";
 import { FavoriteSection } from "../favorites/FavoriteSection";
+import { CardGridSkeletons } from "../media/CardGridSkeletons";
 import { TVButton, TVFocusScope, useTVFocusable } from "../tv/tvFocus";
 import { UploadButton } from "../upload/UploadButton";
 import { MemeCard } from "./MemeCard";

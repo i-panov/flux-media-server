@@ -17,12 +17,12 @@ import {
 	View,
 } from "react-native";
 import { getDeviceIdentity } from "../src/auth/deviceInfo";
-import { bumpSessionGeneration } from "../src/auth/generation";
 import { emitLocalReset } from "../src/auth/reset";
 import { sessionQueryKey, useSession } from "../src/auth/session";
 import { TVDeviceLogin } from "../src/auth/TVDeviceLogin";
 import { Screen } from "../src/components/Screen";
 import { t, useLanguage } from "../src/i18n";
+import { bumpSessionGeneration } from "../src/session/generation";
 import { secureStore } from "../src/storage/secureStore";
 import { useTheme } from "../src/theme/ThemeProvider";
 import { tvFocusStyle } from "../src/tv/focus";

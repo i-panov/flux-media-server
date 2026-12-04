@@ -20,8 +20,6 @@ import { InlineError } from "./InlineError";
 import { Screen } from "./Screen";
 import { type ConfirmTarget, TrashConfirmModal } from "./TrashConfirmModal";
 import {
-	collectionIcon,
-	mediaIcon,
 	TrashEmptyButton,
 	TrashHeader,
 	TrashRow,
@@ -89,7 +87,6 @@ function TrashList({
 							title={collection.name}
 							typeLabel={collectionTypeLabel(collection.type)}
 							subtitle=""
-							icon={collectionIcon(collection.type)}
 							canRestore
 							canPurge
 							disabled={busy}
@@ -127,7 +124,6 @@ function TrashList({
 								title={media.title}
 								typeLabel={collectionTypeLabel(media.type)}
 								subtitle={artists === "" ? media.album : artists}
-								icon={mediaIcon(media.type)}
 								canRestore={isAdmin}
 								canPurge={isAdmin}
 								disabled={busy}
@@ -254,7 +250,6 @@ export function TrashScreenContent() {
 					/>
 				)}
 				<EmptyState
-					icon="trash-outline"
 					title={t("trash.empty")}
 					description={t("trash.emptyHint")}
 					testID="trash-empty-state"

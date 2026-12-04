@@ -1,14 +1,9 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "../theme/ThemeProvider";
-
-type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
 interface EmptyStateProps {
 	title: string;
 	description?: string;
-	icon?: IoniconName;
 	actionLabel?: string;
 	onActionPress?: () => void;
 	testID?: string;
@@ -17,7 +12,6 @@ interface EmptyStateProps {
 export function EmptyState({
 	title,
 	description,
-	icon = "file-tray-outline",
 	actionLabel,
 	onActionPress,
 	testID = "empty-state",
@@ -30,11 +24,6 @@ export function EmptyState({
 			style={[styles.container, { gap: spacing.sm, padding: spacing.xl }]}
 			testID={testID}
 		>
-			<View
-				style={[styles.iconCircle, { backgroundColor: colors.surfaceMuted }]}
-			>
-				<Ionicons name={icon} size={30} color={colors.textMuted} />
-			</View>
 			<Text style={[styles.title, { color: colors.text }]}>{title}</Text>
 			{description !== undefined && (
 				<Text style={[styles.description, { color: colors.textMuted }]}>
@@ -66,13 +55,6 @@ export function EmptyState({
 const styles = StyleSheet.create({
 	container: {
 		flex: 1,
-		alignItems: "center",
-		justifyContent: "center",
-	},
-	iconCircle: {
-		width: 64,
-		height: 64,
-		borderRadius: 32,
 		alignItems: "center",
 		justifyContent: "center",
 	},

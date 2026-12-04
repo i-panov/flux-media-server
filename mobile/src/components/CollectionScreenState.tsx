@@ -39,7 +39,6 @@ export function CollectionScreenState({
 	} else if (kind === "notFound") {
 		body = (
 			<EmptyState
-				icon="folder-open-outline"
 				title={t("collections.notFound")}
 				description={t("collections.notFoundHint")}
 				testID="collection-detail-not-found"

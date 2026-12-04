@@ -38,7 +38,7 @@ function FranchisesContent() {
 					onRetry={() => void franchises.refetch()}
 				/>
 			) : (franchises.data ?? []).length === 0 ? (
-				<EmptyState title={t("catalog.emptyFranchises")} icon="film-outline" />
+				<EmptyState title={t("catalog.emptyFranchises")} />
 			) : (
 				<View
 					style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}

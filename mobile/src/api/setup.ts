@@ -2,7 +2,7 @@ import { configureApi, createTokenTransport, getApiConfig } from "@flux/shared";
 import {
 	bumpSessionGeneration,
 	currentSessionGeneration,
-} from "../auth/generation";
+} from "../session/generation";
 import { secureStore } from "../storage/secureStore";
 import { isPrivateServerUrl, normalizeServerUrl } from "./serverUrl";
 

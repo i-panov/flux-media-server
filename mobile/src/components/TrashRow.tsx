@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
 	ActivityIndicator,
 	Pressable,
@@ -11,8 +11,6 @@ import {
 import { t, useLanguage } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
 
-type IoniconName = ComponentProps<typeof Ionicons>["name"];
-
 // Deep link может открыть корзину первым — назад ведёт в библиотеку.
 function closeTrash(): void {
 	if (router.canGoBack()) {
@@ -20,26 +18,6 @@ function closeTrash(): void {
 		return;
 	}
 	router.replace("/settings");
-}
-
-export function mediaIcon(type: string): IoniconName {
-	if (type === "audio") {
-		return "musical-notes-outline";
-	}
-	if (type === "image") {
-		return "image-outline";
-	}
-	return "videocam-outline";
-}
-
-export function collectionIcon(type: string): IoniconName {
-	if (type === "audio") {
-		return "musical-notes-outline";
-	}
-	if (type === "image") {
-		return "image-outline";
-	}
-	return "folder-outline";
 }
 
 export function TrashHeader() {
@@ -103,7 +81,6 @@ export interface TrashRowProps {
 	title: string;
 	typeLabel: string;
 	subtitle: string;
-	icon: IoniconName;
 	canRestore: boolean;
 	canPurge: boolean;
 	disabled: boolean;
@@ -120,7 +97,6 @@ export function TrashRow({
 	title,
 	typeLabel,
 	subtitle,
-	icon,
 	canRestore,
 	canPurge,
 	disabled,
@@ -144,11 +120,6 @@ export function TrashRow({
 				},
 			]}
 		>
-			<View
-				style={[styles.iconCircle, { backgroundColor: colors.surfaceMuted }]}
-			>
-				<Ionicons name={icon} size={18} color={colors.textMuted} />
-			</View>
 			<View style={styles.info}>
 				<Text
 					numberOfLines={2}
@@ -270,13 +241,6 @@ const styles = StyleSheet.create({
 		borderWidth: 1,
 		minHeight: 64,
 		paddingRight: 4,
-	},
-	iconCircle: {
-		width: 32,
-		height: 32,
-		borderRadius: 16,
-		alignItems: "center",
-		justifyContent: "center",
 	},
 	info: { flex: 1, gap: 2, paddingVertical: 8 },
 	rowTitle: { fontSize: 15, fontWeight: "600" },

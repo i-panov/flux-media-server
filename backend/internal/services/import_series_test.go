@@ -77,8 +77,7 @@ func TestImportCreatesSeriesWithSeasonsAndEpisodes(t *testing.T) {
 	mediaRepo := repository.NewMediaRepository(db)
 	transcoder := &fakeTranscoder{media: mediaRepo}
 	mediaLoader := NewMediaLoader(loader.URL, "", t.TempDir(), 1<<20, time.Second,
-		fakeUploadEnqueuer{}, transcoder)
-	mediaLoader.SetSourceStore(mediaRepo)
+		fakeUploadEnqueuer{}, transcoder, mediaRepo)
 	works := repository.NewWorkRepository(db)
 	imports := repository.NewImportRepository(db)
 	service := NewImportService(mediaLoader, works, imports)

@@ -250,7 +250,6 @@ function NotFoundScreen() {
 		<Screen testID="video-detail-screen">
 			<BackButton />
 			<EmptyState
-				icon="videocam-off-outline"
 				title={t("video.notFound")}
 				description={t("video.notFoundDescription")}
 				testID="video-detail-not-found"

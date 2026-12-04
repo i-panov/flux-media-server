@@ -11,6 +11,13 @@ import {
 } from "@flux/shared";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ExtractFailure, ExtractPhase } from "../lib/extractTypes";
+
+export type {
+	ExtractFailure,
+	ExtractFailureKind,
+	ExtractPhase,
+} from "../lib/extractTypes";
 
 // Извлечение аудиодорожки: POST отдаёт либо готовый трек (200, уже
 // извлекали), либо задание (202 {job_id}). Дальше опрашиваем статус с
@@ -30,19 +37,6 @@ function parseJobId(value: unknown): number {
 	}
 	return value;
 }
-
-export type ExtractFailureKind =
-	| "conflict"
-	| "unavailable"
-	| "rateLimited"
-	| "failed";
-
-export interface ExtractFailure {
-	readonly kind: ExtractFailureKind;
-	readonly message: string;
-}
-
-export type ExtractPhase = "starting" | "queued" | "processing";
 
 export interface ExtractResult {
 	readonly track: Media;

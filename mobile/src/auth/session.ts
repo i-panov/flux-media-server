@@ -10,8 +10,11 @@ import {
 	queryOptions,
 	useQuery,
 } from "@tanstack/react-query";
+import {
+	bumpSessionGeneration,
+	currentSessionGeneration,
+} from "../session/generation";
 import { secureStore } from "../storage/secureStore";
-import { bumpSessionGeneration, currentSessionGeneration } from "./generation";
 
 export const sessionQueryKey = ["session"] as const;
 

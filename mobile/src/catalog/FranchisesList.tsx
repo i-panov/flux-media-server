@@ -31,9 +31,7 @@ export function FranchisesList({ tagIDs = [] }: { tagIDs?: number[] }) {
 		);
 	}
 	if ((franchises.data ?? []).length === 0) {
-		return (
-			<EmptyState title={t("catalog.emptyFranchises")} icon="film-outline" />
-		);
+		return <EmptyState title={t("catalog.emptyFranchises")} />;
 	}
 	return (
 		<FlatList

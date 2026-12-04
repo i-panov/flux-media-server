@@ -501,7 +501,6 @@ function DownloadsContent() {
 			)}
 			{empty && (
 				<EmptyState
-					icon="cloud-download-outline"
 					title={t("downloads.empty")}
 					description={t("downloads.emptyHint")}
 					testID="downloads-empty"

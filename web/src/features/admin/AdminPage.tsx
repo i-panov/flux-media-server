@@ -11,7 +11,6 @@ import {
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
 	useAdminUsersQuery,
@@ -65,13 +64,7 @@ export function AdminPage() {
 				<Alert color="red" variant="light">
 					{t("admin.adminOnly")}
 				</Alert>
-				<Button
-					component={Link}
-					to="/video"
-					variant="light"
-					w="fit-content"
-					leftSection={<ArrowLeft size={16} />}
-				>
+				<Button component={Link} to="/video" variant="light" w="fit-content">
 					{t("common.backHome")}
 				</Button>
 			</Stack>

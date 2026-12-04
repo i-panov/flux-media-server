@@ -80,6 +80,7 @@ make analyze             # Semgrep + CodeQL
 - `.golangci.yml` намеренно не включает стилевой шум; стиль — gofmt/gci.
 - Semgrep-правила: `.semgrep/rules/flux.yml`; исключения — `.semgrepignore`.
   CI workflow `.github/workflows/security.yml` запускает только `.semgrep/rules`; полные наборы — `make semgrep`.
+- Архитектурный линтер: `make deslop`; принятый долг — `.deslop-allow.ts` и `.deslop-allow.go`, новые находки не подавляются.
 - CodeQL workflow: `.github/workflows/codeql.yml` (security-extended).
 
 ### Shared (`packages/shared/`)

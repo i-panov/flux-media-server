@@ -14,7 +14,7 @@ export const metadataRu = {
 	"metadata.name": "Название",
 	"metadata.artists": "Исполнители",
 	"metadata.artistsHint":
-		"Каждое имя — отдельное поле; запятая внутри имени сохраняется.",
+		"Каждое имя вводится отдельным полем. Запятая внутри имени сохраняется.",
 	"metadata.artistLabel": "Исполнитель {{index}}",
 	"metadata.addArtist": "Добавить исполнителя",
 	"metadata.removeArtist": "Удалить исполнителя",

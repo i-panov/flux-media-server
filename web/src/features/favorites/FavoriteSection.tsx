@@ -1,5 +1,4 @@
-import { Group, SimpleGrid, Stack, Title } from "@mantine/core";
-import { Heart } from "lucide-react";
+import { SimpleGrid, Stack, Title } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { useFavoriteMedia } from "../../api/favorites";
 import type { Media, MediaType } from "../../core/media";
@@ -26,12 +25,9 @@ export function FavoriteSection({ type }: { type: MediaType }) {
 	}
 	return (
 		<Stack gap="sm">
-			<Group gap="xs">
-				<Heart size={18} className="text-red-500" fill="currentColor" />
-				<Title order={2} size="h3">
-					{t("favorites.title")}
-				</Title>
-			</Group>
+			<Title order={2} size="h3">
+				{t("favorites.title")}
+			</Title>
 			{type === "audio" ? (
 				<Stack gap="xs">
 					{items.map((media) => (

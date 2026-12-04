@@ -14,15 +14,15 @@ import {
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, RotateCcw, Trash2 } from "lucide-react";
+import { RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../../api/client";
 import type { Collection } from "../../api/collections";
 import { useSession } from "../../api/session";
 import { useTrash, useTrashActions } from "../../api/trash";
-import { isMediaType, MEDIA_TYPE_LABEL_KEYS } from "../../components/mediaType";
 import type { Media } from "../../core/media";
+import { isMediaType, MEDIA_TYPE_LABEL_KEYS } from "../../lib/mediaType";
 import {
 	TVButton,
 	TVFocusScope,
@@ -292,13 +292,7 @@ export function TrashPage() {
 						{t("common.retry")}
 					</Button>
 				</Alert>
-				<Button
-					component={Link}
-					to="/settings"
-					variant="light"
-					w="fit-content"
-					leftSection={<ArrowLeft size={16} />}
-				>
+				<Button component={Link} to="/settings" variant="light" w="fit-content">
 					{t("trash.back")}
 				</Button>
 			</Stack>
@@ -319,12 +313,7 @@ export function TrashPage() {
 			<TVFocusScope focusKey="trash-page">
 				<Group justify="space-between" align="center" wrap="wrap">
 					<Group gap="sm">
-						<Button
-							component={Link}
-							to="/settings"
-							variant="subtle"
-							leftSection={<ArrowLeft size={16} />}
-						>
+						<Button component={Link} to="/settings" variant="subtle">
 							{t("trash.back")}
 						</Button>
 						<Title order={1} size="h2">

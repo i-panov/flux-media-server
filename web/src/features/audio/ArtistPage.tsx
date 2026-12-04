@@ -11,7 +11,7 @@ import {
 	Title,
 } from "@mantine/core";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { ArrowLeft, Music, Pencil } from "lucide-react";
+import { Music, Pencil } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../../api/client";
@@ -100,7 +100,6 @@ function ArtistBackButton({
 			data-tv-focus-key="artist-back"
 			variant="subtle"
 			w="fit-content"
-			leftSection={<ArrowLeft size={16} />}
 			onClick={onClick}
 		>
 			{label}

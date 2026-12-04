@@ -5,9 +5,9 @@ import {
 	useAddFilm,
 	useAddFranchiseEntry,
 } from "../api/catalog";
-import type { UploadDestinationValue } from "../components/UploadDestination";
 import { t } from "../i18n";
 import { assignmentFor } from "./destination";
+import type { UploadDestinationValue } from "./types";
 
 // После успешной загрузки добавляет видео в выбранное место каталога.
 // Ошибка назначения не отменяет загрузку: файл уже в библиотеке, поэтому

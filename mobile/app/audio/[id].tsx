@@ -276,7 +276,6 @@ function AudioLyricsContent() {
 			<Screen testID="audio-lyrics" edges={["top", "bottom"]}>
 				{header}
 				<EmptyState
-					icon="musical-notes-outline"
 					title={t("audio.lyrics.notFound")}
 					description={t("audio.lyrics.notFoundHint")}
 					testID="audio-lyrics-not-found"
@@ -301,7 +300,6 @@ function AudioLyricsContent() {
 			<Screen testID="audio-lyrics" edges={["top", "bottom"]}>
 				{header}
 				<EmptyState
-					icon="musical-notes-outline"
 					title={t("audio.lyrics.notFound")}
 					description={t("audio.lyrics.notFoundHint")}
 					testID="audio-lyrics-not-found"

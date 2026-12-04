@@ -17,10 +17,10 @@ import {
 	View,
 } from "react-native";
 import { t, useLanguage } from "../i18n";
+import { setPlayingMediaId } from "../media/playbackRegistry";
 import { useTheme } from "../theme/ThemeProvider";
 import { isTV } from "../tv/profile";
 import { PlayerControls } from "./PlayerControls";
-import { setPlayingMediaId } from "./playbackRegistry";
 import { SubtitleOverlay } from "./SubtitleOverlay";
 import { useTVVideoRemote } from "./useTVVideoRemote";
 import { useVideoProgress } from "./useVideoProgress";

@@ -4,26 +4,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFranchises, useWork, useWorks } from "../api/catalog";
 import { t, useLanguage } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
-
-export type UploadDestinationKind =
-	| "standalone"
-	| "series"
-	| "film_series"
-	| "franchise";
-
-export interface UploadDestinationValue {
-	kind: UploadDestinationKind;
-	workID: number | null;
-	seasonID: number | null;
-	franchiseID: number | null;
-}
-
-export const EMPTY_DESTINATION: UploadDestinationValue = {
-	kind: "standalone",
-	workID: null,
-	seasonID: null,
-	franchiseID: null,
-};
+import type {
+	UploadDestinationKind,
+	UploadDestinationValue,
+} from "../upload/types";
 
 type Picker = "work" | "season" | "franchise" | null;
 

@@ -48,6 +48,7 @@ func NewAuthHandler(
 	otpStore services.OTPStoreInterface,
 	jwtService services.JWTService,
 	smtpClient *email.SMTPClient,
+	trustedProxies []*net.IPNet,
 	config *config.Config,
 ) *AuthHandler {
 	return &AuthHandler{
@@ -57,6 +58,7 @@ func NewAuthHandler(
 		otpStore:       otpStore,
 		jwtService:     jwtService,
 		smtpClient:     smtpClient,
+		trustedProxies: trustedProxies,
 		config:         config,
 	}
 }
@@ -122,11 +124,6 @@ func (h *AuthHandler) checkSameOrigin(c *fiber.Ctx) bool {
 		return match(referer)
 	}
 	return true
-}
-
-// SetTrustedProxies задаёт доверенные сети для X-Forwarded-Host.
-func (h *AuthHandler) SetTrustedProxies(proxies []*net.IPNet) {
-	h.trustedProxies = proxies
 }
 
 // setSessionCookies сохраняет пару токенов в httpOnly-куки для веб-клиента.

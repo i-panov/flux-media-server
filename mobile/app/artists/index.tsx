@@ -180,7 +180,6 @@ function ArtistsContent() {
 				{header}
 				{inlineError}
 				<EmptyState
-					icon="people-outline"
 					title={t("artists.empty")}
 					description={t("artists.emptyHint")}
 					testID="artists-empty"

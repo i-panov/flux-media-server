@@ -55,7 +55,7 @@ function AdminContent() {
 	if (session.data?.is_admin !== true) {
 		return (
 			<Screen scroll>
-				<EmptyState title={t("admin.title")} icon="lock-closed-outline" />
+				<EmptyState title={t("admin.title")} />
 			</Screen>
 		);
 	}

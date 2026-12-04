@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- страница плеера: полный экран, очередь и текст. */
 import { parseSyncedLyrics } from "@flux/shared";
 import {
 	ActionIcon,
@@ -17,7 +16,6 @@ import {
 import { notifications } from "@mantine/notifications";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-	ArrowLeft,
 	Music,
 	Pause,
 	Play,
@@ -431,12 +429,7 @@ export function AudioPlayerPage() {
 		>
 			<TVFocusScope focusKey="player-page">
 				<Group justify="space-between">
-					<Button
-						variant="subtle"
-						leftSection={<ArrowLeft size={16} />}
-						ref={tvBackRef}
-						onClick={navigateBack}
-					>
+					<Button variant="subtle" ref={tvBackRef} onClick={navigateBack}>
 						{t("player.toAudio")}
 					</Button>
 				</Group>

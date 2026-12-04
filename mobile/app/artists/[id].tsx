@@ -169,7 +169,6 @@ function ArtistContent() {
 			<Screen testID="artist-screen" edges={["top", "bottom"]}>
 				{header}
 				<EmptyState
-					icon="person-outline"
 					title={t("artists.notFound")}
 					description={t("artists.notFoundHint")}
 					testID="artist-not-found"
@@ -210,7 +209,6 @@ function ArtistContent() {
 			<Screen testID="artist-screen" edges={["top", "bottom"]}>
 				{header}
 				<EmptyState
-					icon="person-outline"
 					title={t("artists.notFound")}
 					description={t("artists.notFoundHint")}
 					testID="artist-not-found"

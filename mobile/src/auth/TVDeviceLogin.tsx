@@ -17,11 +17,11 @@ import {
 	View,
 } from "react-native";
 import { t, useLanguage } from "../i18n";
+import { bumpSessionGeneration } from "../session/generation";
 import { secureStore } from "../storage/secureStore";
 import { useTheme } from "../theme/ThemeProvider";
 import { tvFocusStyle } from "../tv/focus";
 import { getDeviceIdentity } from "./deviceInfo";
-import { bumpSessionGeneration } from "./generation";
 import { emitLocalReset } from "./reset";
 import { sessionQueryKey } from "./session";
 

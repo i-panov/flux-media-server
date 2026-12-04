@@ -1,12 +1,14 @@
-.PHONY: help backend-lint backend-lint-install semgrep semgrep-deep analyze codeql codeql-analyze backend-build backend-run backend-test web-dev web-build web-lint web-test mobile-check mobile-export docker-build docker-up
+.PHONY: help backend-lint backend-lint-install semgrep semgrep-deep deslop analyze codeql codeql-analyze backend-build backend-run backend-test web-dev web-build web-lint web-test mobile-check mobile-export docker-build docker-up
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
 BACKEND_DIR = backend
 GOLANGCI_LINT_VERSION ?= v2.14.0
-GOLANGCI_LINT := $(shell go env GOPATH)/bin/golangci-lint
+GO ?= $(shell command -v go 2>/dev/null || echo /usr/local/go/bin/go)
+GOLANGCI_LINT := $(shell $(GO) env GOPATH)/bin/golangci-lint
 SEMGREP_RULES ?= $(HOME)/semgrep-rules
+DESLOP ?= $(shell command -v deslop-please 2>/dev/null || echo $(HOME)/.cargo/bin/deslop-please)
 
 backend-build: ## Build backend binary
 	cd $(BACKEND_DIR) && CGO_ENABLED=1 go build -o flux-server ./cmd/server
@@ -72,5 +74,9 @@ semgrep-deep: ## Full Semgrep rule packs
 		--config $(SEMGREP_RULES)/javascript \
 		--config $(SEMGREP_RULES)/typescript \
 		backend/ web/src/ mobile/src/ mobile/app/ packages/shared/src/
+
+deslop: ## Architectural linter with accepted-debt baseline
+	$(DESLOP) --lang typescript --allow .deslop-allow.ts
+	cd backend && $(DESLOP) --lang go --allow ../.deslop-allow.go
 
 analyze: semgrep codeql ## Deep static analysis (Semgrep + CodeQL)

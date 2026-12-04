@@ -1,5 +1,5 @@
 import { SimpleGrid, Skeleton, Stack } from "@mantine/core";
-import { useTVFocusable } from "../features/tv/tvFocus";
+import { useTVFocusable } from "../tv/tvFocus";
 
 const GRID_SKELETON_COUNT = 12;
 

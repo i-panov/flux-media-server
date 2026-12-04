@@ -196,7 +196,6 @@ function CollectionContent({ collectionId }: { collectionId: number | null }) {
 						</View>
 					) : (
 						<EmptyState
-							icon="folder-open-outline"
 							title={t("collections.emptyItems")}
 							testID="collection-items-empty"
 						/>

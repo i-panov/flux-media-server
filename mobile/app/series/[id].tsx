@@ -88,7 +88,7 @@ function SeriesDetailContent() {
 				/>
 			) : data.kind === "film_series" ? (
 				(data.items ?? []).length === 0 ? (
-					<EmptyState title={t("catalog.noFilms")} icon="film-outline" />
+					<EmptyState title={t("catalog.noFilms")} />
 				) : (
 					(data.items ?? []).map((item) => (
 						<Pressable
@@ -109,7 +109,7 @@ function SeriesDetailContent() {
 					))
 				)
 			) : (data.seasons ?? []).length === 0 ? (
-				<EmptyState title={t("catalog.noSeasons")} icon="albums-outline" />
+				<EmptyState title={t("catalog.noSeasons")} />
 			) : (
 				data.seasons?.map((season) => (
 					<View key={season.id} style={{ gap: spacing.sm }}>

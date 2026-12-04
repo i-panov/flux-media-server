@@ -84,9 +84,6 @@ export function DevicesCard() {
 						</Button>
 					)}
 				</Group>
-				<Text size="sm" c="dimmed">
-					{t("devices.hint")}
-				</Text>
 				{devices.isPending && <Text size="sm">{t("common.loading")}</Text>}
 				{devices.isError && !devices.data && (
 					<Group gap="xs">

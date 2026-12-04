@@ -52,7 +52,6 @@ export function WorksList({
 						? t("catalog.emptySeries")
 						: t("catalog.emptyFilmSeries")
 				}
-				icon={kind === "series" ? "tv-outline" : "film-outline"}
 			/>
 		);
 	}

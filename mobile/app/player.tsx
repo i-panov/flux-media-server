@@ -102,7 +102,6 @@ function AudioPlayerContent() {
 			<Screen testID="audio-player" edges={["top", "bottom"]}>
 				{closeButton}
 				<EmptyState
-					icon="musical-notes-outline"
 					title={t("audio.player.empty")}
 					description={t("audio.player.emptyHint")}
 					testID="audio-player-empty"

@@ -175,7 +175,7 @@ func TestAuthRegisterSecondUser(t *testing.T) {
 func newAuthHandlerForTest(t *testing.T, cfg *config.Config) (*handlers.AuthHandler, *services.OTPStore) {
 	t.Helper()
 	otp := services.NewOTPStore(5*time.Minute, 6, 1000)
-	return handlers.NewAuthHandler(nil, nil, nil, otp, nil, nil, cfg), otp
+	return handlers.NewAuthHandler(nil, nil, nil, otp, nil, nil, nil, cfg), otp
 }
 
 func TestAuthRequestCodeNotAllowedEmail(t *testing.T) {

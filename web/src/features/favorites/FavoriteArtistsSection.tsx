@@ -1,5 +1,4 @@
 import { Chip, Group, Stack, Title } from "@mantine/core";
-import { Heart } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useFavoriteArtistIds } from "../../api/favorites";
 import { useMediaArtists } from "../../api/metadata";
@@ -31,12 +30,9 @@ export function FavoriteArtistsSection({
 
 	return (
 		<Stack gap="sm">
-			<Group gap="xs">
-				<Heart size={18} className="text-red-500" fill="currentColor" />
-				<Title order={2} size="h3">
-					{t("favorites.artists")}
-				</Title>
-			</Group>
+			<Title order={2} size="h3">
+				{t("favorites.artists")}
+			</Title>
 			<Group gap="xs">
 				{favorite.map((artist) => (
 					<Group key={artist.id} gap={2} wrap="nowrap">

@@ -21,7 +21,7 @@ export const trashRu = {
 		"Коллекция «{{name}}» будет удалена вместе с подколлекциями и связями без возможности восстановления.",
 	"trash.loadError": "Не удалось загрузить корзину",
 	"trash.actionError": "Не удалось выполнить действие",
-	"trash.missingError": "Объект уже не в корзине — список обновлён.",
+	"trash.missingError": "Объект уже не в корзине. Список обновлён.",
 	"trash.conflictError":
 		"Файл недоступен или на его месте уже есть другое медиа.",
 	"trash.forbiddenError": "Недостаточно прав для этого действия.",
@@ -50,7 +50,7 @@ export const trashEn: Record<keyof typeof trashRu, string> = {
 	"trash.loadError": "Could not load the trash",
 	"trash.actionError": "Could not perform the action",
 	"trash.missingError":
-		"The item is no longer in the trash — the list was refreshed.",
+		"The item is no longer in the trash. The list was refreshed.",
 	"trash.conflictError":
 		"The file is unavailable or another media already uses its path.",
 	"trash.forbiddenError": "You do not have permission for this action.",

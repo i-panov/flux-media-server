@@ -61,9 +61,8 @@ func TestMediaLoaderImportsFileAndEnqueues(t *testing.T) {
 
 	queue := &fakeLoaderQueue{status: UploadJobStatus{Status: UploadJobDone, MediaID: 7}}
 	dir := t.TempDir()
-	loader := NewMediaLoader(srv.URL, "", dir, 1024, 5*time.Second, queue, nil)
 	sources := &fakeSourceSetter{}
-	loader.SetSourceStore(sources)
+	loader := NewMediaLoader(srv.URL, "", dir, 1024, 5*time.Second, queue, nil, sources)
 	job, err := loader.Submit(MediaLoaderRequest{URL: "https://example.com/video", Format: "mp4"})
 	require.NoError(t, err)
 	require.Equal(t, "queued", job.Status)
@@ -94,13 +93,13 @@ func TestMediaLoaderImportsFileAndEnqueues(t *testing.T) {
 }
 
 func TestMediaLoaderRejectsInvalidURL(t *testing.T) {
-	loader := NewMediaLoader("http://127.0.0.1:1", "", t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil)
+	loader := NewMediaLoader("http://127.0.0.1:1", "", t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
 	_, err := loader.Submit(MediaLoaderRequest{URL: "file:///etc/passwd"})
 	require.Error(t, err)
 }
 
 func TestMediaLoaderDisabled(t *testing.T) {
-	loader := NewMediaLoader("", "", t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil)
+	loader := NewMediaLoader("", "", t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
 	_, err := loader.Submit(MediaLoaderRequest{URL: "https://example.com"})
 	require.ErrorIs(t, err, ErrMediaLoaderDisabled)
 }
@@ -151,7 +150,7 @@ func TestMediaLoaderRetriesConnectionReset(t *testing.T) {
 	defer srv.Close()
 
 	queue := &fakeLoaderQueue{status: UploadJobStatus{Status: UploadJobDone, MediaID: 3}}
-	loader := NewMediaLoader(srv.URL, "", t.TempDir(), 1024, 5*time.Second, queue, nil)
+	loader := NewMediaLoader(srv.URL, "", t.TempDir(), 1024, 5*time.Second, queue, nil, nil)
 	job, err := loader.Submit(MediaLoaderRequest{URL: "https://example.com/retry", Format: "mp4"})
 	require.NoError(t, err)
 	require.Eventually(t, func() bool {
@@ -212,9 +211,8 @@ func TestMediaLoaderVideoUsesTranscodeQueue(t *testing.T) {
 	defer srv.Close()
 
 	transcode := &fakeTranscodeQueue{status: TranscodeJobStatus{Status: TranscodeTaskDone, MediaID: 11}}
-	loader := NewMediaLoader(srv.URL, "", t.TempDir(), 1024, 5*time.Second, &fakeLoaderQueue{}, transcode)
 	sources := &fakeSourceSetter{}
-	loader.SetSourceStore(sources)
+	loader := NewMediaLoader(srv.URL, "", t.TempDir(), 1024, 5*time.Second, &fakeLoaderQueue{}, transcode, sources)
 	job, err := loader.Submit(MediaLoaderRequest{URL: "https://example.com/video", Format: "mp4"})
 	require.NoError(t, err)
 	require.Eventually(t, func() bool {

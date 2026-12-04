@@ -112,7 +112,7 @@ func runScan(application *app.App) int {
 
 	scanDone := make(chan error, 1)
 	go func() {
-		scanDone <- application.Scanner().ScanAll(ctx)
+		scanDone <- application.ScanAll(ctx)
 	}()
 
 	select {

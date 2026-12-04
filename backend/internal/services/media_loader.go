@@ -111,7 +111,7 @@ var (
 	ErrMediaLoaderJobGone  = errors.New("media loader job not found")
 )
 
-func NewMediaLoader(cfgURL, token, originals string, maxBytes int64, timeout time.Duration, queue uploadEnqueuer, transcode transcodeEnqueuer) *MediaLoader {
+func NewMediaLoader(cfgURL, token, originals string, maxBytes int64, timeout time.Duration, queue uploadEnqueuer, transcode transcodeEnqueuer, sources mediaSourceSetter) *MediaLoader {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
@@ -140,16 +140,10 @@ func NewMediaLoader(cfgURL, token, originals string, maxBytes int64, timeout tim
 		maxBytes:  maxBytes,
 		queue:     queue,
 		transcode: transcode,
+		sources:   sources,
 		jobs:      make(map[string]*MediaLoaderJob),
 	}
 	return m
-}
-
-// SetSourceStore подключает сохранение ссылки-источника. Вызывать до
-// запуска заданий (в app — сразу после конструктора); в тестах может
-// остаться nil.
-func (m *MediaLoader) SetSourceStore(sources mediaSourceSetter) {
-	m.sources = sources
 }
 
 func (m *MediaLoader) Enabled() bool {

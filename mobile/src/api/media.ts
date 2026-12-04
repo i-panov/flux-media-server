@@ -13,7 +13,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { normalizeSearchQuery, type SortOrder } from "../media/search";
+import { normalizeSearchQuery, type SortOrder } from "../lib/search";
 
 // CoreFetcher уже платформенно-нейтрален; транспорт подставляет
 // configureApi (Bearer + базовый URL сервера).

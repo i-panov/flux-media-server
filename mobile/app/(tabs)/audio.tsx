@@ -11,7 +11,7 @@ import { Screen } from "../../src/components/Screen";
 import { SectionHeader } from "../../src/components/SectionHeader";
 import { UploadAction } from "../../src/components/UploadAction";
 import { t, useLanguage } from "../../src/i18n";
-import { normalizeSearchQuery, type SortOrder } from "../../src/media/search";
+import { normalizeSearchQuery, type SortOrder } from "../../src/lib/search";
 import { useDebouncedValue } from "../../src/media/useDebouncedValue";
 import { excludeMediaIds } from "../../src/media/visibleMedia";
 import { useAudioActions } from "../../src/player/AudioProvider";

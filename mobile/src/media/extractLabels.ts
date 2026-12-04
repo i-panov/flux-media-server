@@ -1,5 +1,5 @@
-import type { ExtractFailure, ExtractPhase } from "../api/extract";
 import { t } from "../i18n";
+import type { ExtractFailure, ExtractPhase } from "../lib/extractTypes";
 
 // Подписи фаз и ошибок извлечения: вынесены из экрана видео, чтобы он
 // оставался в пределах лимита размера файла.

@@ -13,7 +13,7 @@ import {
 	Title,
 } from "@mantine/core";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowLeft, FolderPlus, Upload, X } from "lucide-react";
+import { FolderPlus, Upload, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFranchises, useWork, useWorks } from "../../api/catalog";
@@ -174,11 +174,7 @@ export function UploadPage() {
 		>
 			<TVFocusScope focusKey="upload-page">
 				<Group justify="space-between" wrap="wrap">
-					<Button
-						variant="subtle"
-						leftSection={<ArrowLeft size={16} />}
-						onClick={goBack}
-					>
+					<Button variant="subtle" onClick={goBack}>
 						{t("upload.back")}
 					</Button>
 				</Group>

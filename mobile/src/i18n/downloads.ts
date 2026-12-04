@@ -6,7 +6,7 @@ export const downloadsRu = {
 	"downloads.subtitle": "Видео, аудио и изображения без сети",
 	"downloads.empty": "Пока ничего не скачано",
 	"downloads.emptyHint":
-		"Скачайте видео или трек — они останутся на устройстве и будут доступны офлайн.",
+		"Скачайте видео или трек. Файл останется на устройстве и будет доступен офлайн.",
 	"downloads.download": "В офлайн",
 	"downloads.downloading": "Сохранение…",
 	"downloads.downloadingPercent": "{{percent}}%",
@@ -59,7 +59,7 @@ export const downloadsEn: Record<keyof typeof downloadsRu, string> = {
 	"downloads.subtitle": "Video, audio and images without a network",
 	"downloads.empty": "Nothing downloaded yet",
 	"downloads.emptyHint":
-		"Download a video or track — it will stay on the device and work offline.",
+		"Download a video or track. It will stay on the device and work offline.",
 	"downloads.download": "Save offline",
 	"downloads.downloading": "Saving…",
 	"downloads.downloadingPercent": "{{percent}}%",

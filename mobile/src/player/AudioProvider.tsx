@@ -24,9 +24,9 @@ import { useContinueWatching } from "../api/progress";
 import { useLocalReset } from "../auth/reset";
 import { useDownloadedPathResolver } from "../downloads/DownloadProvider";
 import { t, useLanguage } from "../i18n";
+import { setPlayingMediaId } from "../media/playbackRegistry";
 import { desiredAfterStatus } from "./audioPlaybackPolicy";
 import { shouldPreemptResumeOn401 } from "./audioProgress";
-import { setPlayingMediaId } from "./playbackRegistry";
 import { useAudioArtistSync } from "./useAudioArtistSync";
 import { useAudioProgress } from "./useAudioProgress";
 import {

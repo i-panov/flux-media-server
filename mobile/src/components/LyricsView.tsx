@@ -76,7 +76,6 @@ export function LyricsView({
 	if (text.trim() === "" && !synced) {
 		return (
 			<EmptyState
-				icon="document-text-outline"
 				title={t("audio.lyrics.empty")}
 				description={
 					onAdd === undefined ? undefined : t("audio.lyrics.emptyHint")

@@ -9,18 +9,11 @@ import {
 	Title,
 } from "@mantine/core";
 import { useNavigate } from "@tanstack/react-router";
-import {
-	ArrowLeft,
-	FolderInput,
-	MoreVertical,
-	Pencil,
-	Plus,
-	Trash2,
-} from "lucide-react";
+import { FolderInput, MoreVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Collection } from "../../api/collections";
-import { MEDIA_TYPE_LABEL_KEYS } from "../../components/mediaType";
 import type { MediaType } from "../../core/media";
+import { MEDIA_TYPE_LABEL_KEYS } from "../../lib/mediaType";
 import { clickNode, useTVFocusable } from "../tv/tvFocus";
 import { BACK_LABEL_KEY } from "./collectionUtils";
 
@@ -64,7 +57,6 @@ export function CollectionHeader({
 					ref={backRef}
 					data-tv-focus-key="collection-detail-back"
 					variant="subtle"
-					leftSection={<ArrowLeft size={16} />}
 					onClick={() => {
 						if (parent === undefined) {
 							void navigate({ to: backPath });

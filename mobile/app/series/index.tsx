@@ -52,7 +52,7 @@ function SeriesContent() {
 						</Pressable>
 					)}
 					{works.length === 0 && !series.isError && !films.isError ? (
-						<EmptyState title={t("catalog.emptySeries")} icon="tv-outline" />
+						<EmptyState title={t("catalog.emptySeries")} />
 					) : (
 						<View
 							style={{

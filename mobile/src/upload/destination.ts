@@ -1,5 +1,5 @@
 import type { Media } from "@flux/shared";
-import type { UploadDestinationValue } from "../components/UploadDestination";
+import type { UploadDestinationValue } from "./types";
 
 export type CatalogAssignment =
 	| { kind: "episode"; seasonID: number; mediaID: number }

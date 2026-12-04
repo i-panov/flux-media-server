@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { normalizeSearchQuery } from "../lib/search";
 import { createDebouncedValue, SEARCH_DEBOUNCE_MS } from "./debounce";
-import { normalizeSearchQuery } from "./search";
 
 // Поисковый дебаунс: запрос уходит после паузы ввода, а не на каждую
 // букву. Нормализация внутри — чтобы пробельный запрос не создавал

@@ -17,15 +17,15 @@ import { EmptyState } from "../src/components/EmptyState";
 import { LinkDownloadCard } from "../src/components/LinkDownloadCard";
 import { Screen } from "../src/components/Screen";
 import { SeriesImportCard } from "../src/components/SeriesImportCard";
-import {
-	EMPTY_DESTINATION,
-	UploadDestination,
-	type UploadDestinationValue,
-} from "../src/components/UploadDestination";
+import { UploadDestination } from "../src/components/UploadDestination";
 import { UploadQueueRow } from "../src/components/UploadQueueRow";
 import { t, useLanguage } from "../src/i18n";
 import { useTheme } from "../src/theme/ThemeProvider";
 import { pickUploadSources } from "../src/upload/picker";
+import {
+	EMPTY_DESTINATION,
+	type UploadDestinationValue,
+} from "../src/upload/types";
 import { useCatalogAssignment } from "../src/upload/useCatalogAssignment";
 import { useUploadQueue } from "../src/upload/useUploadQueue";
 
@@ -278,7 +278,6 @@ function UploadContent() {
 
 			{queue.items.length === 0 ? (
 				<EmptyState
-					icon="cloud-upload-outline"
 					title={t("upload.empty")}
 					description={t("upload.emptyHint")}
 					testID="upload-empty"

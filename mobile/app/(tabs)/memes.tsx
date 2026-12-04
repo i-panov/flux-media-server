@@ -72,7 +72,6 @@ function MemesContent() {
 				</View>
 			) : list.isError && list.data === undefined ? (
 				<EmptyState
-					icon="images-outline"
 					title={t("memes.loadError")}
 					description={t("memes.loadErrorHint")}
 					actionLabel={t("common.retry")}
@@ -88,7 +87,6 @@ function MemesContent() {
 					contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}
 					ListEmptyComponent={
 						<EmptyState
-							icon="images-outline"
 							title={searching ? t("search.noResults") : t("memes.empty")}
 							description={
 								searching ? t("search.noResultsHint") : t("memes.emptyHint")

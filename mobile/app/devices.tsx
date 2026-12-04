@@ -86,7 +86,6 @@ export default function DevicesScreen() {
 				<Text style={[styles.title, { color: colors.text }]}>
 					{t("devices.title")}
 				</Text>
-				<Text style={{ color: colors.textMuted }}>{t("devices.hint")}</Text>
 				{devices.isPending && (
 					<Text style={{ color: colors.textMuted }}>{t("common.loading")}</Text>
 				)}
