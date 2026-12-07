@@ -1,9 +1,10 @@
 import { type AuthTransport, configureApi, resetApiConfig } from "@flux/shared";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	artistCoverPath,
 	authSource,
 	coverPath,
+	fetchAuthedText,
 	isHttpSourceUrl,
 	streamPath,
 	thumbPath,
@@ -30,6 +31,7 @@ function configure(baseUrl: string, headers?: Record<string, string>): void {
 // иначе порядок тестов начнёт влиять на результат.
 afterEach(() => {
 	resetApiConfig();
+	vi.unstubAllGlobals();
 });
 
 describe("media paths", () => {
@@ -123,5 +125,51 @@ describe("source URL validation", () => {
 		expect(isHttpSourceUrl("https://")).toBe(false);
 		expect(isHttpSourceUrl("https:///path")).toBe(false);
 		expect(isHttpSourceUrl("https://exa mple.com")).toBe(false);
+	});
+});
+
+describe("fetchAuthedText", () => {
+	it("режет чужой origin до запроса", async () => {
+		configure(BASE_URL);
+		const fetchMock = vi.fn();
+		vi.stubGlobal("fetch", fetchMock);
+		await expect(
+			fetchAuthedText("https://evil.example/subs.vtt"),
+		).rejects.toThrow("Cross-origin subtitle URL rejected");
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it("401 → refresh → повтор с новым токеном", async () => {
+		const headers: Record<string, string> = { Authorization: "Bearer old" };
+		configureApi({
+			baseUrl: BASE_URL,
+			transport: {
+				authHeaders: async () => ({ ...headers }),
+				credentials: () => undefined,
+				refresh: () => {
+					headers.Authorization = "Bearer new";
+					return Promise.resolve();
+				},
+			},
+		});
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce(
+				new Response(JSON.stringify({ error: "expired" }), {
+					status: 401,
+					headers: { "Content-Type": "application/json" },
+				}),
+			)
+			.mockResolvedValueOnce(new Response("WEBVTT payload", { status: 200 }));
+		vi.stubGlobal("fetch", fetchMock);
+
+		await expect(fetchAuthedText("/media/1/subs")).resolves.toBe(
+			"WEBVTT payload",
+		);
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(fetchMock).toHaveBeenLastCalledWith(
+			"https://media.example/api/media/1/subs",
+			expect.objectContaining({ signal: expect.any(AbortSignal) }),
+		);
 	});
 });

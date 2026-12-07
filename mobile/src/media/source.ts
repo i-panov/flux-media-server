@@ -1,4 +1,4 @@
-import { getApiConfig } from "@flux/shared";
+import { apiFetchText, getApiConfig } from "@flux/shared";
 
 // Источник для expo-video/expo-audio/expo-image: абсолютный URL и заголовки
 // авторизации. Тип структурный, поэтому импортировать сами библиотеки здесь
@@ -47,9 +47,19 @@ export async function authSource(path: string): Promise<AuthSource> {
 	};
 }
 
-// Текст по абсолютному пути сервера (/api/...): субтитры нельзя гнать
-// через apiFetch — он парсит JSON. baseUrl содержит /api, поэтому origin
-// отрезаем, иначе получили бы /api/api/....
+// Текст по серверному пути (/media/...): идёт через apiFetchText —
+// с тем же refresh-путём, что JSON. baseUrl содержит /api, поэтому
+// префикс отрезаем, иначе получили бы /api/api/....
+const API_PATH_PREFIX = /^\/api(?=\/|$)/i;
+
+function toServerPath(target: URL, origin: string): string {
+	const path = target
+		.toString()
+		.slice(origin.length)
+		.replace(API_PATH_PREFIX, "");
+	return path.startsWith("/") ? path : `/${path}`;
+}
+
 export async function fetchAuthedText(path: string): Promise<string> {
 	const { baseUrl } = getApiConfig();
 	const origin = baseUrl.replace(API_SUFFIX, "");
@@ -66,14 +76,9 @@ export async function fetchAuthedText(path: string): Promise<string> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), 15_000);
 	try {
-		const response = await fetch(target.toString(), {
-			headers: await authHeadersOnce(),
+		return await apiFetchText(toServerPath(target, origin), {
 			signal: controller.signal,
 		});
-		if (!response.ok) {
-			throw new Error(`HTTP ${response.status}`);
-		}
-		return await response.text();
 	} finally {
 		clearTimeout(timer);
 	}
