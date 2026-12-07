@@ -737,3 +737,19 @@ func TestAllAPIRoutesRequireAuth(t *testing.T) {
 	}
 	assert.Greater(t, checked, 30, "маршруты должны быть зарегистрированы")
 }
+
+func TestShouldWarnOpenRegistration(t *testing.T) {
+	cases := map[string]struct {
+		allow bool
+		count int64
+		want  bool
+	}{
+		"open and empty warns":       {allow: true, count: 0, want: true},
+		"open with users is quiet":   {allow: true, count: 3, want: false},
+		"closed and empty is quiet":  {allow: false, count: 0, want: false},
+		"closed with users is quiet": {allow: false, count: 5, want: false},
+	}
+	for name, tc := range cases {
+		require.Equal(t, tc.want, shouldWarnOpenRegistration(tc.allow, tc.count), name)
+	}
+}

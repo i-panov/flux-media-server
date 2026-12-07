@@ -54,8 +54,12 @@ auth:
   allowed_emails:
     - user1@example.com
     - user2@example.com
-  # allow_unknown_email: true lets ANYONE register an account. The first
-  # registered user becomes admin. Restrict this in production.
+  # Порядок настройки нового инстанса:
+  #   1) впишите свои email в allowed_emails выше;
+  #   2) перезапустите и зарегистрируйте первого пользователя (станет админом);
+  #   3) только при необходимости откройте allow_unknown_email: true.
+  # На пустом инстансе с allow_unknown_email: true админа заберёт ПЕРВЫЙ
+  # зарегистрировавшийся — кто угодно. В проде не открывайте без allowed_emails.
   allow_unknown_email: false
   smtp:
     host: "smtp.gmail.com"
