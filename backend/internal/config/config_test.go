@@ -487,3 +487,53 @@ auth:
 		assert.NoError(t, err, "регистр не имеет значения")
 	})
 }
+
+func TestLoadDevicePepperDefaultsToJWTSecret(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	yamlContent := `
+server:
+  env: "dev"
+database:
+  path: "./test.db"
+auth:
+  jwt_secret: "test-secret-that-is-at-least-32-chars"
+  smtp:
+    host: "smtp.test.com"
+    port: 587
+    username: "test@test.com"
+    password: "test-pass"
+    from: "Test <test@test.com>"
+`
+	require.NoError(t, os.WriteFile(configPath, []byte(yamlContent), 0644))
+	cfg, err := Load(configPath)
+	require.NoError(t, err)
+	require.Equal(t, "test-secret-that-is-at-least-32-chars", cfg.Auth.DevicePepper)
+}
+
+func TestLoadDevicePepperExplicitAndEnv(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	yamlContent := `
+server:
+  env: "dev"
+database:
+  path: "./test.db"
+auth:
+  jwt_secret: "test-secret-that-is-at-least-32-chars"
+  device_pepper: "explicit-pepper-value"
+  smtp:
+    host: "smtp.test.com"
+    port: 587
+    username: "test@test.com"
+    password: "test-pass"
+    from: "Test <test@test.com>"
+`
+	require.NoError(t, os.WriteFile(configPath, []byte(yamlContent), 0644))
+	cfg, err := Load(configPath)
+	require.NoError(t, err)
+	require.Equal(t, "explicit-pepper-value", cfg.Auth.DevicePepper)
+
+	t.Setenv("FLUX_DEVICE_PEPPER", "env-pepper-value")
+	cfg, err = Load(configPath)
+	require.NoError(t, err)
+	require.Equal(t, "env-pepper-value", cfg.Auth.DevicePepper)
+}

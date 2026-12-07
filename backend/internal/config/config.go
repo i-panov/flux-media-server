@@ -49,15 +49,18 @@ type DatabaseConfig struct {
 }
 
 type AuthConfig struct {
-	JWTSecret         string     `yaml:"jwt_secret"`
-	JWTExpiry         int        `yaml:"jwt_expiry"`     // in hours
-	RefreshExpiry     int        `yaml:"refresh_expiry"` // in hours
-	CodeLength        int        `yaml:"code_length"`
-	CodeExpiry        int        `yaml:"code_expiry"`
-	MaxOTPEntries     int        `yaml:"max_otp_entries"`
-	AllowedEmails     []string   `yaml:"allowed_emails"`
-	AllowUnknownEmail bool       `yaml:"allow_unknown_email"`
-	SMTP              SMTPConfig `yaml:"smtp"`
+	JWTSecret         string   `yaml:"jwt_secret"`
+	JWTExpiry         int      `yaml:"jwt_expiry"`     // in hours
+	RefreshExpiry     int      `yaml:"refresh_expiry"` // in hours
+	CodeLength        int      `yaml:"code_length"`
+	CodeExpiry        int      `yaml:"code_expiry"`
+	MaxOTPEntries     int      `yaml:"max_otp_entries"`
+	AllowedEmails     []string `yaml:"allowed_emails"`
+	AllowUnknownEmail bool     `yaml:"allow_unknown_email"`
+	// DevicePepper — секрет для HMAC хэшей device/user кодов. Пусто —
+	// используется jwt_secret (дефолт выставляется в Load ниже).
+	DevicePepper string     `yaml:"device_pepper"`
+	SMTP         SMTPConfig `yaml:"smtp"`
 }
 
 type SMTPConfig struct {
@@ -180,6 +183,9 @@ func Load(path string) (*Config, error) {
 	if v := os.Getenv("FLUX_SMTP_PASSWORD"); v != "" {
 		cfg.Auth.SMTP.Password = v
 	}
+	if v := os.Getenv("FLUX_DEVICE_PEPPER"); v != "" {
+		cfg.Auth.DevicePepper = v
+	}
 	if v := os.Getenv("FLUX_MEDIA_LOADER_URL"); v != "" {
 		cfg.MediaLoader.URL = v
 	}
@@ -221,6 +227,9 @@ func Load(path string) (*Config, error) {
 	}
 	if cfg.Auth.MaxOTPEntries == 0 {
 		cfg.Auth.MaxOTPEntries = 10000
+	}
+	if cfg.Auth.DevicePepper == "" {
+		cfg.Auth.DevicePepper = cfg.Auth.JWTSecret
 	}
 	if cfg.RateLimiter.Max == 0 {
 		cfg.RateLimiter.Max = 10
