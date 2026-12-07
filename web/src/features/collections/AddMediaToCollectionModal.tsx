@@ -7,6 +7,7 @@ import {
 	Text,
 	TextInput,
 } from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
 import { infiniteQueryOptions, useInfiniteQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
@@ -15,7 +16,6 @@ import { apiFetch } from "../../api/client";
 import { useAddToCollection } from "../../api/collections";
 import type { CoreFetcher, MediaType } from "../../core/media";
 import { fetchMediaList } from "../../core/media";
-import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { TVButton, TVModalAutoFocus } from "../tv/tvFocus";
 import { useCollectionError } from "./useCollectionError";
 
@@ -71,7 +71,7 @@ export function AddMediaToCollectionModal({
 }) {
 	const { t } = useTranslation();
 	const [query, setQuery] = useState("");
-	const debounced = useDebouncedValue(query);
+	const [debounced] = useDebouncedValue(query.trim(), 300);
 	const add = useAddToCollection();
 	const notifyError = useCollectionError();
 

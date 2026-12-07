@@ -12,6 +12,7 @@ import {
 	TextInput,
 	UnstyledButton,
 } from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { useNavigate } from "@tanstack/react-router";
 import { FolderPlus } from "lucide-react";
@@ -26,7 +27,6 @@ import {
 	type WorkKind,
 } from "../../api/catalog";
 import type { Media } from "../../core/media";
-import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 
 type TargetKind = "series" | "film_series";
 
@@ -81,7 +81,7 @@ function WorkPicker({
 	const { t } = useTranslation();
 	const works = useWorks(kind);
 	const [search, setSearch] = useState("");
-	const query = useDebouncedValue(search);
+	const query = useDebouncedValue(search.trim(), 300)[0];
 	const rows = useMemo(() => {
 		const all = works.data ?? [];
 		const needle = query.trim().toLocaleLowerCase();

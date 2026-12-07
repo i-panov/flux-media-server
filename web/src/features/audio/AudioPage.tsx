@@ -8,12 +8,12 @@ import {
 	TextInput,
 	Title,
 } from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAudioList, useMedia } from "../../api/media";
 import { useSession } from "../../api/session";
-import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useVisibleMedia } from "../../hooks/useVisibleMedia";
 import { CollectionsSection } from "../collections/CollectionsSection";
 import { LEGACY_COLLECTIONS_ENABLED } from "../collections/legacy";
@@ -31,7 +31,7 @@ export function AudioPage() {
 	const player = useAudioPlayer();
 	const [query, setQuery] = useState("");
 	const [sort, setSort] = useState<"desc" | "asc">("desc");
-	const debounced = useDebouncedValue(query);
+	const [debounced] = useDebouncedValue(query.trim(), 300);
 	// ТВ-режим: корень — spatial-секция, строки внутри — цели навигации.
 	const { targetRef: tvRef, tvMode } =
 		useTVFocusable<HTMLDivElement>("audio-page");

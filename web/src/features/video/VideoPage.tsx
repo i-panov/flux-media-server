@@ -13,6 +13,7 @@ import {
 	TextInput,
 	Title,
 } from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
 import { setFocus } from "@noriginmedia/norigin-spatial-navigation";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { CheckSquare } from "lucide-react";
@@ -21,7 +22,6 @@ import { useTranslation } from "react-i18next";
 import { useVideoList } from "../../api/media";
 import { useSession } from "../../api/session";
 import { useTags } from "../../api/tags";
-import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useVisibleMedia } from "../../hooks/useVisibleMedia";
 import { FranchisesPage } from "../catalog/FranchisesPage";
 import { SeriesPage } from "../catalog/SeriesPage";
@@ -241,7 +241,7 @@ function MoviesContent({
 	const canBulkTag = session.data?.is_admin === true;
 	const clearLabel = t("video.clearFilters");
 	const tags = useTags();
-	const debounced = useDebouncedValue(query);
+	const [debounced] = useDebouncedValue(query.trim(), 300);
 	const { targetRef: searchRef } = useTVFocusable<HTMLInputElement>(
 		"video-search",
 		undefined,
