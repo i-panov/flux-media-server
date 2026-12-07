@@ -29,20 +29,27 @@ import (
 // незавершённый импорт нужно повторить, файл в media-loader при этом уже
 // скачан и переиспользуется по кэшу.
 type MediaLoader struct {
-	baseURL     string
-	token       string
-	client      *http.Client
-	download    *http.Client
-	originals   string
-	maxBytes    int64
-	queue       uploadEnqueuer
-	transcode   transcodeEnqueuer
-	sources     mediaSourceSetter
-	mu          sync.Mutex
-	jobs        map[string]*MediaLoaderJob
-	nextID      atomic.Uint64
-	cleanupOnce sync.Once
+	baseURL   string
+	token     string
+	client    *http.Client
+	download  *http.Client
+	originals string
+	maxBytes  int64
+	// downloadTimeout ограничивает скачивание файла с loader'а целиком:
+	// клиент скачивания без общего таймаута висел бы вечно.
+	downloadTimeout time.Duration
+	queue           uploadEnqueuer
+	transcode       transcodeEnqueuer
+	sources         mediaSourceSetter
+	mu              sync.Mutex
+	jobs            map[string]*MediaLoaderJob
+	nextID          atomic.Uint64
+	cleanupOnce     sync.Once
 }
+
+// mediaLoaderDownloadTimeout — дефолтный потолок скачивания готового файла.
+// Файлы большие (видео), поэтому порядок — минуты, не секунды.
+const mediaLoaderDownloadTimeout = 30 * time.Minute
 
 // uploadEnqueuer — часть UploadQueue, нужная импортёру (и подменяемая в тестах).
 type uploadEnqueuer interface {
@@ -133,15 +140,30 @@ func NewMediaLoader(cfgURL, token, originals string, maxBytes int64, timeout tim
 		// nosemgrep: flux-inline-http-client
 		client: &http.Client{Timeout: timeout, Transport: pollTransport},
 		// Timeout не задаём: тело стримится; ResponseHeaderTimeout ограничивает
-		// ожидание заголовков; отмена — по context.
+		// ожидание заголовков, общий потолок — downloadTimeout через контекст
+		// в importFile, отмена — по context.
 		// nosemgrep: flux-inline-http-client
-		download:  &http.Client{Transport: downloadTransport},
-		originals: originals,
-		maxBytes:  maxBytes,
-		queue:     queue,
-		transcode: transcode,
-		sources:   sources,
-		jobs:      make(map[string]*MediaLoaderJob),
+		download:        &http.Client{Transport: downloadTransport},
+		downloadTimeout: mediaLoaderDownloadTimeout,
+		originals:       originals,
+		maxBytes:        maxBytes,
+		queue:           queue,
+		transcode:       transcode,
+		sources:         sources,
+		jobs:            make(map[string]*MediaLoaderJob),
+	}
+	// Редиректы только внутри хоста loader'а: чужой 302 (в т.ч. с HTTPS
+	// на HTTP-интранет) не должен уводить серверный GET наружу.
+	// Ответ с 3xx importFile трактует как ошибку (проверка StatusCode ниже).
+	m.download.CheckRedirect = func(req *http.Request, _ []*http.Request) error {
+		base, err := url.Parse(m.baseURL + "/")
+		if err != nil || base.Host == "" {
+			return http.ErrUseLastResponse
+		}
+		if req.URL.Scheme != base.Scheme || req.URL.Host != base.Host {
+			return http.ErrUseLastResponse
+		}
+		return nil
 	}
 	return m
 }
@@ -391,18 +413,51 @@ func (m *MediaLoader) run(ctx context.Context, job *MediaLoaderJob, req MediaLoa
 	}
 }
 
+// resolveLoaderDownloadURL проверяет download_url из ответа loader'а:
+// итог после резолва обязан остаться на том же хосте и схеме, что baseURL.
+// Иначе ответ loader'а (скомпрометированного или подменённого) превратил бы
+// серверный GET в SSRF — в т.ч. на интранет и метаданные облаков.
+func (m *MediaLoader) resolveLoaderDownloadURL(raw string) (string, error) {
+	if raw == "" {
+		return "", fmt.Errorf("media loader returned no download_url")
+	}
+	ref, err := url.Parse(raw)
+	if err != nil {
+		return "", fmt.Errorf("media loader returned invalid download_url: %w", err)
+	}
+	base, err := url.Parse(m.baseURL + "/")
+	if err != nil || base.Host == "" || (base.Scheme != "http" && base.Scheme != "https") {
+		return "", fmt.Errorf("media loader base URL is not configured")
+	}
+	resolved := base.ResolveReference(ref)
+	if resolved.Scheme != base.Scheme || resolved.Host != base.Host {
+		return "", fmt.Errorf("media loader download_url points outside loader host")
+	}
+	if resolved.User != nil {
+		return "", fmt.Errorf("media loader download_url must not contain credentials")
+	}
+	return resolved.String(), nil
+}
+
 func (m *MediaLoader) importFile(ctx context.Context, job *MediaLoaderJob, out loaderResponse) error {
 	if out.Title != "" {
 		m.mu.Lock()
 		job.Title = out.Title
 		m.mu.Unlock()
 	}
-	ref, err := url.Parse(out.DownloadURL)
+	downloadURL, err := m.resolveLoaderDownloadURL(out.DownloadURL)
 	if err != nil {
 		return err
 	}
-	base, _ := url.Parse(m.baseURL + "/")
-	downloadURL := base.ResolveReference(ref).String()
+	// Общий потолок скачивания: зависшая отдача не должна держать
+	// задание (и слот очереди) вечно.
+	var cancel context.CancelFunc
+	timeout := m.downloadTimeout
+	if timeout <= 0 {
+		timeout = mediaLoaderDownloadTimeout
+	}
+	ctx, cancel = context.WithTimeout(ctx, timeout)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
 	if err != nil {
 		return err
