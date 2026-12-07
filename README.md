@@ -151,6 +151,9 @@ HTTP-движок буферизует тело загрузки в RAM. Одн�
 См. `backend/configs/config.example.yaml`. Ключевое:
 
 - `auth.jwt_secret` — не короче 32 символов.
+- `auth.allowed_emails` — сначала впишите свои email и создайте первого
+  пользователя (он станет админом), и только потом при необходимости
+  открывайте `auth.allow_unknown_email`.
 - `auth.allow_unknown_email: true` + `debug: true` — OTP без SMTP.
 - `server.max_upload_size`, `media.*_path`, `scanner.*`.
 - `server.trusted_proxies` — CIDR/IP прокси для корректного XFF/rate limit.

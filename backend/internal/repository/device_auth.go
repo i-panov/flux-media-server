@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -19,16 +20,28 @@ var (
 )
 
 type DeviceAuthStore struct {
-	db *gorm.DB
+	db     *gorm.DB
+	pepper string
 }
 
-func NewDeviceAuthRepository(db *gorm.DB) *DeviceAuthStore {
-	return &DeviceAuthStore{db: db}
+func NewDeviceAuthRepository(db *gorm.DB, pepper string) *DeviceAuthStore {
+	if pepper == "" {
+		panic("device auth pepper must not be empty")
+	}
+	return &DeviceAuthStore{db: db, pepper: pepper}
 }
 
-func HashDeviceCode(raw string) string {
-	sum := sha256.Sum256([]byte(raw))
-	return hex.EncodeToString(sum[:])
+// HashDeviceCodeWithPepper — HMAC-SHA256 с серверным pepper. Pepper не лежит
+// в БД, поэтому дамп БД без конфига для офлайн-брутфорса бесполезен.
+func HashDeviceCodeWithPepper(raw, pepper string) string {
+	mac := hmac.New(sha256.New, []byte(pepper))
+	mac.Write([]byte(raw))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// HashCode считает хэш с pepper инстанса: хендлеры не трогают секрет напрямую.
+func (r *DeviceAuthStore) HashCode(raw string) string {
+	return HashDeviceCodeWithPepper(raw, r.pepper)
 }
 
 func (r *DeviceAuthStore) Create(ctx context.Context, deviceCodeHash, userCodeHash, deviceID, deviceName, platform string, expiresAt time.Time, intervalSeconds int) (*models.DeviceAuth, error) {

@@ -227,6 +227,12 @@ func ConsoleMode() Option {
 	}
 }
 
+// shouldWarnOpenRegistration — true, когда открытая регистрация грозит отдать
+// админа первому встречному: в БД ещё нет ни одного пользователя.
+func shouldWarnOpenRegistration(allowUnknownEmail bool, userCount int64) bool {
+	return allowUnknownEmail && userCount == 0
+}
+
 // New creates a new App with all dependencies wired up.
 func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 	// Дефолты новых секций: тесты обходят config.Load, где живут
@@ -280,7 +286,14 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 	franchiseRepo := repository.NewFranchiseRepository(db)
 	lyricsRepo := repository.NewLyricsRepository(db)
 	refreshTokenRepo := repository.NewRefreshTokenRepository(db)
-	deviceAuthRepo := repository.NewDeviceAuthRepository(db)
+	// Пустой pepper запрещён конструктором репозитория: повторяем дефолт
+	// config.Load (pepper = JWTSecret) для программно собранных конфигов, которые
+	// Load не проходили — например, в тестах.
+	devicePepper := cfg.Auth.DevicePepper
+	if devicePepper == "" {
+		devicePepper = cfg.Auth.JWTSecret
+	}
+	deviceAuthRepo := repository.NewDeviceAuthRepository(db, devicePepper)
 	artistRepo := repository.NewArtistRepository(db)
 	taskRepo := repository.NewTranscodeTaskRepository(db)
 	subRepo := repository.NewSubtitleRepository(db)
@@ -408,6 +421,14 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		log.Printf("settings: read %s, using config fallback: %v", repository.SettingAutoCleanupOriginals, err)
 	} else if ok {
 		transcodeQueue.SetAutoCleanup(enabled)
+	}
+
+	// Открытая регистрация на пустом инстансе отдаёт админа первому
+	// зарегистрировавшемуся. Предупреждение, не фатал: старт продолжается.
+	if count, err := userRepo.Count(context.Background()); err == nil {
+		if shouldWarnOpenRegistration(cfg.Auth.AllowUnknownEmail, count) {
+			log.Printf("auth: WARNING: allow_unknown_email is enabled but no users exist yet — the first registered user will become admin; set allowed_emails first")
+		}
 	}
 
 	// Фоновая очередь обработки загрузок: POST /upload сохраняет файл и

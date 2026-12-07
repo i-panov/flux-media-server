@@ -328,4 +328,5 @@ type DeviceAuthRepository interface {
 	Approve(ctx context.Context, userCodeHash string, userID uint) (*models.DeviceAuth, error)
 	Consume(ctx context.Context, deviceCodeHash string) (*models.DeviceAuth, error)
 	DeleteExpired(ctx context.Context) error
+	HashCode(raw string) string
 }
