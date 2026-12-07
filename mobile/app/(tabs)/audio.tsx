@@ -1,4 +1,4 @@
-import type { Media } from "@flux/shared";
+import { type Media, normalizeSearchQuery, type SortOrder } from "@flux/shared";
 import { router } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { useFavoriteAudioIds } from "../../src/api/favorites";
@@ -11,7 +11,6 @@ import { Screen } from "../../src/components/Screen";
 import { SectionHeader } from "../../src/components/SectionHeader";
 import { UploadAction } from "../../src/components/UploadAction";
 import { t, useLanguage } from "../../src/i18n";
-import { normalizeSearchQuery, type SortOrder } from "../../src/lib/search";
 import { useDebouncedValue } from "../../src/media/useDebouncedValue";
 import { excludeMediaIds } from "../../src/media/visibleMedia";
 import { useAudioActions } from "../../src/player/AudioProvider";

@@ -25,6 +25,7 @@ export {
 	ApiError,
 	apiFetch,
 	apiFetchBlob,
+	apiFetchText,
 	getHealth,
 	type HealthResponse,
 } from "./api/client";
@@ -108,10 +109,12 @@ export {
 export * from "./api/trash";
 export * from "./api/upload";
 export * from "./core/audioQueue";
+export * from "./core/debounce";
 export * from "./core/downloads";
 export * from "./core/format";
 export * from "./core/lyricsSync";
 export * from "./core/media";
+export * from "./core/search";
 export * from "./core/webvtt";
 export { type QrMatrix, qrMatrix } from "./qr";
 export { createQueryClient } from "./query";

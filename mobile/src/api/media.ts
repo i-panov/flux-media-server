@@ -4,6 +4,8 @@ import {
 	type CoreFetcher,
 	imageListOptions,
 	mediaOptions,
+	normalizeSearchQuery,
+	type SortOrder,
 	videoListOptions,
 } from "@flux/shared";
 import {
@@ -13,7 +15,6 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { normalizeSearchQuery, type SortOrder } from "../lib/search";
 
 // CoreFetcher уже платформенно-нейтрален; транспорт подставляет
 // configureApi (Bearer + базовый URL сервера).

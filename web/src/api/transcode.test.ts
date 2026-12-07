@@ -1,8 +1,13 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderHook, waitFor } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	cancelTranscode,
 	getTranscodeStatus,
+	isTranscodeActive,
 	listTranscodes,
+	useTranscodesQuery,
 } from "./transcode";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -72,4 +77,43 @@ describe("transcode api", () => {
 		expect(String(call[0])).toBe("/api/media/transcodes/5");
 		expect((call[1] as RequestInit).method).toBe("DELETE");
 	});
+});
+
+describe("isTranscodeActive", () => {
+	it.each(["queued", "processing"])("активен: %s", (status) => {
+		expect(isTranscodeActive(status)).toBe(true);
+	});
+	it.each(["done", "error", "cancelled", ""])("терминален: %s", (status) => {
+		expect(isTranscodeActive(status)).toBe(false);
+	});
+});
+
+function createWrapper() {
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	return function wrapper({ children }: { children: ReactNode }) {
+		return createElement(QueryClientProvider, { client }, children);
+	};
+}
+
+it("пустая очередь — повторных запросов нет", async () => {
+	const fetchMock = vi.fn().mockResolvedValue(
+		new Response(JSON.stringify([]), {
+			status: 200,
+			headers: { "Content-Type": "application/json" },
+		}),
+	);
+	vi.stubGlobal("fetch", fetchMock);
+	const { result, unmount } = renderHook(() => useTranscodesQuery(), {
+		wrapper: createWrapper(),
+	});
+	try {
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		await new Promise((r) => setTimeout(r, 2100));
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	} finally {
+		unmount();
+	}
 });

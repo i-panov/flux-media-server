@@ -9,12 +9,12 @@ import {
 	Text,
 	TextInput,
 } from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useVideoList } from "../../../api/media";
 import { formatDuration } from "../../../core/format";
-import { useDebouncedValue } from "../../../hooks/useDebouncedValue";
 
 export function MediaPicker({
 	label,
@@ -29,7 +29,7 @@ export function MediaPicker({
 	const [opened, setOpened] = useState(false);
 	const [search, setSearch] = useState("");
 	const [selectedLabel, setSelectedLabel] = useState("");
-	const query = useDebouncedValue(search);
+	const query = useDebouncedValue(search.trim(), 300)[0];
 	const list = useVideoList(query, "desc");
 	const items = list.data?.pages.flatMap((page) => page.items) ?? [];
 

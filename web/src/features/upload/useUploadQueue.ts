@@ -1,5 +1,6 @@
 import { MAX_UPLOAD_BYTES, UPLOAD_POLL_INTERVAL_MS } from "@flux/shared";
 import { useQueryClient } from "@tanstack/react-query";
+import pLimit from "p-limit";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, apiFetch } from "../../api/client";
@@ -9,7 +10,6 @@ import {
 	fetchUploadJob,
 	type UploadType,
 } from "../../api/upload";
-import { createUploadSemaphore, type UploadSemaphore } from "./uploadSemaphore";
 
 const POLL_INTERVAL_MS = UPLOAD_POLL_INTERVAL_MS;
 // Сервер буферизует тело загрузки целиком в RAM: десятки параллельных
@@ -49,7 +49,7 @@ interface PipelineContext {
 	item: QueueItem;
 	force: boolean;
 	token: number;
-	gate: UploadSemaphore;
+	limit: ReturnType<typeof pLimit>;
 	shouldAbort: () => boolean;
 	isCurrent: () => boolean;
 	update: (patch: Partial<QueueItem>) => void;
@@ -66,15 +66,13 @@ function sleep(ms: number): Promise<void> {
 	});
 }
 
-// POST под семафором, затем независимый поллинг серверной обработки.
+// POST под лимитером, затем независимый поллинг серверной обработки.
 // Слот освобождается сразу после enqueue: зависший transcode не стопит
-// загрузку следующих файлов.
+// загрузку следующих файлов (лимитер держит только POST-фазу).
 async function runUploadPipeline(ctx: PipelineContext): Promise<void> {
-	let job: QueueItem["job"] = null;
-	await ctx.gate.acquire();
-	try {
+	const job = await ctx.limit(async (): Promise<QueueItem["job"]> => {
 		if (ctx.shouldAbort()) {
-			return;
+			return null;
 		}
 		ctx.update({ status: "uploading" });
 		const enqueued = await enqueueUpload(
@@ -88,14 +86,16 @@ async function runUploadPipeline(ctx: PipelineContext): Promise<void> {
 			void cancelUploadJob(enqueued.jobType, enqueued.jobId).catch(
 				() => undefined,
 			);
-			return;
+			return null;
 		}
-		job = { id: enqueued.jobId, kind: enqueued.jobType };
-		ctx.rememberJob(job);
-		ctx.update({ status: "processing", job });
-	} finally {
-		ctx.gate.release();
-	}
+		const next: NonNullable<QueueItem["job"]> = {
+			id: enqueued.jobId,
+			kind: enqueued.jobType,
+		};
+		ctx.rememberJob(next);
+		ctx.update({ status: "processing", job: next });
+		return next;
+	});
 	if (job !== null) {
 		await pollJob(ctx, job);
 	}
@@ -173,9 +173,9 @@ export function useUploadQueue(
 	const cancelledKeys = useRef(new Set<string>());
 	const activeKeys = useRef(new Set<string>());
 	const stopped = useRef(false);
-	const semaphore = useRef<UploadSemaphore | null>(null);
-	if (semaphore.current === null) {
-		semaphore.current = createUploadSemaphore(MAX_PARALLEL_UPLOADS);
+	const limit = useRef<ReturnType<typeof pLimit> | null>(null);
+	if (limit.current === null) {
+		limit.current = pLimit(MAX_PARALLEL_UPLOADS);
 	}
 	// Поставленные серверные задания: сбой поллинга повторяется опросом
 	// этого же job_id, а не повторной заливкой файла.
@@ -257,12 +257,12 @@ export function useUploadQueue(
 		item: QueueItem,
 		force: boolean,
 		token: number,
-		gate: UploadSemaphore,
+		limit: ReturnType<typeof pLimit>,
 	): PipelineContext => ({
 		item,
 		force,
 		token,
-		gate,
+		limit,
 		shouldAbort: () =>
 			stopped.current ||
 			cancelledKeys.current.has(item.key) ||
@@ -307,11 +307,11 @@ export function useUploadQueue(
 			collectionError: "",
 		});
 		try {
-			const gate = semaphore.current;
-			if (gate === null) {
+			const currentLimit = limit.current;
+			if (currentLimit === null) {
 				return;
 			}
-			await runUploadPipeline(makeContext(item, force, token, gate));
+			await runUploadPipeline(makeContext(item, force, token, currentLimit));
 		} catch (error) {
 			if (!isCurrent(item.key, token)) {
 				return;
@@ -352,11 +352,11 @@ export function useUploadQueue(
 			collectionError: "",
 		});
 		try {
-			const gate = semaphore.current;
-			if (gate === null) {
+			const currentLimit = limit.current;
+			if (currentLimit === null) {
 				return;
 			}
-			await pollJob(makeContext(item, false, token, gate), job);
+			await pollJob(makeContext(item, false, token, currentLimit), job);
 		} catch (error) {
 			if (!isCurrent(item.key, token)) {
 				return;

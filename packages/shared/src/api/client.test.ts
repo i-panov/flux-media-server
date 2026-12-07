@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiFetch, apiFetchBlob, getHealth } from "./client";
+import {
+	ApiError,
+	apiFetch,
+	apiFetchBlob,
+	apiFetchText,
+	getHealth,
+} from "./client";
 
 function jsonResponse(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), {
@@ -172,5 +178,31 @@ describe("apiFetch", () => {
 			String(args[0]).endsWith("/auth/refresh"),
 		);
 		expect(refreshCalls).toHaveLength(1);
+	});
+});
+
+describe("apiFetchText", () => {
+	it("проходит refresh и отдаёт текст без JSON-парсинга", async () => {
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce(jsonResponse({ error: "expired" }, 401))
+			.mockResolvedValueOnce(jsonResponse({ ok: true }))
+			.mockResolvedValueOnce(
+				new Response("WEBVTT\n\n00:00.000 --> 00:01.000\nHi"),
+			);
+		vi.stubGlobal("fetch", fetchMock);
+
+		await expect(apiFetchText("/media/1/subs")).resolves.toContain("WEBVTT");
+		expect(fetchMock).toHaveBeenCalledTimes(3);
+	});
+
+	it("пробрасывает HTTP-ошибку текстом без маскировки", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValue(new Response("nope", { status: 500 })),
+		);
+		await expect(apiFetchText("/media/1/subs")).rejects.toMatchObject({
+			status: 500,
+		});
 	});
 });

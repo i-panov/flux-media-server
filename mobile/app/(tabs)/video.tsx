@@ -1,4 +1,4 @@
-import type { Media } from "@flux/shared";
+import { type Media, normalizeSearchQuery, type SortOrder } from "@flux/shared";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -23,7 +23,6 @@ import { UploadAction } from "../../src/components/UploadAction";
 import { type VideoTab, VideoTabs } from "../../src/components/VideoTabs";
 import { useDownloadIndicator } from "../../src/downloads/DownloadProvider";
 import { t, useLanguage } from "../../src/i18n";
-import { normalizeSearchQuery, type SortOrder } from "../../src/lib/search";
 import { coverPath, thumbPath } from "../../src/media/source";
 import { useAuthImageSource } from "../../src/media/useAuthImageSource";
 import { useDebouncedValue } from "../../src/media/useDebouncedValue";

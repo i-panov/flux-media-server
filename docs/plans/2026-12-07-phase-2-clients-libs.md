@@ -77,7 +77,7 @@ describe("apiFetchText", () => {
 
 - [ ] **Step 2: Run test to verify it fails.**
 
-Run: `npm run test -w @flux/shared -- run packages/shared/src/api/client.test.ts` (из корня; либо `cd packages/shared && npx vitest run src/api/client.test.ts`).
+Run: `cd packages/shared && npx vitest run src/api/client.test.ts` (из корня не работает: скрипт `test` уже содержит `run`).
 Expected: FAIL — `apiFetchText` не экспортируется.
 
 - [ ] **Step 3: Write minimal implementation.** В `client.ts` после `apiFetchBlob` (`:110–114`):
@@ -194,7 +194,7 @@ describe("fetchAuthedText", () => {
 
 - [ ] **Step 2: Run test to verify it fails.**
 
-Run: `npm run test -w mobile -- run src/media/source.test.ts` (из корня; либо `cd mobile && npx vitest run src/media/source.test.ts`).
+Run: `cd mobile && npx vitest run src/media/source.test.ts` (из корня не работает: скрипт `test` уже содержит `run`).
 Expected: FAIL — `fetchAuthedText` не экспортируется / второй кейс падает (401 не триггерит refresh).
 
 - [ ] **Step 3: Write minimal implementation.** В `mobile/src/media/source.ts`:

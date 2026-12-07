@@ -1,8 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { nextSort, type SortOrder } from "@flux/shared";
 import { useCallback } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { t, useLanguage } from "../i18n";
-import { nextSort, type SortOrder } from "../lib/search";
 import { useTheme } from "../theme/ThemeProvider";
 import { tvFocusStyle } from "../tv/focus";
 
