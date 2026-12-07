@@ -45,13 +45,20 @@ export async function cancelTranscode(id: number): Promise<void> {
 	await apiFetch<unknown>(`/media/transcodes/${id}`, { method: "DELETE" });
 }
 
+export function isTranscodeActive(status: string): boolean {
+	return status === "queued" || status === "processing";
+}
+
 export function useTranscodesQuery(options?: { enabled?: boolean }) {
 	return useQuery({
 		queryKey: ["admin", "transcodes"],
 		queryFn: ({ signal }) => listTranscodes(signal),
 		retry: false,
 		refetchOnWindowFocus: false,
-		refetchInterval: 2000,
+		refetchInterval: (query) =>
+			(query.state.data ?? []).some((item) => isTranscodeActive(item.status))
+				? 2000
+				: false,
 		enabled: options?.enabled ?? true,
 	});
 }
