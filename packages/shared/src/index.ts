@@ -25,6 +25,7 @@ export {
 	ApiError,
 	apiFetch,
 	apiFetchBlob,
+	apiFetchText,
 	getHealth,
 	type HealthResponse,
 } from "./api/client";

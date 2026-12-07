@@ -113,6 +113,17 @@ export function apiFetchBlob(path: string, init?: RequestInit): Promise<Blob> {
 	);
 }
 
+// Текстовые ответы (субтитры WebVTT) нужны с тем же refresh-путём,
+// что и JSON/Blob: сырой fetch падал 401 после истечения access-токена.
+export function apiFetchText(
+	path: string,
+	init?: RequestInit,
+): Promise<string> {
+	return requestWithRefresh<string>(path, init, true, (response) =>
+		response.text(),
+	);
+}
+
 type ResponseParser<T> = (response: Response) => Promise<T>;
 
 async function parseJSON<T>(response: Response): Promise<T> {
