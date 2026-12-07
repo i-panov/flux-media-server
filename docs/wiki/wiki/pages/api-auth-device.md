@@ -5,7 +5,7 @@ summary: Поверхность входа по коду и управления
 tags: [api, auth, device-code, endpoints, rate-limit]
 sources: [src-device-code-auth]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-07
 ---
 
 # api-auth-device — эндпоинты device-code
@@ -32,7 +32,7 @@ updated: 2026-11-30
 
 - **`/api/auth/device/code` и `/device/token` — единственные публичные из этой группы;** всё остальное требует access-токен.[^1]
 - **Общий инвариант авторизации проверяется тестом:** обход всех зарегистрированных `/api`-роутов требует 401 без токена, кроме health и публичного auth.[^3] Именно поэтому список публичных маршрутов — это не «намерение», а проверяемое свойство.
-- **Ответы с токенами одноразовые:** `device_code` и `user_code` возвращаются сырыми только при создании, в базе лежат их SHA-256-хэши.[^4]
+- **Ответы с токенами одноразовые:** `device_code` и `user_code` возвращаются сырыми только при создании, в базе лежат их HMAC-SHA256-хэши с серверным pepper (дефолт — `jwt_secret`, опция `device_pepper`).[^4]
 
 > Verified ~2026-11: `auth.Post("/device/code", authRateLimiter, ...)` и `auth.Post("/device/token", deviceRateLimiter, ...)` — `backend/internal/app/app.go`; `api.Get("/auth/devices")`, `api.Delete("/auth/devices/:device_id")`, `api.Patch("/auth/devices/:device_id")`, `api.Post("/auth/device/inspect"|"/approve", deviceApproveLimiter, ...)` — там же.
 
@@ -50,4 +50,4 @@ updated: 2026-11-30
 [^1]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Endpoint'ы» L20-27 — таблица методов, путей и доступа
 [^2]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Endpoint'ы» L22-23 и §«Безопасность» L40-41 — "публично, auth rate limit", "публично, отдельный лимит 120/мин", "Poll имеет отдельный лимит 120/мин на IP"
 [^3]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Второй проход» L125-126 — "тест обходит все зарегистрированные `/api`-роуты и требует 401 без токена (кроме health и публичного auth)"
-[^4]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Безопасность» L31-32 — "В БД хранятся только SHA-256 `device_code` и `user_code`; сырые коды возвращаются один раз."
+[^4]: HMAC-SHA256 с серверным pepper — `backend/internal/repository/device_auth.go` (`HashDeviceCodeWithPepper`, `DeviceAuthStore.HashCode`); pepper из `auth.jwt_secret` или `auth.device_pepper` (`backend/internal/config/config.go`). Изначально — голый SHA-256: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Безопасность» L31-32.

@@ -5,7 +5,7 @@ summary: Сквозной поток device-code/QR: выдача кода, по
 tags: [flow, auth, device-code, qr, tv, session]
 sources: [src-device-code-auth]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-07
 ---
 
 # flow-device-code-auth — вход по коду с ТВ
@@ -31,7 +31,7 @@ updated: 2026-11-30
 
 ## Кто что проверяет
 
-- **Сервер** хранит только SHA-256-хэши `device_code` и `user_code`, а сырые коды отдаёт один раз — при создании. Утечка базы не даёт возможности подтвердить чужой код.[^8]
+- **Сервер** хранит только HMAC-SHA256-хэши `device_code` и `user_code` с серверным pepper, а сырые коды отдаёт один раз — при создании. Утечка базы не даёт возможности подтвердить чужой код.[^8]
 - **Подтверждение требует авторизованной сессии:** подтвердить код без входа нельзя, поэтому «подтверждающий» всегда аутентифицирован.[^9]
 - **Токены в QR не попадают:** там только URL активации и код.[^10]
 - **Опрос ограничен отдельно** — 120/мин на IP, чтобы трёхсекундный интервал не упирался в общий auth-лимит.[^11]
@@ -75,7 +75,7 @@ Logout удаляет только сессии текущего устройс�
 [^5]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Flow» L14-15 — "ТВ опрашивает `POST /api/auth/device/token` с `device_code`. `pending` → ждать, `ok` → access/refresh, `expired` → новый код."
 [^6]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Flow» L16 — "Устройство появляется в «Активных устройствах»; сессию можно отозвать."
 [^7]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Безопасность» L33-34 — "TTL — `auth.code_expiry` (минимум 120 секунд), код одноразовый: `approved → consumed` атомарно, повторный poll получает `expired`."
-[^8]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Безопасность» L31-32 — "В БД хранятся только SHA-256 `device_code` и `user_code`; сырые коды возвращаются один раз."
+[^8]: HMAC-SHA256 с серверным pepper — `backend/internal/repository/device_auth.go`; pepper из `auth.jwt_secret` или `auth.device_pepper`. Изначально — голый SHA-256: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Безопасность» L31-32.
 [^9]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Безопасность» L38-39 — "Подтверждение требует авторизованную сессию; чужой код без сессии не подтвердить."
 [^10]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Безопасность» L37 — "Токены не попадают в QR; QR содержит только URL активации и код."
 [^11]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Безопасность» L40-41 — "Poll имеет отдельный лимит 120/мин на IP: 3-секундный интервал не упирается в общий auth-лимит."
