@@ -401,8 +401,8 @@ func (h *AuthHandler) DeviceCode(c *fiber.Ctx) error {
 		}
 		_, err = h.deviceAuthRepo.Create(
 			c.UserContext(),
-			repository.HashDeviceCode(deviceCode),
-			repository.HashDeviceCode(userCode),
+			h.deviceAuthRepo.HashCode(deviceCode),
+			h.deviceAuthRepo.HashCode(userCode),
 			deviceID,
 			name,
 			platform,
@@ -451,7 +451,7 @@ func (h *AuthHandler) InspectDevice(c *fiber.Ctx) error {
 	if len(code) != 6 {
 		return response.Error(c, fiber.StatusBadRequest, "user_code must be 6 digits")
 	}
-	hash := repository.HashDeviceCode(code)
+	hash := h.deviceAuthRepo.HashCode(code)
 	record, err := h.deviceAuthRepo.FindPendingByUserCode(c.UserContext(), hash)
 	if err != nil {
 		log.Printf("device inspect: hash=%s status=not-found", hashPrefix(hash))
@@ -489,7 +489,7 @@ func (h *AuthHandler) ApproveDevice(c *fiber.Ctx) error {
 	if len(code) != 6 {
 		return response.Error(c, fiber.StatusBadRequest, "user_code must be 6 digits")
 	}
-	hash := repository.HashDeviceCode(code)
+	hash := h.deviceAuthRepo.HashCode(code)
 	record, err := h.deviceAuthRepo.Approve(c.UserContext(), hash, userID)
 	if err != nil {
 		log.Printf("device approve: hash=%s user=%d err=%v", hashPrefix(hash), userID, err)
@@ -522,7 +522,7 @@ func (h *AuthHandler) DeviceToken(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "device_code is required")
 	}
 	ctx := c.UserContext()
-	record, err := h.deviceAuthRepo.FindByDeviceCode(ctx, repository.HashDeviceCode(req.DeviceCode))
+	record, err := h.deviceAuthRepo.FindByDeviceCode(ctx, h.deviceAuthRepo.HashCode(req.DeviceCode))
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return reaction(c, fiber.StatusBadRequest, "invalid_grant")

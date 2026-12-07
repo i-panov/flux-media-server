@@ -13,9 +13,16 @@ import (
 	"flux/internal/models"
 )
 
+const testPepper = "test-pepper"
+
+func TestNewDeviceAuthRepositoryRejectsEmptyPepper(t *testing.T) {
+	db := setupCatalogDB(t)
+	require.Panics(t, func() { NewDeviceAuthRepository(db, "") })
+}
+
 func TestDeviceAuthApproveConsume(t *testing.T) {
 	db := setupCatalogDB(t)
-	store := NewDeviceAuthRepository(db, "test-pepper")
+	store := NewDeviceAuthRepository(db, testPepper)
 	ctx := context.Background()
 	require.NoError(t, db.Create(&models.User{ID: 42, Email: "device@test.com"}).Error)
 	record, err := store.Create(ctx, store.HashCode("device"), store.HashCode("123456"), "tv-1", "TV", "tv", time.Now().Add(time.Minute), 3)
@@ -45,7 +52,7 @@ func TestDeviceAuthApproveConsume(t *testing.T) {
 
 func TestDeviceAuthRejectsExpiredAndPendingConsume(t *testing.T) {
 	db := setupCatalogDB(t)
-	store := NewDeviceAuthRepository(db, "test-pepper")
+	store := NewDeviceAuthRepository(db, testPepper)
 	ctx := context.Background()
 	_, err := store.Create(ctx, store.HashCode("expired-device"), store.HashCode("654321"), "tv-2", "TV", "tv", time.Now().Add(-time.Second), 3)
 	require.NoError(t, err)

@@ -25,6 +25,9 @@ type DeviceAuthStore struct {
 }
 
 func NewDeviceAuthRepository(db *gorm.DB, pepper string) *DeviceAuthStore {
+	if pepper == "" {
+		panic("device auth pepper must not be empty")
+	}
 	return &DeviceAuthStore{db: db, pepper: pepper}
 }
 

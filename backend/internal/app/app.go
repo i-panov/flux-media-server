@@ -280,7 +280,14 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 	franchiseRepo := repository.NewFranchiseRepository(db)
 	lyricsRepo := repository.NewLyricsRepository(db)
 	refreshTokenRepo := repository.NewRefreshTokenRepository(db)
-	deviceAuthRepo := repository.NewDeviceAuthRepository(db)
+	// Пустой pepper запрещён конструктором репозитория: повторяем дефолт
+	// config.Load (pepper = JWTSecret) для программно собранных конфигов, которые
+	// Load не проходили — например, в тестах.
+	devicePepper := cfg.Auth.DevicePepper
+	if devicePepper == "" {
+		devicePepper = cfg.Auth.JWTSecret
+	}
+	deviceAuthRepo := repository.NewDeviceAuthRepository(db, devicePepper)
 	artistRepo := repository.NewArtistRepository(db)
 	taskRepo := repository.NewTranscodeTaskRepository(db)
 	subRepo := repository.NewSubtitleRepository(db)
