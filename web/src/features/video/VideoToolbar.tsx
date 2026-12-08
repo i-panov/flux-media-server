@@ -12,7 +12,7 @@ import { CheckSquare } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useTVFocusable } from "../tv/tvFocus";
 
-export type TagOption = { value: string; label: string };
+type TagOption = { value: string; label: string };
 
 export type VideoToolbarProps = {
 	query: string;
