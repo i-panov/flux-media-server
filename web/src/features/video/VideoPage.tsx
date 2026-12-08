@@ -87,6 +87,15 @@ function VideoTabButton({
 			aria-selected={active}
 			variant={active ? "filled" : "default"}
 			onClick={() => onSelect(value)}
+			onKeyDown={(event) => {
+				if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+				event.preventDefault();
+				const order: VideoTab[] = ["videos", "films", "series", "film_series", "franchises"];
+				const index = order.indexOf(value);
+				const target = event.key === "ArrowRight" ? order[index + 1] : order[index - 1];
+				if (target === undefined) return;
+				void setFocus(`video-tab-${target}`);
+			}}
 		>
 			{children}
 		</Button>
