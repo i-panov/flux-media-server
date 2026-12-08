@@ -668,12 +668,18 @@ func (m *MediaLoader) newID() string {
 }
 
 func safeLoaderFilename(name string) string {
-	name = filepath.Base(strings.TrimSpace(strings.ReplaceAll(name, "\\", "/")))
-	name = strings.Trim(name, ". ")
-	if name == "" || name == "." || name == ".." {
+	// Имена из ответа loader'а недоверенные: сначала грубая чистка,
+	// затем строгая валидация канона. Невалидное → "" → вызывающий
+	// подставит "download-<jobID>".
+	cleaned := strings.Trim(strings.ReplaceAll(strings.TrimSpace(name), "\\", "/"), ". ")
+	if cleaned == "" {
 		return ""
 	}
-	return name
+	base, err := SanitizeFilename(cleaned)
+	if err != nil {
+		return ""
+	}
+	return base
 }
 
 func uniqueLoaderPath(dir, name string) string {

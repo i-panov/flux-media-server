@@ -105,9 +105,12 @@ func TestMediaLoaderDisabled(t *testing.T) {
 }
 
 func TestSafeLoaderFilename(t *testing.T) {
-	require.Equal(t, "video.mp4", safeLoaderFilename("../../video.mp4"))
+	require.Equal(t, "", safeLoaderFilename("../../video.mp4"))
 	require.Equal(t, "", safeLoaderFilename(".."))
 	require.Equal(t, "", safeLoaderFilename(" "))
+	require.Equal(t, "video.mp4", safeLoaderFilename("video.mp4"))
+	require.Equal(t, "", safeLoaderFilename("a\x00b.mp4"))
+	require.Equal(t, "", safeLoaderFilename("\xff\xfe"))
 }
 
 // JSON-контракт статуса не должен случайно начать отдавать внутренние поля.
