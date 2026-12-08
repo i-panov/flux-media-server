@@ -91,6 +91,9 @@ type RateLimiterConfig struct {
 	// строгими. 0 — взять Max × 30.
 	UploadMax        int   `yaml:"upload_max"`
 	UploadExpiration int64 `yaml:"upload_expiration"` // in seconds
+	// UploadConcurrency — cap параллельных upload-ОБРАБОТОК с одного ключа
+	// (см. uploadConcurrencyCap в app): 0 — дефолт 4.
+	UploadConcurrency int `yaml:"upload_concurrency"`
 	// WriteMax/WriteExpiration — бюджет мутаций: SQLite пускает одного
 	// писателя, поток мелких POST/PUT от одного клиента тормозит всех.
 	// 0 — производное: max(read_max/4, 30) и read_expiration.
@@ -103,6 +106,9 @@ type RateLimiterConfig struct {
 const (
 	DefaultReadMax        = 600
 	DefaultReadExpiration = 60
+	// DefaultUploadConcurrency — cap параллельных upload-обработок с
+	// одного ключа (см. uploadConcurrencyCap в app).
+	DefaultUploadConcurrency = 4
 )
 
 type MediaConfig struct {
@@ -242,6 +248,9 @@ func Load(path string) (*Config, error) {
 	}
 	if cfg.RateLimiter.ReadExpiration == 0 {
 		cfg.RateLimiter.ReadExpiration = DefaultReadExpiration
+	}
+	if cfg.RateLimiter.UploadConcurrency <= 0 {
+		cfg.RateLimiter.UploadConcurrency = DefaultUploadConcurrency
 	}
 	if cfg.Storage.OriginalsDir == "" {
 		cfg.Storage.OriginalsDir = "./data/originals"

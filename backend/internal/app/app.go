@@ -26,6 +26,7 @@ import (
 	"flux/internal/middleware"
 	"flux/internal/models"
 	"flux/internal/repository"
+	"flux/internal/response"
 	"flux/internal/services"
 )
 
@@ -806,6 +807,15 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		},
 	})
 
+	// Cap параллельных upload-обработок с одного ключа: N+1-й параллельный
+	// запрос получает 429, слот освобождается по завершении хендлера.
+	// Дефолт продублирован из config.Load: тесты собирают Config напрямую.
+	uploadConcurrencyMax := cfg.RateLimiter.UploadConcurrency
+	if uploadConcurrencyMax <= 0 {
+		uploadConcurrencyMax = config.DefaultUploadConcurrency
+	}
+	uploadConcurrency := uploadConcurrencyCap(uploadConcurrencyMax, uploadKey)
+
 	// Read limiter — отдельный щедрый инстанс для чтений/стримов: плеер
 	// при сиках шлёт десятки range-запросов подряд, а списки/обложки/
 	// сабы/прогресс опрашиваются постоянно — строгий бюджет 10/мин
@@ -885,7 +895,7 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 	admin.Delete("/originals/:name", adminHandler.OriginalDelete)
 	admin.Get("/transcodes", readRateLimiter, adminHandler.TranscodesList)
 	admin.Post("/transcodes/:id/retry", adminHandler.TranscodeRetry)
-	admin.Post("/downloads", uploadRateLimiter, downloadHandler.Create)
+	admin.Post("/downloads", uploadRateLimiter, uploadConcurrency, downloadHandler.Create)
 	admin.Get("/downloads", readRateLimiter, downloadHandler.List)
 	admin.Get("/downloads/:id", readRateLimiter, downloadHandler.Status)
 	admin.Delete("/downloads/:id", downloadHandler.Cancel)
@@ -899,7 +909,7 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 	media.Get("/bulk", readRateLimiter, mediaHandler.Bulk)
 	media.Get("", readRateLimiter, mediaHandler.List)
 	media.Get("/:id", readRateLimiter, mediaHandler.Get)
-	media.Post(uploadRouteSuffix, requireAdmin, uploadRateLimiter, uploadHandler.Upload)
+	media.Post(uploadRouteSuffix, requireAdmin, uploadRateLimiter, uploadConcurrency, uploadHandler.Upload)
 	media.Get("/uploads/:id", requireAdmin, uploadHandler.UploadStatus)
 	media.Delete("/uploads/:id", requireAdmin, uploadHandler.CancelUpload)
 	// Нормализации: статусы заданий карантина (та же форма, что у
@@ -1242,6 +1252,39 @@ func requestLogger(out io.Writer, clientIP func(*fiber.Ctx) string) fiber.Handle
 			msg,
 		)
 		return err
+	}
+}
+
+// uploadConcurrencyCap ограничивает параллельные upload-ОБРАБОТКИ с одного
+// ключа (авторизованный user → userID, иначе IP). Это НЕ лимит RAM: тело уже
+// отбуферизовано HeaderReceived до middleware — см. комментарий выше.
+// Слоты в map живут до рестарта (по одному маленькому каналу на ключ).
+//
+// keyFn вынесен параметром, потому что ключ uploadKey — замыкание внутри New
+// (захватывает trustedProxies), а не пакетная функция; на регистрации
+// передаётся uploadKey как есть.
+func uploadConcurrencyCap(max int, keyFn func(*fiber.Ctx) string) fiber.Handler {
+	var mu sync.Mutex
+	slots := map[string]chan struct{}{}
+	slotFor := func(key string) chan struct{} {
+		mu.Lock()
+		defer mu.Unlock()
+		ch, ok := slots[key]
+		if !ok {
+			ch = make(chan struct{}, max)
+			slots[key] = ch
+		}
+		return ch
+	}
+	return func(c *fiber.Ctx) error {
+		slot := slotFor(keyFn(c))
+		select {
+		case slot <- struct{}{}:
+			defer func() { <-slot }()
+			return c.Next()
+		default:
+			return response.Error(c, fiber.StatusTooManyRequests, "Too many concurrent uploads")
+		}
 	}
 }
 
