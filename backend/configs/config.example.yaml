@@ -10,7 +10,7 @@ server:
   # debug: true returns OTP codes in API responses and enables verbose SQL
   # logging (including secrets). NEVER enable outside local development.
   debug: false
-  cors_origins: "*"  # Set to your frontend origin in production
+  cors_origins: ""  # пусто = same-origin only; укажите origin'ы через запятую при необходимости
   # trusted_proxies: "127.0.0.1/32,10.0.0.0/8"  # X-Forwarded-For принимается только от этих CIDR
   # HSTS (Strict-Transport-Security) за прокси с TLS-терминацией ставится
   # только если peer входит в trusted_proxies: X-Forwarded-Proto от прямого

@@ -233,6 +233,46 @@ func TestRequestIDTooLongIsReplaced(t *testing.T) {
 	assert.Regexp(t, "^[0-9a-f]{32}$", got)
 }
 
+// --- CORS ---
+
+func TestCORSWithoutConfigNoHeader(t *testing.T) {
+	application := newTestApp(t) // CORSOrigins пуст → middleware не регистрируется
+
+	req := httptest.NewRequest("GET", "/api/health", nil)
+	req.Header.Set("Origin", "https://example.com")
+	resp, err := application.Fiber.Test(req)
+	require.NoError(t, err)
+	assert.Empty(t, resp.Header.Get("Access-Control-Allow-Origin"),
+		"без конфига CORS-заголовка быть не должно (same-origin only)")
+	resp.Body.Close()
+}
+
+func TestCORSWithConfigSetsHeader(t *testing.T) {
+	cfg := &config.Config{
+		Server:   config.ServerConfig{Port: 0, Debug: true, MaxUploadSize: 100 << 20, CORSOrigins: "https://example.com"},
+		Database: config.DatabaseConfig{Path: ":memory:"},
+		Auth: config.AuthConfig{
+			JWTSecret:         "test-secret-that-is-at-least-32-characters-long",
+			JWTExpiry:         24,
+			CodeLength:        6,
+			CodeExpiry:        300,
+			MaxOTPEntries:     1000,
+			AllowUnknownEmail: true,
+		},
+		Media: config.MediaConfig{VideoPath: t.TempDir() + "/video", AudioPath: t.TempDir() + "/audio"},
+	}
+	application, err := New(cfg, "test")
+	require.NoError(t, err)
+	t.Cleanup(func() { application.Shutdown(context.Background()) })
+
+	req := httptest.NewRequest("GET", "/api/health", nil)
+	req.Header.Set("Origin", "https://example.com")
+	resp, err := application.Fiber.Test(req)
+	require.NoError(t, err)
+	assert.Equal(t, "https://example.com", resp.Header.Get("Access-Control-Allow-Origin"))
+	resp.Body.Close()
+}
+
 // --- Auth flow ---
 
 func TestAuthRequestCode(t *testing.T) {

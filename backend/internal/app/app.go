@@ -666,16 +666,18 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		return c.Next()
 	})
 
-	allowOrigins := cfg.Server.CORSOrigins
-	if allowOrigins == "" {
-		allowOrigins = "*"
+	// Пустой CORSOrigins = same-origin only: middleware не регистрируем
+	// вообще (fiber подменил бы пустое значение на "*"). Same-origin
+	// запросам CORS-заголовки не нужны.
+	if cfg.Server.CORSOrigins != "" {
+		allowOrigins := cfg.Server.CORSOrigins
+		fiberApp.Use(cors.New(cors.Config{
+			AllowOrigins:     allowOrigins,
+			AllowMethods:     "GET, POST, PUT, DELETE, OPTIONS",
+			AllowHeaders:     "Origin, Content-Type, Accept, Authorization",
+			AllowCredentials: allowOrigins != "*",
+		}))
 	}
-	fiberApp.Use(cors.New(cors.Config{
-		AllowOrigins:     allowOrigins,
-		AllowMethods:     "GET, POST, PUT, DELETE, OPTIONS",
-		AllowHeaders:     "Origin, Content-Type, Accept, Authorization",
-		AllowCredentials: allowOrigins != "*",
-	}))
 
 	// Health check — единственный канонический эндпоинт /api/health
 	// (его используют фронтенд и Dockerfile HEALTHCHECK). Версия внутри —
