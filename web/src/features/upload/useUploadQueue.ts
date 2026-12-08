@@ -239,6 +239,9 @@ export function useUploadQueue(
 
 	const invalidateList = (uploadType: UploadType) => {
 		void queryClient.invalidateQueries({ queryKey: ["media", uploadType] });
+		void queryClient.invalidateQueries({ queryKey: ["collections"] });
+		void queryClient.invalidateQueries({ queryKey: ["favorites"] });
+		void queryClient.invalidateQueries({ queryKey: ["progress"] });
 	};
 
 	const addToTarget = async (mediaId: number): Promise<string> => {
