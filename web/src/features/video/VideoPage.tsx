@@ -52,7 +52,7 @@ function VideoTabButton({
 	onDown: () => boolean;
 	children: React.ReactNode;
 }) {
-	const { targetRef } = useTVFocusable<HTMLButtonElement>(
+	const { targetRef, tvMode } = useTVFocusable<HTMLButtonElement>(
 		focusKey,
 		() => onSelect(value),
 		(direction) => {
@@ -88,6 +88,9 @@ function VideoTabButton({
 			variant={active ? "filled" : "default"}
 			onClick={() => onSelect(value)}
 			onKeyDown={(event) => {
+				// В TV-режиме стрелками владеет spatial-навигация (onArrowPress выше),
+				// DOM-хендлер — только keyboard-a11y вне TV.
+				if (tvMode) return;
 				if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
 				event.preventDefault();
 				const order: VideoTab[] = ["videos", "films", "series", "film_series", "franchises"];
