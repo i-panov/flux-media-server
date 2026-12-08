@@ -1,4 +1,8 @@
-import { MAX_UPLOAD_BYTES, UPLOAD_POLL_INTERVAL_MS } from "@flux/shared";
+import {
+	MAX_UPLOAD_BYTES,
+	UPLOAD_POLL_INTERVAL_MS,
+	type UploadJob,
+} from "@flux/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import pLimit from "p-limit";
 import { useEffect, useRef, useState } from "react";
@@ -12,6 +16,11 @@ import {
 } from "../../api/upload";
 
 const POLL_INTERVAL_MS = UPLOAD_POLL_INTERVAL_MS;
+// Сетевой поллинг: сколько подряд идущих сбоев fetchUploadJob терпим,
+// прежде чем признать задание умершим.
+const MAX_POLL_NETWORK_RETRIES = 8;
+// Потолок одной backoff-паузы между опросами после сетевого сбоя.
+const MAX_POLL_BACKOFF_MS = 10_000;
 // Сервер буферизует тело загрузки целиком в RAM: десятки параллельных
 // файлов могут положить инстанс. Слот держится только на время POST.
 const MAX_PARALLEL_UPLOADS = 2;
@@ -104,15 +113,47 @@ async function runUploadPipeline(ctx: PipelineContext): Promise<void> {
 // pollJob доводит уже поставленное задание до терминального статуса.
 // Вынесен отдельно: сбой сети на поллинге повторяется опросом того же
 // job_id, а не повторной заливкой файла.
-async function pollJob(
+// Сетевые сбои fetchUploadJob — транзиентны: повторяем с экспоненциальным
+// backoff без джиттера (cap попыток — MAX_POLL_NETWORK_RETRIES). Серверные
+// терминальные статусы (done/duplicate/error/cancelled) обрабатываются
+// без изменений и ретраев не требуют.
+// Экспорт — для unit-теста backoff (замоканный fetchUploadJob).
+export async function pollJob(
 	ctx: PipelineContext,
 	job: NonNullable<QueueItem["job"]>,
 ): Promise<void> {
+	let networkRetries = 0;
 	while (true) {
-		const status = await fetchUploadJob(job.kind, job.id);
+		let status: UploadJob;
+		try {
+			status = await fetchUploadJob(job.kind, job.id);
+		} catch {
+			if (!ctx.isCurrent()) {
+				return;
+			}
+			networkRetries += 1;
+			if (networkRetries > MAX_POLL_NETWORK_RETRIES) {
+				ctx.forgetJob();
+				ctx.update({ status: "error", progress: null, error: "" });
+				return;
+			}
+			await sleep(
+				Math.min(
+					POLL_INTERVAL_MS * 2 ** (networkRetries - 1),
+					MAX_POLL_BACKOFF_MS,
+				),
+			);
+			if (!ctx.isCurrent()) {
+				// Отменили во время backoff: выходим без update — UI уже
+				// переведён в cancelled отменяющим действием.
+				return;
+			}
+			continue;
+		}
 		if (!ctx.isCurrent()) {
 			return;
 		}
+		networkRetries = 0;
 		const progress =
 			typeof status.progress === "number" ? status.progress : null;
 		if (status.status === "done") {

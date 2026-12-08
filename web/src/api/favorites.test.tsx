@@ -2,7 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useToggleArtistFavorite, useToggleFavorite } from "./favorites";
+import {
+	useFavoriteMedia,
+	useToggleArtistFavorite,
+	useToggleFavorite,
+} from "./favorites";
 
 function jsonResponse(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), {
@@ -55,6 +59,27 @@ describe("useToggleFavorite", () => {
 		await waitFor(() => {
 			expect(result.current.isSuccess).toBe(true);
 		});
+	});
+});
+
+describe("useFavoriteMedia enabled", () => {
+	it("не вызывает queryFn при enabled: false", async () => {
+		const fetchMock = vi.fn().mockResolvedValue(jsonResponse([]));
+		vi.stubGlobal("fetch", fetchMock);
+		const localClient = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+		const wrapper = ({ children }: { children: ReactNode }) => (
+			<QueryClientProvider client={localClient}>{children}</QueryClientProvider>
+		);
+		const { result } = renderHook(() => useFavoriteMedia("video", false), {
+			wrapper,
+		});
+		expect(result.current).toEqual([]);
+		// Даём отключённому запросу шанс стартовать — его не должно быть.
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(fetchMock).not.toHaveBeenCalled();
+		localClient.clear();
 	});
 });
 
