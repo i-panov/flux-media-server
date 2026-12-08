@@ -681,6 +681,15 @@ func TestAuthRefreshReuseRevokesFamily(t *testing.T) {
 	var devices map[string]interface{}
 	parseJSONResponse(t, resp, &devices)
 	assert.Empty(t, devices["items"])
+
+	// Свежевыданный refreshB после reuse тоже мёртв: семья отозвана целиком.
+	freshBody, _ := json.Marshal(map[string]string{"refresh_token": refreshB})
+	req = httptest.NewRequest("POST", "/api/auth/refresh", bytes.NewReader(freshBody))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = application.Fiber.Test(req)
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
+	resp.Body.Close()
 }
 
 func TestLogoutRemovesOnlyCurrentDevice(t *testing.T) {
