@@ -133,6 +133,7 @@ func NewMediaLoader(cfgURL, token, originals string, maxBytes int64, timeout tim
 	downloadTransport := baseTransport.Clone()
 	downloadTransport.ResponseHeaderTimeout = 30 * time.Second
 	baseForRedirects := strings.TrimRight(cfgURL, "/")
+	// nosemgrep: flux-inline-http-client
 	download := &http.Client{Transport: downloadTransport}
 	// Редиректы только внутри хоста loader'а: чужой 302 (в т.ч. с HTTPS
 	// на HTTP-интранет) не должен уводить серверный GET наружу.
@@ -157,7 +158,6 @@ func NewMediaLoader(cfgURL, token, originals string, maxBytes int64, timeout tim
 		// Timeout не задаём: тело стримится; ResponseHeaderTimeout ограничивает
 		// ожидание заголовков, общий потолок — downloadTimeout через контекст
 		// в importFile, отмена — по context.
-		// nosemgrep: flux-inline-http-client (комментарий сохранить)
 		download:        download,
 		downloadTimeout: mediaLoaderDownloadTimeout,
 		originals:       originals,
