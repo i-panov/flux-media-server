@@ -1,5 +1,3 @@
-import type { SaveProgressInput } from "../api/progress";
-
 // Позиция уходит на сервер не чаще раза в 5 секунд воспроизведения.
 export const SAVE_INTERVAL_MS = 5_000;
 // Ближе этого к началу считаем, что пользователь вернулся в 0 и прогресс
@@ -161,11 +159,18 @@ export function resumePosition(
 
 // Контракт PUT /progress/:mediaId: целые секунды, позиция не выходит за
 // длительность, completed считается по тем же округлённым значениям.
+/** Пейлоад PUT /progress — структурно совпадает с SaveProgressInput из api/progress (намеренно локально, чтобы core не зависел от api). */
+export interface BuiltProgressPayload {
+	mediaId: number;
+	position: number;
+	duration: number;
+	completed: boolean;
+}
 export function buildProgressPayload(
 	mediaId: number,
 	position: number,
 	duration: number,
-): SaveProgressInput {
+): BuiltProgressPayload {
 	const total = Number.isFinite(duration)
 		? Math.max(Math.floor(duration), 0)
 		: 0;
