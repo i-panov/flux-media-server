@@ -300,7 +300,7 @@ export function useAudioSource(
 			const token = tokenRef.current;
 			void (async () => {
 				try {
-					await apiFetch<unknown>(`/media/${media.id}`);
+					await apiFetch<unknown>("/auth/me");
 					if (
 						!mountedRef.current ||
 						token !== tokenRef.current ||

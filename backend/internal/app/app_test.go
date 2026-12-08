@@ -587,6 +587,117 @@ func TestUploadRateLimiter(t *testing.T) {
 	assert.Equal(t, fiber.StatusTooManyRequests, resp.StatusCode)
 }
 
+func TestUploadConcurrencyCap(t *testing.T) {
+	const maxSlots = 2
+
+	// Изолированная проверка middleware: блокирующий хендлер держит слоты,
+	// ключ берём из заголовка — один ключ делят, разные не пересекаются.
+	entered := make(chan struct{}, 8)
+	release := make(chan struct{})
+	probe := fiber.New()
+	keyFn := func(c *fiber.Ctx) string { return "probe:" + c.Get("X-Probe-Key") }
+	probe.Post("/upload",
+		uploadConcurrencyCap(maxSlots, keyFn),
+		func(c *fiber.Ctx) error {
+			entered <- struct{}{}
+			<-release
+			return c.SendStatus(fiber.StatusOK)
+		},
+	)
+
+	type outcome struct {
+		resp *http.Response
+		err  error
+	}
+	doPost := func(key string) chan outcome {
+		out := make(chan outcome, 1)
+		go func() {
+			req := httptest.NewRequest("POST", "/upload", nil)
+			req.Header.Set("X-Probe-Key", key)
+			resp, err := probe.Test(req)
+			out <- outcome{resp: resp, err: err}
+		}()
+		return out
+	}
+	syncPost := func(key string) *http.Response {
+		t.Helper()
+		req := httptest.NewRequest("POST", "/upload", nil)
+		req.Header.Set("X-Probe-Key", key)
+		resp, err := probe.Test(req)
+		require.NoError(t, err)
+		return resp
+	}
+
+	// Занимаем все слоты одним ключом...
+	first := doPost("a")
+	second := doPost("a")
+	<-entered
+	<-entered
+
+	// ...N+1-й параллельный запрос с того же ключа получает 429.
+	resp := syncPost("a")
+	assert.Equal(t, fiber.StatusTooManyRequests, resp.StatusCode)
+	resp.Body.Close()
+
+	// ...а с другого ключа проходит (слоты per-key).
+	third := doPost("b")
+	<-entered
+
+	// Хендлеры отпускают слоты: все трое завершаются 200...
+	close(release)
+	for _, out := range []chan outcome{first, second, third} {
+		o := <-out
+		require.NoError(t, o.err)
+		assert.Equal(t, fiber.StatusOK, o.resp.StatusCode)
+		o.resp.Body.Close()
+	}
+
+	// ...и слот освободился: новый запрос с тем же ключом снова проходит
+	// (release закрыт — хендлер не блокируется).
+	resp = syncPost("a")
+	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
+	resp.Body.Close()
+
+	// Интеграция (конструкт зеркалит TestUploadRateLimiter): middleware висит
+	// на upload-роуте после uploadRateLimiter и не мешает одиночным запросам.
+	cfg := &config.Config{
+		Server:   config.ServerConfig{Port: 0, Debug: true, MaxUploadSize: 100 << 20},
+		Database: config.DatabaseConfig{Path: ":memory:"},
+		Auth: config.AuthConfig{
+			JWTSecret:         "test-secret-that-is-at-least-32-characters-long",
+			JWTExpiry:         24,
+			CodeLength:        6,
+			CodeExpiry:        300,
+			MaxOTPEntries:     1000,
+			AllowUnknownEmail: true,
+		},
+		RateLimiter: config.RateLimiterConfig{Max: 100, Expiration: 60, UploadMax: 100, UploadExpiration: 60},
+		Media:       config.MediaConfig{VideoPath: t.TempDir() + "/video", AudioPath: t.TempDir() + "/audio"},
+	}
+	application, err := New(cfg, "test")
+	require.NoError(t, err)
+	t.Cleanup(func() { application.Shutdown(context.Background()) })
+
+	token := getAuthToken(t, application, "concurrency@example.com")
+
+	// Одиночные upload-запросы проходят cap и доходят до хендлера
+	// (400 без файла, а не 429).
+	for i := 0; i < 3; i++ {
+		req := authReq("POST", "/api/media/upload", token)
+		resp, err := application.Fiber.Test(req)
+		require.NoError(t, err)
+		assert.Equal(t, fiber.StatusBadRequest, resp.StatusCode, "request %d should reach handler", i+1)
+		resp.Body.Close()
+	}
+
+	// POST /api/admin/downloads под тем же cap: одиночный запрос не 429.
+	dlReq := authReq("POST", "/api/admin/downloads", token)
+	resp, err = application.Fiber.Test(dlReq)
+	require.NoError(t, err)
+	assert.NotEqual(t, fiber.StatusTooManyRequests, resp.StatusCode, "downloads route should not be concurrency-capped on a single request")
+	resp.Body.Close()
+}
+
 func TestReadRateLimiter(t *testing.T) {
 	cfg := &config.Config{
 		Server:   config.ServerConfig{Port: 0, Debug: true, MaxUploadSize: 100 << 20},

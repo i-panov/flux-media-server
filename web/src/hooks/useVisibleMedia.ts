@@ -9,7 +9,7 @@ export function useVisibleMedia(
 	items: Media[],
 	isSearching: boolean,
 ): Media[] {
-	const favoriteMedia = useFavoriteMedia(type);
+	const favoriteMedia = useFavoriteMedia(type, !isSearching);
 	if (isSearching) {
 		return items;
 	}

@@ -1,4 +1,4 @@
-import type { SaveProgressInput } from "@flux/shared";
+import type { SaveProgressInput } from "../api/progress";
 
 // Позиция уходит на сервер не чаще раза в 5 секунд воспроизведения.
 export const SAVE_INTERVAL_MS = 5_000;

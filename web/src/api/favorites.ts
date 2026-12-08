@@ -12,22 +12,23 @@ import {
 	toggleFavorite,
 } from "./client";
 
-function favoritesAllQueryOptions(type: MediaType) {
+function favoritesAllQueryOptions(type: MediaType, enabled = true) {
 	return queryOptions({
 		queryKey: ["favorites", type, "all"],
 		queryFn: () => fetchFavoriteMedia(type),
 		retry: false,
 		refetchOnWindowFocus: false,
+		enabled,
 	});
 }
 
-export function useFavoriteMedia(type: MediaType): Media[] {
-	return useQuery(favoritesAllQueryOptions(type)).data ?? [];
+export function useFavoriteMedia(type: MediaType, enabled = true): Media[] {
+	return useQuery(favoritesAllQueryOptions(type, enabled)).data ?? [];
 }
 
-export function useFavoriteIds(type: MediaType) {
+export function useFavoriteIds(type: MediaType, enabled = true) {
 	return useQuery({
-		...favoritesAllQueryOptions(type),
+		...favoritesAllQueryOptions(type, enabled),
 		select: (media: Media[]) => new Set(media.map((item) => item.id)),
 	});
 }
@@ -50,17 +51,18 @@ export function useToggleFavorite(type: MediaType) {
 
 const artistFavoritesKey = ["favorites", "artists", "all"] as const;
 
-function artistFavoritesQueryOptions() {
+function artistFavoritesQueryOptions(enabled = true) {
 	return queryOptions({
 		queryKey: artistFavoritesKey,
 		queryFn: () => fetchFavoriteArtistIds(),
 		retry: false,
 		refetchOnWindowFocus: false,
+		enabled,
 	});
 }
 
-export function useFavoriteArtistIds() {
-	return useQuery(artistFavoritesQueryOptions());
+export function useFavoriteArtistIds(enabled = true) {
+	return useQuery(artistFavoritesQueryOptions(enabled));
 }
 
 export function useToggleArtistFavorite() {

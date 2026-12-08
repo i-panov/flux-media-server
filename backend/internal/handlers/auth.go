@@ -1008,6 +1008,14 @@ func (h *AuthHandler) Refresh(c *fiber.Ctx) error {
 		// A missing row means the token was already rotated (replay) or
 		// revoked — treat it as an auth failure, not a server error.
 		if errors.Is(err, gorm.ErrRecordNotFound) {
+			// Reuse уже ротированного токена = признак кражи: отзывает ВСЕ
+			// сессии пользователя на всех устройствах (браузер, mobile).
+			// Легитимный конкурентный двойной refresh тоже разлогинит все
+			// устройства — осознанный trade-off reuse detection.
+			log.Printf("refresh reuse detected: user=%d, revoking sessions", user.ID)
+			if revokeErr := h.refreshTokenDB.DeleteByUserID(ctx, user.ID); revokeErr != nil {
+				log.Printf("failed to revoke sessions on refresh reuse: user=%d err=%v", user.ID, revokeErr)
+			}
 			return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired refresh token")
 		}
 		log.Printf("Failed to rotate refresh token: %v", err)

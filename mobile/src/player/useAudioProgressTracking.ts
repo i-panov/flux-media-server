@@ -1,14 +1,15 @@
-import { deleteProgress, saveProgress } from "@flux/shared";
+import {
+	buildProgressPayload,
+	deleteProgress,
+	RESET_POSITION_SECONDS,
+	saveProgress,
+	shouldDeleteProgress,
+	shouldSaveProgress,
+} from "@flux/shared";
 import { useEventListener } from "expo";
 import type { AudioPlayer } from "expo-audio";
 import { useCallback, useEffect, useRef } from "react";
 import { useInvalidateContinueWatching } from "../api/progress";
-import {
-	buildProgressPayload,
-	RESET_POSITION_SECONDS,
-	shouldDeleteProgress,
-	shouldSaveProgress,
-} from "./videoProgress";
 
 interface UseAudioProgressTrackingOptions {
 	/** Текущий трек; 0 — очередь пуста. */

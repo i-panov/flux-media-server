@@ -114,6 +114,7 @@ auth:
 	assert.Equal(t, int64(60), cfg.RateLimiter.Expiration)
 	assert.Equal(t, 600, cfg.RateLimiter.ReadMax)
 	assert.Equal(t, int64(60), cfg.RateLimiter.ReadExpiration)
+	assert.Equal(t, 4, cfg.RateLimiter.UploadConcurrency)
 	assert.True(t, cfg.Auth.SMTP.RequireTLS != nil && *cfg.Auth.SMTP.RequireTLS,
 		"require_tls по умолчанию должен быть true (защита от plaintext)")
 	assert.Equal(t, "./data/originals", cfg.Storage.OriginalsDir)

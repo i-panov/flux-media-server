@@ -1,7 +1,9 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signOutLocal } from "./logout";
+import { emitLocalReset, subscribeLocalReset } from "./reset";
 import { sessionQueryKey } from "./session";
+import { nextSessionResetState } from "./sessionReset";
 
 const mocks = vi.hoisted(() => ({
 	del: vi.fn(),
@@ -107,5 +109,42 @@ describe("локальный выход", () => {
 
 		expect(mocks.del).toHaveBeenCalledTimes(2);
 		expect(client.getQueryData(sessionQueryKey)).toBeNull();
+	});
+
+	it("сбрасывает shuffle/repeat очереди при выходе", async () => {
+		const client = new QueryClient();
+		client.setQueryData(sessionQueryKey, {
+			id: 1,
+			email: "user@example.com",
+			is_admin: false,
+		});
+		// Режимы очереди как в AudioProvider после включения shuffle и
+		// repeat all; колбэк — зеркало useLocalReset в AudioProvider.
+		let shuffle = true;
+		let repeat: "off" | "all" | "one" = "all";
+		const clearQueue = vi.fn();
+		const unsubscribe = subscribeLocalReset(() => {
+			clearQueue();
+			shuffle = false;
+			repeat = "off";
+		});
+
+		await signOutLocal(client);
+		// SessionResetProvider реагирует на переход user → null событием
+		// сброса; эмулируем его по реальному правилу nextSessionResetState.
+		const decision = nextSessionResetState(
+			true,
+			client.getQueryData(sessionQueryKey),
+		);
+		expect(decision.reset).toBe(true);
+		if (decision.reset) {
+			emitLocalReset();
+		}
+		unsubscribe();
+
+		expect(client.getQueryData(sessionQueryKey)).toBeNull();
+		expect(clearQueue).toHaveBeenCalledTimes(1);
+		expect(shuffle).toBe(false);
+		expect(repeat).toBe("off");
 	});
 });

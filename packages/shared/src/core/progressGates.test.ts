@@ -9,7 +9,7 @@ import {
 	SAVE_INTERVAL_MS,
 	shouldDeleteProgress,
 	shouldSaveProgress,
-} from "./videoProgress";
+} from "./progressGates";
 
 function gate(overrides: Partial<ProgressSaveGate> = {}): ProgressSaveGate {
 	return {

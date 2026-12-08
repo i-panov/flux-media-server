@@ -228,3 +228,18 @@ func TestMediaLoaderVideoUsesTranscodeQueue(t *testing.T) {
 	require.Equal(t, uint(11), savedID)
 	require.Equal(t, "https://example.com/video", savedURL)
 }
+
+func TestMediaLoaderSnapshotRace(t *testing.T) {
+	loader := NewMediaLoader("http://127.0.0.1:1", "", t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
+	job := &MediaLoaderJob{ID: "race", mediaType: models.MediaTypeAudio}
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func(n int) {
+			defer wg.Done()
+			loader.set(job, "downloading", "stage", float64(n))
+			_ = loader.snapshot(job)
+		}(i)
+	}
+	wg.Wait()
+}

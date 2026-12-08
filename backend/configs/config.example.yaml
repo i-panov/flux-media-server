@@ -86,6 +86,10 @@ rate_limiter:
   # Массовая загрузка: отдельный бюджет. 0 — max × 30.
   upload_max: 300
   upload_expiration: 60  # seconds
+  # Параллельные upload-ОБРАБОТКИ с одного ключа (user/IP): N+1-й
+  # параллельный запрос получает 429. Это НЕ лимит RAM — тело уже
+  # отбуферизовано HeaderReceived до middleware.
+  upload_concurrency: 4
   # Мутации (POST/PUT/DELETE): общий бюджет по пользователю — SQLite
   # пускает одного писателя. 0 — max(read_max/4, 30) и read_expiration.
   write_max: 150

@@ -1,16 +1,18 @@
-import { deleteProgress, fetchProgress, saveProgress } from "@flux/shared";
+import {
+	buildProgressPayload,
+	deleteProgress,
+	fetchProgress,
+	RESET_POSITION_SECONDS,
+	resumePosition,
+	saveProgress,
+	shouldDeleteProgress,
+	shouldSaveProgress,
+} from "@flux/shared";
 import { useEventListener } from "expo";
 import type { VideoPlayer as NativeVideoPlayer } from "expo-video";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useInvalidateContinueWatching } from "../api/progress";
 import { seekPlayer } from "./videoControls";
-import {
-	buildProgressPayload,
-	RESET_POSITION_SECONDS,
-	resumePosition,
-	shouldDeleteProgress,
-	shouldSaveProgress,
-} from "./videoProgress";
 
 interface UseVideoProgressOptions {
 	mediaId: number;

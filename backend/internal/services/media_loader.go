@@ -270,6 +270,8 @@ func (m *MediaLoader) Cancel(id string) error {
 }
 
 func (m *MediaLoader) snapshot(job *MediaLoaderJob) MediaLoaderJob {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	cp := *job
 	cp.cancel = nil
 	return cp

@@ -67,6 +67,11 @@ const AudioPlayerContext = createContext<AudioPlayerContextValue | null>(null);
 // не должен перерисовывать строки списков, карточки и всю оболочку.
 const AudioPositionContext = createContext<AudioPositionState | null>(null);
 
+// Сколько подряд идущих ошибок <audio> одного трека пытаемся вылечить
+// обновлением сессии и перемонтированием элемента, прежде чем показать
+// ошибку воспроизведения.
+const MAX_AUDIO_RELOAD_ATTEMPTS = 3;
+
 export function useAudioPlayer(): AudioPlayerContextValue {
 	const context = useContext(AudioPlayerContext);
 	if (context === null) {
@@ -195,15 +200,21 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
 	const [repeat, setRepeat] = useState<RepeatMode>(restoredSettings.repeat);
 	const [error, setError] = useState<string | null>(null);
 	const [sourceNonce, setSourceNonce] = useState(0);
-	const reloadTried = useRef(false);
+	// Счётчик подряд идущих ошибок аудиопотока одного трека: каждая
+	// ошибка <audio> пробует обновить сессию через apiFetch и перемонтировать
+	// элемент новым query. Лимит — MAX_AUDIO_RELOAD_ATTEMPTS, дальше считаем
+	// поток невосстановимым (handlePlayError). Сбрасывается сменой трека
+	// и сменой сессии, чтобы лимит не перетекал между треками/пользователями.
+	const reloadAttempts = useRef(0);
 	const audioRef = useRef<HTMLAudioElement | null>(null);
 	const shouldPlay = useRef(false);
 	const current = currentMedia(queueState);
 	const currentId = current?.id ?? 0;
-	// biome-ignore lint/correctness/useExhaustiveDependencies: сброс при смене трека.
+	const { data: session } = useSession();
+	// biome-ignore lint/correctness/useExhaustiveDependencies: сброс при смене трека и сессии.
 	useEffect(() => {
-		reloadTried.current = false;
-	}, [currentId]);
+		reloadAttempts.current = 0;
+	}, [currentId, session]);
 	const timings = useAudioTimings(currentId);
 	// Допуск дрейфа автоплея: трек уже играет, пока позиция едет с сервера.
 	const progress = useMediaProgress(
@@ -220,14 +231,19 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
 		},
 		[playbackFailed],
 	);
-	// Один раз пробуем восстановить аудиопоток после истечения access-куки:
-	// apiFetch обновит сессию, затем перемонтируем <audio> с новым query.
+	// Восстанавливаем аудиопоток после истечения access-куки: apiFetch
+	// обновит сессию, затем перемонтируем <audio> новым query — но только
+	// после успеха. Исчерпав MAX_AUDIO_RELOAD_ATTEMPTS подряд идущих ошибок,
+	// дальше показываем ошибку без новых fetch.
 	const retryAudio = useCallback(() => {
-		if (current === null || reloadTried.current) {
+		if (
+			current === null ||
+			reloadAttempts.current >= MAX_AUDIO_RELOAD_ATTEMPTS
+		) {
 			handlePlayError(PLAYBACK_ERROR);
 			return;
 		}
-		reloadTried.current = true;
+		reloadAttempts.current += 1;
 		void apiFetch(`/media/${current.id}`).then(
 			() => setSourceNonce((value) => value + 1),
 			() => handlePlayError(PLAYBACK_ERROR),
@@ -294,7 +310,6 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
 	// не трогает, эффект зависит только от фронта в null — зацикливания
 	// нет. Эффект после персиста: при старте без сессии восстановленная
 	// из storage очередь сначала пересохраняется, затем сносится.
-	const { data: session } = useSession();
 	const { clear } = controls;
 	useEffect(() => {
 		if (session === null) {

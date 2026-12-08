@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, fireEvent, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, useEffect } from "react";
 import {
 	afterEach,
@@ -383,5 +383,40 @@ describe("AudioPlayerProvider", () => {
 		const { result } = setup(user());
 		expect(result.current.queue.map((item) => item.id)).toEqual([1]);
 		expect(result.current.current?.id).toBe(1);
+	});
+
+	it("ретраит поток трижды, затем показывает ошибку без новых fetch", async () => {
+		const fetchMock = vi.fn().mockResolvedValue(
+			new Response(JSON.stringify({}), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			}),
+		);
+		vi.stubGlobal("fetch", fetchMock);
+		const { result } = setup(user());
+		act(() => {
+			result.current.playMedia(media(7, "Седьмой"));
+		});
+		const audio = document.querySelector("audio");
+		if (audio === null) {
+			throw new Error("expected audio element");
+		}
+		// Прогресс отключён (persist=false), сессия предзаполнена: все
+		// обращения к /media/7 — только ретраи аудиопотока.
+		const retryCalls = () =>
+			fetchMock.mock.calls.filter(([url]) => String(url).includes("/media/7"))
+				.length;
+		for (let attempt = 0; attempt < 3; attempt += 1) {
+			act(() => {
+				fireEvent.error(audio);
+			});
+		}
+		await waitFor(() => expect(retryCalls()).toBe(3));
+		// Лимит исчерпан: следующая ошибка — сразу пользователю, без fetch.
+		act(() => {
+			fireEvent.error(audio);
+		});
+		await waitFor(() => expect(result.current.error).not.toBeNull());
+		expect(retryCalls()).toBe(3);
 	});
 });
