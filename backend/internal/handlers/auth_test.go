@@ -644,6 +644,45 @@ func TestDeviceCodeLoginFlow(t *testing.T) {
 	assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
 }
 
+func TestAuthRefreshReuseRevokesFamily(t *testing.T) {
+	application := newTestAppForAuth(t)
+	access, refreshA, _ := loginWithCookies(t, application, "refresh-reuse@example.com")
+
+	// Первый refresh ротирует A → B.
+	firstBody, _ := json.Marshal(map[string]string{"refresh_token": refreshA})
+	req := httptest.NewRequest("POST", "/api/auth/refresh", bytes.NewReader(firstBody))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := application.Fiber.Test(req)
+	require.NoError(t, err)
+	require.Equal(t, fiber.StatusOK, resp.StatusCode)
+	var first map[string]interface{}
+	parseJSONResponse(t, resp, &first)
+	refreshB, ok := first["refresh_token"].(string)
+	require.True(t, ok)
+	require.NotEmpty(t, refreshB)
+	require.NotEqual(t, refreshA, refreshB)
+
+	// Повторный refresh уже ротированным токеном A — reuse: 401...
+	replayBody, _ := json.Marshal(map[string]string{"refresh_token": refreshA})
+	req = httptest.NewRequest("POST", "/api/auth/refresh", bytes.NewReader(replayBody))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = application.Fiber.Test(req)
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
+	resp.Body.Close()
+
+	// ...и вся семья сессий пользователя отозвана: список устройств пуст
+	// (ListDevices строится поверх refreshTokenDB.ListByUserID).
+	req = httptest.NewRequest("GET", "/api/auth/devices", nil)
+	req.Header.Set("Authorization", "Bearer "+access)
+	resp, err = application.Fiber.Test(req)
+	require.NoError(t, err)
+	require.Equal(t, fiber.StatusOK, resp.StatusCode)
+	var devices map[string]interface{}
+	parseJSONResponse(t, resp, &devices)
+	assert.Empty(t, devices["items"])
+}
+
 func TestLogoutRemovesOnlyCurrentDevice(t *testing.T) {
 	application := newTestAppForAuth(t)
 	access, refresh, _ := loginWithCookies(t, application, "logout-device@example.com")
