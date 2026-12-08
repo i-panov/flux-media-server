@@ -1,3 +1,4 @@
+// transcode_scheduler.go — жизненный цикл очереди: enqueue/cancel/retry, claim, место на диске, sweep истории.
 package services
 
 import (

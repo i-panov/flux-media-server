@@ -1,3 +1,4 @@
+// transcode_worker.go — исполнение задания: process-конвейер, сабы, финализация и fail-пути.
 package services
 
 import (
