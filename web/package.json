@@ -91,6 +91,7 @@
 	},
 	"knip": {
 		"entry": [
+			"src/main.tsx",
 			"src/routes/**/*.tsx",
 			"e2e/**/*.ts",
 			"playwright.real.config.ts",
