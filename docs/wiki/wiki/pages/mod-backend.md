@@ -5,7 +5,7 @@ summary: Go-сервис на Fiber + GORM + SQLite: composition root, слои 
 tags: [module, backend, go, fiber, gorm, sqlite]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # mod-backend — Go API, очереди и хранилище
