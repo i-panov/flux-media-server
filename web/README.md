@@ -6,10 +6,19 @@
 
 - База — Mantine: тема в `src/theme.ts`, глобальные стили в `src/styles.css`
   (импортирует `@mantine/core/styles.css` целиком).
-- Tailwind — только layout-утилиты (`flex`, `grid`, `absolute`, отступы,
-  размеры, `aspect-*`, `object-*`). Цвета, радиусы и типографика — из
+- Tailwind — в первую очередь layout-утилиты (`flex`, `grid`, `absolute`, отступы,
+  размеры, `aspect-*`, `object-*`). Цвета, радиусы и типографика — как правило, из
   Mantine-темы: через пропсы (`radius`, `c`, `truncate`, `ta`) либо через
   `var(--mantine-*)` в arbitrary-значениях (`bg-[var(--mantine-color-body)]`).
+  Исключения (осознанные; новые прямые цвета вне этого списка запрещены):
+  (а) чёрные подложки/оверлеи видео — `bg-black`, `bg-black/40`, `bg-black/70`
+  и `text-white` на них (леттербоксинг видео и оверлеи-бейджи:
+  `VideoCard.tsx:114-115,162`, `AudioCard.tsx:66`, `VideoDetailPage.tsx:238`,
+  `ClipDialog.tsx:111`);
+  (б) статусные цвета иконок — `text-teal-500`, `text-orange-500`, `text-red-500`
+  (`UploadItemCard.tsx:37,40,43`);
+  (в) базовая типографика оболочки — `text-sm`, `font-medium`, `text-[10px]`
+  (`AppLayout.tsx:61,103`).
 - Не дублировать: `rounded-*` на Mantine-компонентах, `truncate`, `no-underline`
   и сброс цвета там, где есть Mantine-пропс, — такие дубли вычищаются.
 - CSS-бюджет (`size-limit`, `dist/assets/index-*.css`): лимит 390 КБ при факте
