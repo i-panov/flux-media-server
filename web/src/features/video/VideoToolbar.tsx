@@ -19,10 +19,12 @@ export type VideoToolbarProps = {
 	onQueryChange: (value: string) => void;
 	sort: "desc" | "asc";
 	onSortChange: (value: "desc" | "asc") => void;
+	onToggleSort: () => void;
 	selectedFormat: string | null;
 	onSelectedFormatChange: (value: string | null) => void;
 	selectedTags: string[];
 	onSelectedTagsChange: (value: string[]) => void;
+	onRemoveTag: (value: string) => void;
 	formatTags: TagOption[];
 	filterTags: TagOption[];
 	canBulkTag: boolean;
@@ -35,10 +37,12 @@ export function VideoToolbar({
 	onQueryChange,
 	sort,
 	onSortChange,
+	onToggleSort,
 	selectedFormat,
 	onSelectedFormatChange,
 	selectedTags,
 	onSelectedTagsChange,
+	onRemoveTag,
 	formatTags,
 	filterTags,
 	canBulkTag,
@@ -55,7 +59,7 @@ export function VideoToolbar({
 	);
 	const { targetRef: sortRef, tvMode } = useTVFocusable<HTMLDivElement>(
 		"video-sort",
-		() => onSortChange(sort === "asc" ? "desc" : "asc"),
+		() => onToggleSort(),
 		undefined,
 		{ secondary: true },
 	);
@@ -139,11 +143,7 @@ export function VideoToolbar({
 								<CloseButton
 									size="xs"
 									aria-label={clearLabel}
-									onClick={() =>
-										onSelectedTagsChange(
-											selectedTags.filter((item) => item !== value),
-										)
-									}
+									onClick={() => onRemoveTag(value)}
 								/>
 							}
 						>

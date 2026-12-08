@@ -141,10 +141,16 @@ function MoviesContent({
 				onQueryChange={setQuery}
 				sort={sort}
 				onSortChange={setSort}
+				onToggleSort={() => {
+					setSort((prev) => (prev === "asc" ? "desc" : "asc"));
+				}}
 				selectedFormat={selectedFormat}
 				onSelectedFormatChange={setSelectedFormat}
 				selectedTags={selectedTags}
 				onSelectedTagsChange={setSelectedTags}
+				onRemoveTag={(value: string) => {
+					setSelectedTags((prev) => prev.filter((item) => item !== value));
+				}}
 				formatTags={formatTags}
 				filterTags={filterTags}
 				canBulkTag={canBulkTag}
