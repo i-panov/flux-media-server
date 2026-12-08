@@ -264,3 +264,75 @@ describe("uploadJobPath", () => {
 		);
 	});
 });
+
+// Синхронизировать со scanner.go videoExtensions/audioExtensions/imageExtensions (2026-12-08)
+describe("MIME-контракт со scanner.go", () => {
+	const BACKEND_VIDEO = [
+		".mp4",
+		".m4v",
+		".mkv",
+		".avi",
+		".mov",
+		".wmv",
+		".webm",
+		".flv",
+		".ts",
+	];
+	const BACKEND_AUDIO = [
+		".mp3",
+		".flac",
+		".ogg",
+		".oga",
+		".m4a",
+		".aac",
+		".wav",
+		".opus",
+		".wma",
+	];
+	const BACKEND_IMAGE = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"];
+
+	it("каждое backend-расширение есть в mobile-таблице с верным типом", () => {
+		const cases: Array<{ ext: string; type: "video" | "audio" | "image" }> = [
+			...BACKEND_VIDEO.map((ext) => ({ ext, type: "video" as const })),
+			...BACKEND_AUDIO.map((ext) => ({ ext, type: "audio" as const })),
+			...BACKEND_IMAGE.map((ext) => ({ ext, type: "image" as const })),
+		];
+		expect(cases).toHaveLength(24);
+		for (const { ext, type } of cases) {
+			// octet-stream форсирует определение по расширению, а не по MIME.
+			expect(
+				inferMediaType("application/octet-stream", `file${ext}`),
+				ext,
+			).toBe(type);
+		}
+	});
+
+	it("mobile-таблица не содержит расширений вне backend-списка", () => {
+		const backend = new Set([
+			...BACKEND_VIDEO,
+			...BACKEND_AUDIO,
+			...BACKEND_IMAGE,
+		]);
+		const outside = [
+			".heic",
+			".heif",
+			".avif",
+			".tif",
+			".tiff",
+			".mka",
+			".aiff",
+			".ogv",
+			".mpeg",
+			".mpg",
+			".3gp",
+			".pdf",
+		];
+		for (const ext of outside) {
+			expect(backend.has(ext), ext).toBe(false);
+			expect(
+				inferMediaType("application/octet-stream", `file${ext}`),
+				ext,
+			).toBeNull();
+		}
+	});
+});
