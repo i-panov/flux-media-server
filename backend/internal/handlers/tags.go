@@ -47,7 +47,7 @@ func (h *TagHandler) mapError(c *fiber.Ctx, err error) error {
 		errors.Is(err, gorm.ErrRecordNotFound):
 		return response.Error(c, fiber.StatusNotFound, "Tag or entity not found")
 	default:
-		return response.Error(c, fiber.StatusInternalServerError, "Failed to update tags")
+		return repoError(c, err, "Tag or entity not found", "Failed to update tags")
 	}
 }
 
