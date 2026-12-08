@@ -5,7 +5,7 @@ summary: 126 маршрутов в app.go: порядок middleware, групп
 tags: [api, routes, middleware, rate-limit, fiber]
 sources: [src-agents, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-08
 ---
 
 # api-surface — поверхность API
@@ -30,6 +30,10 @@ updated: 2026-11-30
 Лимитеры тела работают не здесь, а в `HeaderReceived`: fasthttp буферизует тело целиком до хендлера, поэтому лимит выбирается по заголовкам ещё до чтения.[^2]
 
 > Verified ~2026-11: `fiberApp.Use(fiberrecover.New())`, `middleware.RequestID()`, `middleware.SecurityHeaders(trustedProxies)`, `requestLogger`, тело-страховка, `cors.New(...)`, `fiberApp.Get("/api/health", ...)` — в этом порядке в `backend/internal/app/app.go`.
+
+## Формат успешных ответов
+
+Все успешные JSON-ответы упакованы в конверт `{"data": ...}` (`response.OK`; 201/202 — тот же конверт с сохранением статуса). Ошибки — голый `{"error"}` без конверта. Бинарь/ассеты (`SendFile`) и `text/vtt` — вне конверта. Клиенты разворачивают конверт через shared `apiFetch`, zod-схемы валидируют внутренность. С 2026-12: shared 0.2.0.
 
 ## Группы
 
