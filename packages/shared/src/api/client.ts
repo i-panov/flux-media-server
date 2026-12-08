@@ -135,7 +135,16 @@ async function parseJSON<T>(response: Response): Promise<T> {
 		return undefined as T;
 	}
 	try {
-		return JSON.parse(text) as T;
+		const parsed = JSON.parse(text) as unknown;
+		if (
+			parsed !== null &&
+			typeof parsed === "object" &&
+			!Array.isArray(parsed) &&
+			"data" in parsed
+		) {
+			return parsed.data as T;
+		}
+		return parsed as T;
 	} catch {
 		throw new ApiError(
 			response.status,
