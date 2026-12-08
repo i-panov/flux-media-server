@@ -130,6 +130,31 @@ jobs:
         working-directory: mobile
         run: npx expo export --platform android --output-dir dist
 
+  deslop:
+    name: Deslop
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # Окружение — как backend-job (Go) + shared-mobile-job (node):
+      # сам deslop-please парсит исходники без тулчейнов, но версии
+      # фиксируем рядом с остальными джобами ради единого раннер-образа.
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+          cache: true
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install deslop-please
+        run: make deslop-install
+      - name: Architectural lint
+        run: make deslop
+
   docker:
     name: Docker image
     runs-on: ubuntu-latest
