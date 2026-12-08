@@ -72,9 +72,11 @@ async function stubAdmin(page: Page) {
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "admin@example.com",
-				is_admin: true,
+				data: {
+					id: 1,
+					email: "admin@example.com",
+					is_admin: true,
+				},
 			}),
 		}),
 	);
@@ -84,7 +86,9 @@ async function stubAdmin(page: Page) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 20, offset: 0 },
+				}),
 			}),
 	);
 	await stubEmptyLibraryMeta(page);
@@ -97,21 +101,23 @@ async function stubVideoDetail(page: Page) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 24, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 24, offset: 0 },
+				}),
 			}),
 	);
 	await page.route("**/api/media/1", (route) =>
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify(videoItem(1, "Первый фильм")),
+			body: JSON.stringify({ data: videoItem(1, "Первый фильм") }),
 		}),
 	);
 	await page.route("**/api/media/1/subs", (route) =>
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: "[]",
+			body: JSON.stringify({ data: [] }),
 		}),
 	);
 	await page.route("**/api/progress/1", (route) =>
@@ -143,7 +149,7 @@ async function stubVideoDetail(page: Page) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [] }),
+				body: JSON.stringify({ data: { items: [] } }),
 			}),
 	);
 }
@@ -158,7 +164,7 @@ test("метаданные: правка названия на детально�
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify(videoItem(1, currentTitle)),
+			body: JSON.stringify({ data: videoItem(1, currentTitle) }),
 		}),
 	);
 	const metadataBodies: string[] = [];
@@ -175,7 +181,7 @@ test("метаданные: правка названия на детально�
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(videoItem(1, currentTitle)),
+				body: JSON.stringify({ data: videoItem(1, currentTitle) }),
 			});
 		},
 	);
@@ -229,7 +235,7 @@ test("обложка: замена уходит multipart-полем cover", asy
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(videoItem(1, "Первый фильм")),
+				body: JSON.stringify({ data: videoItem(1, "Первый фильм") }),
 			});
 		},
 	);
@@ -247,7 +253,7 @@ test("обложка: замена уходит multipart-полем cover", asy
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ cover_url: "/api/media/1/cover" }),
+				body: JSON.stringify({ data: { cover_url: "/api/media/1/cover" } }),
 			});
 		},
 	);
@@ -277,7 +283,7 @@ test("извлечение: джоб доводится до трека и сс�
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify(audioItem(9, "Извлечённый трек")),
+			body: JSON.stringify({ data: audioItem(9, "Извлечённый трек") }),
 		}),
 	);
 	await page.route("**/api/progress/9", (route) =>
@@ -293,7 +299,7 @@ test("извлечение: джоб доводится до трека и сс�
 			route.fulfill({
 				status: 202,
 				contentType: "application/json",
-				body: JSON.stringify({ job_id: 3 }),
+				body: JSON.stringify({ data: { job_id: 3 } }),
 			}),
 	);
 	let polls = 0;
@@ -306,10 +312,12 @@ test("извлечение: джоб доводится до трека и сс�
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					id: 3,
-					status: done ? "done" : "processing",
-					error: null,
-					media: done ? audioItem(9, "Извлечённый трек") : null,
+					data: {
+						id: 3,
+						status: done ? "done" : "processing",
+						error: null,
+						media: done ? audioItem(9, "Извлечённый трек") : null,
+					},
 				}),
 			});
 		},
@@ -346,13 +354,13 @@ test("удаление медиа уводит в раздел", async ({ page }
 				return route.fulfill({
 					status: 200,
 					contentType: "application/json",
-					body: JSON.stringify({ message: "Media moved to trash" }),
+					body: JSON.stringify({ data: { message: "Media moved to trash" } }),
 				});
 			}
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(videoItem(1, "Первый фильм")),
+				body: JSON.stringify({ data: videoItem(1, "Первый фильм") }),
 			});
 		},
 	);
@@ -391,10 +399,9 @@ test("перенос элемента в другую коллекцию", async
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify([
-					collectionItem(1, "Исходная"),
-					collectionItem(2, "Целевая"),
-				]),
+				body: JSON.stringify({
+					data: [collectionItem(1, "Исходная"), collectionItem(2, "Целевая")],
+				}),
 			}),
 	);
 	await page.route(
@@ -403,7 +410,7 @@ test("перенос элемента в другую коллекцию", async
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(items),
+				body: JSON.stringify({ data: items }),
 			}),
 	);
 	await page.route(
@@ -412,7 +419,7 @@ test("перенос элемента в другую коллекцию", async
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: "[]",
+				body: JSON.stringify({ data: [] }),
 			}),
 	);
 	let moveBody = "";
@@ -425,11 +432,13 @@ test("перенос элемента в другую коллекцию", async
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					id: 1,
-					collection_id: 2,
-					media_id: 1,
-					position: 0,
-					added_at: "2026-01-01T00:00:00Z",
+					data: {
+						id: 1,
+						collection_id: 2,
+						media_id: 1,
+						position: 0,
+						added_at: "2026-01-01T00:00:00Z",
+					},
 				}),
 			});
 		},

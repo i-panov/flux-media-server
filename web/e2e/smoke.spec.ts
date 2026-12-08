@@ -1,11 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
 import { stubEmptyLibraryMeta } from "./stubs";
 
-const healthBody = JSON.stringify({ status: "ok", version: "1.0.8" });
+const healthBody = JSON.stringify({ data: { status: "ok", version: "1.0.8" } });
 const userBody = JSON.stringify({
-	id: 1,
-	email: "user@example.com",
-	is_admin: false,
+	data: {
+		id: 1,
+		email: "user@example.com",
+		is_admin: false,
+	},
 });
 const VIDEO_DETAIL_PATTERN = /\/video\/1$/;
 // Имя ссылки блока собирается из названия, остатка и aria-label полосы.
@@ -27,7 +29,9 @@ async function stubAuthedSession(page: Page) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 20, offset: 0 },
+				}),
 			}),
 	);
 	await stubEmptyLibraryMeta(page);
@@ -124,35 +128,37 @@ test("главная: «Продолжить просмотр» открывае
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					items: [
-						{
-							id: 1,
-							user_id: 1,
-							media_id: 1,
-							position: 1200,
-							duration: 3725,
-							completed: false,
-							updated_at: "2026-01-01T00:00:00Z",
-							media: {
+					data: {
+						items: [
+							{
 								id: 1,
-								title: "Первый фильм",
-								year: 2024,
-								description: "Описание",
-								type: "video",
+								user_id: 1,
+								media_id: 1,
+								position: 1200,
 								duration: 3725,
-								width: 1920,
-								height: 1080,
-								file_size: 100,
-								thumbnail_url: "",
-								cover_url: "",
-								view_count: 1,
-								created_at: "2026-01-01T00:00:00Z",
+								completed: false,
+								updated_at: "2026-01-01T00:00:00Z",
+								media: {
+									id: 1,
+									title: "Первый фильм",
+									year: 2024,
+									description: "Описание",
+									type: "video",
+									duration: 3725,
+									width: 1920,
+									height: 1080,
+									file_size: 100,
+									thumbnail_url: "",
+									cover_url: "",
+									view_count: 1,
+									created_at: "2026-01-01T00:00:00Z",
+								},
 							},
-						},
-					],
-					total: 1,
-					limit: 20,
-					offset: 0,
+						],
+						total: 1,
+						limit: 20,
+						offset: 0,
+					},
 				}),
 			}),
 	);
@@ -161,19 +167,21 @@ test("главная: «Продолжить просмотр» открывае
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				title: "Первый фильм",
-				year: 2024,
-				description: "Описание",
-				type: "video",
-				duration: 3725,
-				width: 1920,
-				height: 1080,
-				file_size: 100,
-				thumbnail_url: "",
-				cover_url: "",
-				view_count: 1,
-				created_at: "2026-01-01T00:00:00Z",
+				data: {
+					id: 1,
+					title: "Первый фильм",
+					year: 2024,
+					description: "Описание",
+					type: "video",
+					duration: 3725,
+					width: 1920,
+					height: 1080,
+					file_size: 100,
+					thumbnail_url: "",
+					cover_url: "",
+					view_count: 1,
+					created_at: "2026-01-01T00:00:00Z",
+				},
 			}),
 		}),
 	);
@@ -181,7 +189,7 @@ test("главная: «Продолжить просмотр» открывае
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: "[]",
+			body: JSON.stringify({ data: [] }),
 		}),
 	);
 

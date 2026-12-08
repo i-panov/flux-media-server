@@ -9,14 +9,14 @@ async function stubVideoDetail(page: Page, id: number, title: string) {
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify(videoItem(id, title)),
+			body: JSON.stringify({ data: videoItem(id, title) }),
 		}),
 	);
 	await page.route(`**/api/media/${id}/subs`, (route) =>
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: "[]",
+			body: JSON.stringify({ data: [] }),
 		}),
 	);
 	await page.route(`**/api/media/${id}/stream`, (route) =>

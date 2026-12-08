@@ -7,9 +7,11 @@ const UPLOAD_VIDEO_PATTERN = /\/upload\?type=video$/;
 
 function sessionBody(isAdmin: boolean): string {
 	return JSON.stringify({
-		id: 1,
-		email: "user@example.com",
-		is_admin: isAdmin,
+		data: {
+			id: 1,
+			email: "user@example.com",
+			is_admin: isAdmin,
+		},
 	});
 }
 
@@ -27,7 +29,9 @@ async function stubSession(page: Page, isAdmin: boolean) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 20, offset: 0 },
+				}),
 			}),
 	);
 	await stubEmptyLibraryMeta(page);
@@ -41,7 +45,9 @@ test("загрузка видео показывает прогресс норм
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 24, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 24, offset: 0 },
+				}),
 			}),
 	);
 
@@ -53,7 +59,7 @@ test("загрузка видео показывает прогресс норм
 			return route.fulfill({
 				status: 202,
 				contentType: "application/json",
-				body: JSON.stringify({ job_id: 5, job_type: "transcode" }),
+				body: JSON.stringify({ data: { job_id: 5, job_type: "transcode" } }),
 			});
 		},
 	);
@@ -67,11 +73,13 @@ test("загрузка видео показывает прогресс норм
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					id: 5,
-					status: done ? "done" : "processing",
-					error: null,
-					media: null,
-					progress: done ? 100 : 40,
+					data: {
+						id: 5,
+						status: done ? "done" : "processing",
+						error: null,
+						media: null,
+						progress: done ? 100 : 40,
+					},
 				}),
 			});
 		},
@@ -115,7 +123,9 @@ test("импорт сериала: проверка ссылки и выбор �
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 24, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 24, offset: 0 },
+				}),
 			}),
 	);
 	await page.route(
@@ -125,16 +135,18 @@ test("импорт сериала: проверка ссылки и выбор �
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					kind: "series",
-					series_id: "rutube:1",
-					title: "Тестовый сериал",
-					scope: "series",
-					seasons: [1, 2],
-					episodes: [
-						{ season: 1, episode: 1, title: "Первая", duration: 100 },
-						{ season: 1, episode: 2, title: "Вторая", duration: 100 },
-						{ season: 2, episode: 1, title: "Третья", duration: 100 },
-					],
+					data: {
+						kind: "series",
+						series_id: "rutube:1",
+						title: "Тестовый сериал",
+						scope: "series",
+						seasons: [1, 2],
+						episodes: [
+							{ season: 1, episode: 1, title: "Первая", duration: 100 },
+							{ season: 1, episode: 2, title: "Вторая", duration: 100 },
+							{ season: 2, episode: 1, title: "Третья", duration: 100 },
+						],
+					},
 				}),
 			}),
 	);
@@ -145,21 +157,23 @@ test("импорт сериала: проверка ссылки и выбор �
 				return route.fulfill({
 					status: 200,
 					contentType: "application/json",
-					body: "[]",
+					body: JSON.stringify({ data: [] }),
 				});
 			}
 			return route.fulfill({
 				status: 202,
 				contentType: "application/json",
 				body: JSON.stringify({
-					id: 7,
-					source_url: "https://rutube.ru/video/1/",
-					scope: "series",
-					title: "Тестовый сериал",
-					status: "queued",
-					episodes_total: 3,
-					episodes_done: 0,
-					episodes_error: 0,
+					data: {
+						id: 7,
+						source_url: "https://rutube.ru/video/1/",
+						scope: "series",
+						title: "Тестовый сериал",
+						status: "queued",
+						episodes_total: 3,
+						episodes_done: 0,
+						episodes_error: 0,
+					},
 				}),
 			});
 		},
@@ -171,21 +185,23 @@ test("импорт сериала: проверка ссылки и выбор �
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					job: {
-						id: 7,
-						source_url: "https://rutube.ru/video/1/",
-						scope: "series",
-						title: "Тестовый сериал",
-						status: "done",
-						episodes_total: 3,
-						episodes_done: 3,
-						episodes_error: 0,
+					data: {
+						job: {
+							id: 7,
+							source_url: "https://rutube.ru/video/1/",
+							scope: "series",
+							title: "Тестовый сериал",
+							status: "done",
+							episodes_total: 3,
+							episodes_done: 3,
+							episodes_error: 0,
+						},
+						episodes: [
+							{ id: 1, season: 1, episode: 1, title: "Первая", status: "done" },
+							{ id: 2, season: 1, episode: 2, title: "Вторая", status: "done" },
+							{ id: 3, season: 2, episode: 1, title: "Третья", status: "done" },
+						],
 					},
-					episodes: [
-						{ id: 1, season: 1, episode: 1, title: "Первая", status: "done" },
-						{ id: 2, season: 1, episode: 2, title: "Вторая", status: "done" },
-						{ id: 3, season: 2, episode: 1, title: "Третья", status: "done" },
-					],
 				}),
 			}),
 	);

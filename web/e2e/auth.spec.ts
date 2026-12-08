@@ -1,12 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 
-const healthBody = JSON.stringify({ status: "ok", version: "1.0.8" });
+const healthBody = JSON.stringify({ data: { status: "ok", version: "1.0.8" } });
 const testUser = {
 	id: 1,
 	email: "user@example.com",
 	is_admin: false,
 };
-const userBody = JSON.stringify(testUser);
+const userBody = JSON.stringify({ data: testUser });
 const unauthorizedBody = JSON.stringify({ error: "Unauthorized" });
 
 async function stubHealth(page: Page) {
@@ -89,7 +89,7 @@ test("вход по коду и выход", async ({ page }) => {
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ message: "Code sent", code: "123456" }),
+			body: JSON.stringify({ data: { message: "Code sent", code: "123456" } }),
 		}),
 	);
 	await page.route("**/api/auth/verify-code", (route) => {
@@ -98,9 +98,11 @@ test("вход по коду и выход", async ({ page }) => {
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				token: "access",
-				refresh_token: "refresh",
-				user: testUser,
+				data: {
+					token: "access",
+					refresh_token: "refresh",
+					user: testUser,
+				},
 			}),
 		});
 	});
@@ -109,7 +111,7 @@ test("вход по коду и выход", async ({ page }) => {
 		return route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ message: "ok" }),
+			body: JSON.stringify({ data: { message: "ok" } }),
 		});
 	});
 
@@ -145,7 +147,7 @@ test("неверный код показывает ошибку", async ({ page 
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ message: "Code sent" }),
+			body: JSON.stringify({ data: { message: "Code sent" } }),
 		}),
 	);
 	await page.route("**/api/auth/verify-code", (route) =>
@@ -198,9 +200,11 @@ test("повтор после ошибки перепроверяет сесси
 			contentType: "application/json",
 			body: recovered
 				? JSON.stringify({
-						id: 1,
-						email: "user@example.com",
-						is_admin: false,
+						data: {
+							id: 1,
+							email: "user@example.com",
+							is_admin: false,
+						},
 					})
 				: JSON.stringify({ error: "boom" }),
 		});

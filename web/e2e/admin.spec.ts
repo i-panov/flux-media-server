@@ -5,9 +5,11 @@ const HOME_URL_PATTERN = /\/video$/;
 
 function sessionBody(isAdmin: boolean): string {
 	return JSON.stringify({
-		id: 1,
-		email: "admin@example.com",
-		is_admin: isAdmin,
+		data: {
+			id: 1,
+			email: "admin@example.com",
+			is_admin: isAdmin,
+		},
 	});
 }
 
@@ -26,7 +28,9 @@ async function stubAdmin(page: Page, isAdmin: boolean) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 20, offset: 0 },
+				}),
 			}),
 	);
 	await stubEmptyLibraryMeta(page);
@@ -37,19 +41,21 @@ async function stubAdmin(page: Page, isAdmin: boolean) {
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					disks: [
-						{
-							path: "/data",
-							total_bytes: 1000,
-							free_bytes: 50,
-							used_bytes: 200,
-						},
-					],
-					video_bytes: 10,
-					audio_bytes: 20,
-					originals_bytes: 30,
-					temp_bytes: 40,
-					auto_cleanup: autoCleanup,
+					data: {
+						disks: [
+							{
+								path: "/data",
+								total_bytes: 1000,
+								free_bytes: 50,
+								used_bytes: 200,
+							},
+						],
+						video_bytes: 10,
+						audio_bytes: 20,
+						originals_bytes: 30,
+						temp_bytes: 40,
+						auto_cleanup: autoCleanup,
+					},
 				}),
 			}),
 	);
@@ -66,7 +72,7 @@ async function stubAdmin(page: Page, isAdmin: boolean) {
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ auto_cleanup: autoCleanup }),
+				body: JSON.stringify({ data: { auto_cleanup: autoCleanup } }),
 			});
 		},
 	);
@@ -76,18 +82,20 @@ async function stubAdmin(page: Page, isAdmin: boolean) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify([
-					{
-						id: 2,
-						status: "error",
-						progress: 40,
-						speed: 0,
-						eta_seconds: 0,
-						error: "ffmpeg failed",
-						filename: "movie.mp4",
-						media_id: 3,
-					},
-				]),
+				body: JSON.stringify({
+					data: [
+						{
+							id: 2,
+							status: "error",
+							progress: 40,
+							speed: 0,
+							eta_seconds: 0,
+							error: "ffmpeg failed",
+							filename: "movie.mp4",
+							media_id: 3,
+						},
+					],
+				}),
 			}),
 	);
 	await page.route(
@@ -96,16 +104,18 @@ async function stubAdmin(page: Page, isAdmin: boolean) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify([
-					{
-						name: "movie.mp4",
-						size_bytes: 100,
-						modified: "2026-01-01T00:00:00Z",
-						status: "done",
-						media_id: 3,
-						views: 5,
-					},
-				]),
+				body: JSON.stringify({
+					data: [
+						{
+							name: "movie.mp4",
+							size_bytes: 100,
+							modified: "2026-01-01T00:00:00Z",
+							status: "done",
+							media_id: 3,
+							views: 5,
+						},
+					],
+				}),
 			}),
 	);
 	await page.route(
@@ -114,20 +124,22 @@ async function stubAdmin(page: Page, isAdmin: boolean) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify([
-					{
-						id: 1,
-						email: "admin@example.com",
-						is_admin: true,
-						created_at: "2026-01-01T00:00:00Z",
-					},
-					{
-						id: 2,
-						email: "user@example.com",
-						is_admin: false,
-						created_at: "2026-01-02T00:00:00Z",
-					},
-				]),
+				body: JSON.stringify({
+					data: [
+						{
+							id: 1,
+							email: "admin@example.com",
+							is_admin: true,
+							created_at: "2026-01-01T00:00:00Z",
+						},
+						{
+							id: 2,
+							email: "user@example.com",
+							is_admin: false,
+							created_at: "2026-01-02T00:00:00Z",
+						},
+					],
+				}),
 			}),
 	);
 }

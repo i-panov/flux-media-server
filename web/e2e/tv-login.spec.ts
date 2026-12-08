@@ -22,7 +22,7 @@ async function stubGuest(page: Page) {
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ status: "ok", version: "9.9.9" }),
+			body: JSON.stringify({ data: { status: "ok", version: "9.9.9" } }),
 		}),
 	);
 }
@@ -63,7 +63,9 @@ test.describe("ТВ-автодетект Tizen", () => {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ message: "Code sent", code: "123456" }),
+				body: JSON.stringify({
+					data: { message: "Code sent", code: "123456" },
+				}),
 			}),
 		);
 

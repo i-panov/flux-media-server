@@ -64,14 +64,14 @@ async function stubVideoDetail(
 		await route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify(videoItem(id, title)),
+			body: JSON.stringify({ data: videoItem(id, title) }),
 		});
 	});
 	await page.route(`**/api/media/${id}/subs`, (route) =>
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: "[]",
+			body: JSON.stringify({ data: [] }),
 		}),
 	);
 	await page.route(`**/api/media/${id}/stream`, (route) =>
@@ -89,9 +89,11 @@ async function stubAudioForTV(page: Page) {
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "user@example.com",
-				is_admin: false,
+				data: {
+					id: 1,
+					email: "user@example.com",
+					is_admin: false,
+				},
 			}),
 		}),
 	);
@@ -103,10 +105,12 @@ async function stubAudioForTV(page: Page) {
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					items: [audioItem(1, "Первый трек"), audioItem(2, "Второй трек")],
-					total: 2,
-					limit: 24,
-					offset: 0,
+					data: {
+						items: [audioItem(1, "Первый трек"), audioItem(2, "Второй трек")],
+						total: 2,
+						limit: 24,
+						offset: 0,
+					},
 				}),
 			}),
 	);
@@ -116,7 +120,9 @@ async function stubAudioForTV(page: Page) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 20, offset: 0 },
+				}),
 			}),
 	);
 	await page.route(
@@ -163,9 +169,11 @@ async function stubSettings(page: Page) {
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "user@example.com",
-				is_admin: false,
+				data: {
+					id: 1,
+					email: "user@example.com",
+					is_admin: false,
+				},
 			}),
 		}),
 	);
@@ -176,7 +184,7 @@ async function stubSettings(page: Page) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ status: "ok", version: "9.9.9" }),
+				body: JSON.stringify({ data: { status: "ok", version: "9.9.9" } }),
 			}),
 	);
 }

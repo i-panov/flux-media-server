@@ -65,14 +65,16 @@ test("видео: «Продолжить просмотр» показывает
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					items: [
-						progressItem(1, videoItem(1, "Первый фильм"), 1200),
-						// 99% — просмотрено по порогу, в блок не попадает.
-						progressItem(2, videoItem(2, "Второй фильм"), 3688),
-					],
-					total: 2,
-					limit: 20,
-					offset: 0,
+					data: {
+						items: [
+							progressItem(1, videoItem(1, "Первый фильм"), 1200),
+							// 99% — просмотрено по порогу, в блок не попадает.
+							progressItem(2, videoItem(2, "Второй фильм"), 3688),
+						],
+						total: 2,
+						limit: 20,
+						offset: 0,
+					},
 				}),
 			}),
 	);
@@ -81,13 +83,15 @@ test("видео: «Продолжить просмотр» показывает
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				user_id: 1,
-				media_id: 1,
-				position: 1200,
-				duration: 3725,
-				completed: false,
-				updated_at: "2026-01-01T00:00:00Z",
+				data: {
+					id: 1,
+					user_id: 1,
+					media_id: 1,
+					position: 1200,
+					duration: 3725,
+					completed: false,
+					updated_at: "2026-01-01T00:00:00Z",
+				},
 			}),
 		}),
 	);
@@ -130,10 +134,12 @@ test("видео: превью «Продолжить просмотр» чин�
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					items: [progressItem(1, videoItem(3, "Третий фильм"), 120)],
-					total: 1,
-					limit: 20,
-					offset: 0,
+					data: {
+						items: [progressItem(1, videoItem(3, "Третий фильм"), 120)],
+						total: 1,
+						limit: 20,
+						offset: 0,
+					},
 				}),
 			}),
 	);
@@ -144,7 +150,7 @@ test("видео: превью «Продолжить просмотр» чин�
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(videoItem(3, "Третий фильм")),
+				body: JSON.stringify({ data: videoItem(3, "Третий фильм") }),
 			}),
 	);
 	// 401 на первом запросе превью: зонд подтверждает сессию, элемент
@@ -213,7 +219,7 @@ test("видео открывается из навигации", async ({ page 
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ status: "ok", version: "1.0.8" }),
+			body: JSON.stringify({ data: { status: "ok", version: "1.0.8" } }),
 		}),
 	);
 
@@ -253,7 +259,7 @@ test("видео: 401 потока и деталей чинится повтор
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(videoItem(1, "Первый фильм")),
+				body: JSON.stringify({ data: videoItem(1, "Первый фильм") }),
 			});
 		},
 	);
@@ -263,7 +269,7 @@ test("видео: 401 потока и деталей чинится повтор
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: "[]",
+				body: JSON.stringify({ data: [] }),
 			}),
 	);
 	await page.route(
@@ -288,7 +294,7 @@ test("видео: 401 потока и деталей чинится повтор
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: "{}",
+			body: JSON.stringify({ data: {} }),
 		}),
 	);
 
@@ -321,7 +327,7 @@ test("видео: ошибка дорожки ведёт к перемонтир
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(videoItem(1, "Первый фильм")),
+				body: JSON.stringify({ data: videoItem(1, "Первый фильм") }),
 			}),
 	);
 	await page.route(
@@ -330,7 +336,9 @@ test("видео: ошибка дорожки ведёт к перемонтир
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify([{ lang: "ru", url: "/api/media/1/subs/ru" }]),
+				body: JSON.stringify({
+					data: [{ lang: "ru", url: "/api/media/1/subs/ru" }],
+				}),
 			}),
 	);
 	await page.route(
@@ -439,13 +447,15 @@ test("видео: сохранённая позиция восстанавлив
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				user_id: 1,
-				media_id: 1,
-				position: 1200,
-				duration: 3725,
-				completed: false,
-				updated_at: "2026-01-01T00:00:00Z",
+				data: {
+					id: 1,
+					user_id: 1,
+					media_id: 1,
+					position: 1200,
+					duration: 3725,
+					completed: false,
+					updated_at: "2026-01-01T00:00:00Z",
+				},
 			}),
 		}),
 	);
@@ -510,13 +520,15 @@ test("главная: «Продолжить просмотр» показыва
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					items: [
-						progressItem(1, videoItem(1, "Первый фильм"), 1200),
-						progressItem(2, videoItem(2, "Второй фильм"), 1200),
-					],
-					total: 2,
-					limit: 20,
-					offset: 0,
+					data: {
+						items: [
+							progressItem(1, videoItem(1, "Первый фильм"), 1200),
+							progressItem(2, videoItem(2, "Второй фильм"), 1200),
+						],
+						total: 2,
+						limit: 20,
+						offset: 0,
+					},
 				}),
 			}),
 	);

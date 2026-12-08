@@ -17,9 +17,11 @@ async function stubAuth(page: Page) {
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "admin@example.com",
-				is_admin: true,
+				data: {
+					id: 1,
+					email: "admin@example.com",
+					is_admin: true,
+				},
 			}),
 		}),
 	);
@@ -116,7 +118,7 @@ async function stubCatalog(page: Page, delayMs = 0) {
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(body),
+				body: JSON.stringify({ data: body }),
 			});
 		},
 	);
@@ -124,7 +126,7 @@ async function stubCatalog(page: Page, delayMs = 0) {
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ ...series, seasons: [season] }),
+			body: JSON.stringify({ data: { ...series, seasons: [season] } }),
 		}),
 	);
 	await page.route("**/api/works/9", (route) =>
@@ -132,16 +134,18 @@ async function stubCatalog(page: Page, delayMs = 0) {
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				...filmSeries,
-				items: [
-					{
-						id: 31,
-						work_id: 9,
-						media_id: 55,
-						position: 0,
-						media: { id: 55, title: "Первый фильм" },
-					},
-				],
+				data: {
+					...filmSeries,
+					items: [
+						{
+							id: 31,
+							work_id: 9,
+							media_id: 55,
+							position: 0,
+							media: { id: 55, title: "Первый фильм" },
+						},
+					],
+				},
 			}),
 		}),
 	);
@@ -149,14 +153,14 @@ async function stubCatalog(page: Page, delayMs = 0) {
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify([franchise]),
+			body: JSON.stringify({ data: [franchise] }),
 		}),
 	);
 	await page.route("**/api/franchises/3", (route) =>
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify(franchiseDetail),
+			body: JSON.stringify({ data: franchiseDetail }),
 		}),
 	);
 }
@@ -232,7 +236,7 @@ test("каталог: TV холодная детальная сериала", as
 		await route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ ...series, seasons: [season] }),
+			body: JSON.stringify({ data: { ...series, seasons: [season] } }),
 		});
 	});
 	await page.goto("/series/7?tv=1");
@@ -247,7 +251,7 @@ test("каталог: TV холодная детальная франшизы", 
 		await route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify(franchiseDetail),
+			body: JSON.stringify({ data: franchiseDetail }),
 		});
 	});
 	await page.goto("/franchises/3?tv=1");
@@ -260,7 +264,9 @@ test("видео: сериалы и франшизы — вкладки одно
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ items: [], total: 0, limit: 24, offset: 0 }),
+			body: JSON.stringify({
+				data: { items: [], total: 0, limit: 24, offset: 0 },
+			}),
 		}),
 	);
 	await page.goto("/video");

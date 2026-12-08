@@ -27,21 +27,23 @@ function videoItem(id: number, title: string) {
 }
 
 function listBody(items: ReturnType<typeof videoItem>[], total: number) {
-	return JSON.stringify({ items, total, limit: 24, offset: 0 });
+	return JSON.stringify({ data: { items, total, limit: 24, offset: 0 } });
 }
 
 function favoritesBody(media: ReturnType<typeof videoItem>[]) {
 	return JSON.stringify({
-		items: media.map((item) => ({
-			id: item.id,
-			user_id: 1,
-			media_id: item.id,
-			media: item,
-			created_at: "2026-01-01T00:00:00Z",
-		})),
-		total: media.length,
-		limit: 200,
-		offset: 0,
+		data: {
+			items: media.map((item) => ({
+				id: item.id,
+				user_id: 1,
+				media_id: item.id,
+				media: item,
+				created_at: "2026-01-01T00:00:00Z",
+			})),
+			total: media.length,
+			limit: 200,
+			offset: 0,
+		},
 	});
 }
 
@@ -51,9 +53,11 @@ async function stubLibrary(page: Page) {
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "user@example.com",
-				is_admin: false,
+				data: {
+					id: 1,
+					email: "user@example.com",
+					is_admin: false,
+				},
 			}),
 		}),
 	);
@@ -63,7 +67,9 @@ async function stubLibrary(page: Page) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 20, offset: 0 },
+				}),
 			}),
 	);
 	await page.route(
@@ -86,9 +92,11 @@ test("коллекция переезжает в корень", async ({ page })
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "user@example.com",
-				is_admin: false,
+				data: {
+					id: 1,
+					email: "user@example.com",
+					is_admin: false,
+				},
 			}),
 		}),
 	);
@@ -118,7 +126,7 @@ test("коллекция переезжает в корень", async ({ page })
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(collections),
+				body: JSON.stringify({ data: collections }),
 			}),
 	);
 	await page.route(
@@ -127,7 +135,7 @@ test("коллекция переезжает в корень", async ({ page })
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: "[]",
+				body: JSON.stringify({ data: [] }),
 			}),
 	);
 	let moveBody = "";
@@ -138,7 +146,7 @@ test("коллекция переезжает в корень", async ({ page })
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ ...collections[1], parent_id: null }),
+				body: JSON.stringify({ data: { ...collections[1], parent_id: null } }),
 			});
 		},
 	);
@@ -162,9 +170,11 @@ test("корзина: восстановление и окончательное
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "user@example.com",
-				is_admin: true,
+				data: {
+					id: 1,
+					email: "user@example.com",
+					is_admin: true,
+				},
 			}),
 		}),
 	);
@@ -186,7 +196,7 @@ test("корзина: восстановление и окончательное
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ collections, media }),
+				body: JSON.stringify({ data: { collections, media } }),
 			}),
 	);
 	await page.route(
@@ -196,7 +206,7 @@ test("корзина: восстановление и окончательное
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ message: "ok" }),
+				body: JSON.stringify({ data: { message: "ok" } }),
 			});
 		},
 	);
@@ -207,7 +217,7 @@ test("корзина: восстановление и окончательное
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ message: "ok" }),
+				body: JSON.stringify({ data: { message: "ok" } }),
 			});
 		},
 	);
@@ -240,9 +250,11 @@ test("корзина: ошибка восстановления показыва
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "user@example.com",
-				is_admin: true,
+				data: {
+					id: 1,
+					email: "user@example.com",
+					is_admin: true,
+				},
 			}),
 		}),
 	);
@@ -253,8 +265,10 @@ test("корзина: ошибка восстановления показыва
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					collections: [],
-					media: [videoItem(9, "Конфликтный фильм")],
+					data: {
+						collections: [],
+						media: [videoItem(9, "Конфликтный фильм")],
+					},
 				}),
 			}),
 	);
@@ -305,14 +319,14 @@ test("избранное: добавить и убрать; legacy-коллек�
 				return route.fulfill({
 					status: 200,
 					contentType: "application/json",
-					body: JSON.stringify({ message: "Favorite removed" }),
+					body: JSON.stringify({ data: { message: "Favorite removed" } }),
 				});
 			}
 			favorites = [videoItem(1, "Первый фильм")];
 			return route.fulfill({
 				status: 201,
 				contentType: "application/json",
-				body: JSON.stringify({ message: "ok" }),
+				body: JSON.stringify({ data: { message: "ok" } }),
 			});
 		},
 	);
@@ -362,9 +376,11 @@ test("upload: админ не видит legacy-коллекции", async ({ pa
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "admin@example.com",
-				is_admin: true,
+				data: {
+					id: 1,
+					email: "admin@example.com",
+					is_admin: true,
+				},
 			}),
 		}),
 	);

@@ -8,9 +8,11 @@ const AUDIO_LIST_PATTERN = /\/audio$/;
 // на карточку). Поэтому ждём уникальный заголовок детальной страницы.
 
 const userBody = JSON.stringify({
-	id: 1,
-	email: "user@example.com",
-	is_admin: false,
+	data: {
+		id: 1,
+		email: "user@example.com",
+		is_admin: false,
+	},
 });
 
 function audioItem(id: number, title: string) {
@@ -38,7 +40,7 @@ function audioItem(id: number, title: string) {
 }
 
 function listBody(items: ReturnType<typeof audioItem>[], total: number) {
-	return JSON.stringify({ items, total, limit: 24, offset: 0 });
+	return JSON.stringify({ data: { items, total, limit: 24, offset: 0 } });
 }
 
 // 1×1 прозрачный PNG: обложка должна декодироваться как настоящая картинка.
@@ -81,7 +83,7 @@ async function stubAudioApi(page: Page) {
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify(audioItem(1, "Первая песня")),
+			body: JSON.stringify({ data: audioItem(1, "Первая песня") }),
 		}),
 	);
 	await page.route(
@@ -110,7 +112,9 @@ async function stubAudioApi(page: Page) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 20, offset: 0 },
+				}),
 			}),
 	);
 	await page.route("**/api/progress/1", (route) =>
@@ -161,7 +165,7 @@ test("аудио открывается из навигации", async ({ page 
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ status: "ok", version: "1.0.8" }),
+			body: JSON.stringify({ data: { status: "ok", version: "1.0.8" } }),
 		}),
 	);
 
@@ -176,9 +180,11 @@ test("админ удаляет трек из списка", async ({ page }) =>
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "admin@example.com",
-				is_admin: true,
+				data: {
+					id: 1,
+					email: "admin@example.com",
+					is_admin: true,
+				},
 			}),
 		}),
 	);
@@ -199,7 +205,9 @@ test("админ удаляет трек из списка", async ({ page }) =>
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 20, offset: 0 },
+				}),
 			}),
 	);
 	let deletedId = 0;
@@ -212,13 +220,13 @@ test("админ удаляет трек из списка", async ({ page }) =>
 				return route.fulfill({
 					status: 200,
 					contentType: "application/json",
-					body: JSON.stringify({ message: "Media moved to trash" }),
+					body: JSON.stringify({ data: { message: "Media moved to trash" } }),
 				});
 			}
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(audioItem(1, "Первая песня")),
+				body: JSON.stringify({ data: audioItem(1, "Первая песня") }),
 			});
 		},
 	);

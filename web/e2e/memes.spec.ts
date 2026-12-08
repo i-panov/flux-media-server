@@ -10,9 +10,11 @@ const FILE_INPUT_SELECTOR = 'input[type="file"]';
 
 function sessionBody(isAdmin: boolean): string {
 	return JSON.stringify({
-		id: 1,
-		email: "user@example.com",
-		is_admin: isAdmin,
+		data: {
+			id: 1,
+			email: "user@example.com",
+			is_admin: isAdmin,
+		},
 	});
 }
 
@@ -39,7 +41,7 @@ function imageItem(id: number, title: string) {
 }
 
 function listBody(items: ReturnType<typeof imageItem>[], total: number) {
-	return JSON.stringify({ items, total, limit: 24, offset: 0 });
+	return JSON.stringify({ data: { items, total, limit: 24, offset: 0 } });
 }
 
 // 1×1 прозрачный PNG: превью и оригинал должны декодироваться.
@@ -85,7 +87,7 @@ async function stubMemesApi(page: Page) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(imageItem(1, "Первый мем")),
+				body: JSON.stringify({ data: imageItem(1, "Первый мем") }),
 			}),
 	);
 	await page.route(
@@ -112,7 +114,9 @@ async function stubMemesApi(page: Page) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 20, offset: 0 },
+				}),
 			}),
 	);
 }
@@ -197,7 +201,9 @@ test("мемы: плитки одинаковой высоты при разны
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 20, offset: 0 },
+				}),
 			}),
 	);
 
@@ -221,7 +227,7 @@ test("мемы открываются из навигации", async ({ page })
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ status: "ok", version: "1.0.14" }),
+			body: JSON.stringify({ data: { status: "ok", version: "1.0.14" } }),
 		}),
 	);
 
@@ -245,8 +251,10 @@ test("мемы: админ видит похожий мем и может доб
 				status: 202,
 				contentType: "application/json",
 				body: JSON.stringify({
-					job_id: uploadBodies.length,
-					job_type: "upload",
+					data: {
+						job_id: uploadBodies.length,
+						job_type: "upload",
+					},
 				}),
 			});
 		},
@@ -258,11 +266,13 @@ test("мемы: админ видит похожий мем и может доб
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					id: 1,
-					status: "duplicate",
-					error: null,
-					media: null,
-					duplicate: { id: 9, title: "Старый мем" },
+					data: {
+						id: 1,
+						status: "duplicate",
+						error: null,
+						media: null,
+						duplicate: { id: 9, title: "Старый мем" },
+					},
 				}),
 			}),
 	);
@@ -273,10 +283,12 @@ test("мемы: админ видит похожий мем и может доб
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					id: 2,
-					status: "done",
-					error: null,
-					media: imageItem(3, "Новый мем"),
+					data: {
+						id: 2,
+						status: "done",
+						error: null,
+						media: imageItem(3, "Новый мем"),
+					},
 				}),
 			}),
 	);

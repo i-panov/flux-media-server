@@ -6,9 +6,11 @@ import { stubEmptyLibraryMeta } from "./stubs";
 // на карточку). Поэтому ждём уникальный заголовок детальной страницы.
 
 const userBody = JSON.stringify({
-	id: 1,
-	email: "user@example.com",
-	is_admin: false,
+	data: {
+		id: 1,
+		email: "user@example.com",
+		is_admin: false,
+	},
 });
 
 function audioItem(id: number, title: string) {
@@ -36,7 +38,7 @@ function audioItem(id: number, title: string) {
 }
 
 function listBody(items: ReturnType<typeof audioItem>[], total: number) {
-	return JSON.stringify({ items, total, limit: 24, offset: 0 });
+	return JSON.stringify({ data: { items, total, limit: 24, offset: 0 } });
 }
 
 // 1×1 прозрачный PNG: обложка должна декодироваться как настоящая картинка.
@@ -79,7 +81,7 @@ async function stubAudioApi(page: Page) {
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify(audioItem(1, "Первая песня")),
+			body: JSON.stringify({ data: audioItem(1, "Первая песня") }),
 		}),
 	);
 	await page.route(
@@ -108,7 +110,9 @@ async function stubAudioApi(page: Page) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 20, offset: 0 },
+				}),
 			}),
 	);
 	await page.route("**/api/progress/1", (route) =>
@@ -126,9 +130,11 @@ test("страница артиста: треки и переименовани�
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "admin@example.com",
-				is_admin: true,
+				data: {
+					id: 1,
+					email: "admin@example.com",
+					is_admin: true,
+				},
 			}),
 		}),
 	);
@@ -145,7 +151,7 @@ test("страница артиста: треки и переименовани�
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [] }),
+				body: JSON.stringify({ data: { items: [] } }),
 			}),
 	);
 	await page.route(
@@ -155,7 +161,9 @@ test("страница артиста: треки и переименовани�
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					items: artists,
+					data: {
+						items: artists,
+					},
 				}),
 			}),
 	);
@@ -168,7 +176,7 @@ test("страница артиста: треки и переименовани�
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ id: 1, name: "Переименованный" }),
+				body: JSON.stringify({ data: { id: 1, name: "Переименованный" } }),
 			});
 		},
 	);
@@ -198,17 +206,19 @@ test("избранные артисты: секция в списке и сер�
 	let artistFavs = [1];
 	const artistFavsBody = () =>
 		JSON.stringify({
-			items: artistFavs.map((artistId) => ({
-				id: 100 + artistId,
-				user_id: 1,
-				media_id: null,
-				artist_id: artistId,
-				media: null,
-				created_at: "2026-01-01T00:00:00Z",
-			})),
-			total: artistFavs.length,
-			limit: 200,
-			offset: 0,
+			data: {
+				items: artistFavs.map((artistId) => ({
+					id: 100 + artistId,
+					user_id: 1,
+					media_id: null,
+					artist_id: artistId,
+					media: null,
+					created_at: "2026-01-01T00:00:00Z",
+				})),
+				total: artistFavs.length,
+				limit: 200,
+				offset: 0,
+			},
 		});
 	// Регистрируется после stubAuthedSession и перехватывает первой:
 	// с type — медиа-избранное, без — артисты.
@@ -220,7 +230,9 @@ test("избранные артисты: секция в списке и сер�
 				return route.fulfill({
 					status: 200,
 					contentType: "application/json",
-					body: JSON.stringify({ items: [], total: 0, limit: 200, offset: 0 }),
+					body: JSON.stringify({
+						data: { items: [], total: 0, limit: 200, offset: 0 },
+					}),
 				});
 			}
 			return route.fulfill({
@@ -237,7 +249,7 @@ test("избранные артисты: секция в списке и сер�
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [] }),
+				body: JSON.stringify({ data: { items: [] } }),
 			}),
 	);
 	await page.route(
@@ -247,10 +259,12 @@ test("избранные артисты: секция в списке и сер�
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					items: [
-						{ id: 1, name: "Исполнитель Один" },
-						{ id: 2, name: "Исполнитель Два" },
-					],
+					data: {
+						items: [
+							{ id: 1, name: "Исполнитель Один" },
+							{ id: 2, name: "Исполнитель Два" },
+						],
+					},
 				}),
 			}),
 	);
@@ -261,7 +275,7 @@ test("избранные артисты: секция в списке и сер�
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: artistFavs }),
+				body: JSON.stringify({ data: { items: artistFavs } }),
 			}),
 	);
 	const artistRequests: string[] = [];
@@ -275,7 +289,7 @@ test("избранные артисты: секция в списке и сер�
 				return route.fulfill({
 					status: 201,
 					contentType: "application/json",
-					body: JSON.stringify({ id: 102, user_id: 1, artist_id: 2 }),
+					body: JSON.stringify({ data: { id: 102, user_id: 1, artist_id: 2 } }),
 				});
 			}
 			const artistId = Number(
@@ -286,7 +300,7 @@ test("избранные артисты: секция в списке и сер�
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ message: "removed" }),
+				body: JSON.stringify({ data: { message: "removed" } }),
 			});
 		},
 	);
@@ -346,7 +360,7 @@ test("страница артиста: ошибка треков и исполн
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [] }),
+				body: JSON.stringify({ data: { items: [] } }),
 			}),
 	);
 	await page.route(
@@ -364,7 +378,9 @@ test("страница артиста: ошибка треков и исполн
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					items: [{ id: 1, name: "Исполнитель Один" }],
+					data: {
+						items: [{ id: 1, name: "Исполнитель Один" }],
+					},
 				}),
 			});
 		},

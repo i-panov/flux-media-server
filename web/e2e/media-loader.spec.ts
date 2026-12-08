@@ -35,9 +35,11 @@ async function stubAdmin(page: Page) {
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "admin@example.com",
-				is_admin: true,
+				data: {
+					id: 1,
+					email: "admin@example.com",
+					is_admin: true,
+				},
 			}),
 		}),
 	);
@@ -69,13 +71,13 @@ test("загрузка по ссылке: done уходит из очереди,
 				return route.fulfill({
 					status: 202,
 					contentType: "application/json",
-					body: JSON.stringify(job),
+					body: JSON.stringify({ data: job }),
 				});
 			}
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(done ? [] : started ? [job] : []),
+				body: JSON.stringify({ data: done ? [] : started ? [job] : [] }),
 			});
 		},
 	);
@@ -87,10 +89,12 @@ test("загрузка по ссылке: done уходит из очереди,
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					items: done ? [mediaItem] : [],
-					total: done ? 1 : 0,
-					limit: 24,
-					offset: 0,
+					data: {
+						items: done ? [mediaItem] : [],
+						total: done ? 1 : 0,
+						limit: 24,
+						offset: 0,
+					},
 				}),
 			}),
 	);
@@ -105,7 +109,7 @@ test("загрузка по ссылке: done уходит из очереди,
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify(mediaItem),
+			body: JSON.stringify({ data: mediaItem }),
 		}),
 	);
 	await page.route(
@@ -119,7 +123,7 @@ test("загрузка по ссылке: done уходит из очереди,
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: "[]",
+				body: JSON.stringify({ data: [] }),
 			}),
 	);
 	await page.route(

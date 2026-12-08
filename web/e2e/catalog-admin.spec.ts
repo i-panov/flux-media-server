@@ -10,9 +10,11 @@ async function stubAdmin(page: Page) {
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "admin@example.com",
-				is_admin: true,
+				data: {
+					id: 1,
+					email: "admin@example.com",
+					is_admin: true,
+				},
 			}),
 		}),
 	);
@@ -48,14 +50,16 @@ test("каталог: админ создаёт сериал", async ({ page }) 
 				return route.fulfill({
 					status: 201,
 					contentType: "application/json",
-					body: JSON.stringify(work),
+					body: JSON.stringify({ data: work }),
 				});
 			}
 			const kind = new URL(route.request().url()).searchParams.get("kind");
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(created && kind === "series" ? [work] : []),
+				body: JSON.stringify({
+					data: created && kind === "series" ? [work] : [],
+				}),
 			});
 		},
 	);
@@ -89,14 +93,16 @@ test("каталог: админ удаляет сериал с подтверж
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 7,
-				kind: "series",
-				title: "Тестовый сериал",
-				description: "",
-				cover_url: "",
-				year: 2026,
-				seasons: [],
-				items: [],
+				data: {
+					id: 7,
+					kind: "series",
+					title: "Тестовый сериал",
+					description: "",
+					cover_url: "",
+					year: 2026,
+					seasons: [],
+					items: [],
+				},
 			}),
 		});
 	});
@@ -106,7 +112,7 @@ test("каталог: админ удаляет сериал с подтверж
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: "[]",
+				body: JSON.stringify({ data: [] }),
 			}),
 	);
 	let dialogType = "";
@@ -146,14 +152,16 @@ test("каталог: админ меняет порядок сезонов с �
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 7,
-				kind: "series",
-				title: "Тестовый сериал",
-				description: "",
-				cover_url: "",
-				year: 2026,
-				seasons,
-				items: [],
+				data: {
+					id: 7,
+					kind: "series",
+					title: "Тестовый сериал",
+					description: "",
+					cover_url: "",
+					year: 2026,
+					seasons,
+					items: [],
+				},
 			}),
 		}),
 	);
@@ -169,16 +177,18 @@ test("каталог: админ меняет порядок сезонов с �
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				...{
-					id: 7,
-					kind: "series",
-					title: "Тестовый сериал",
-					description: "",
-					cover_url: "",
-					year: 2026,
-					items: [],
+				data: {
+					...{
+						id: 7,
+						kind: "series",
+						title: "Тестовый сериал",
+						description: "",
+						cover_url: "",
+						year: 2026,
+						items: [],
+					},
+					seasons: active,
 				},
-				seasons: active,
 			}),
 		}),
 	);
@@ -206,9 +216,11 @@ test("каталог: не-админ не видит управление", asy
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 2,
-				email: "user@example.com",
-				is_admin: false,
+				data: {
+					id: 2,
+					email: "user@example.com",
+					is_admin: false,
+				},
 			}),
 		}),
 	);
@@ -218,14 +230,16 @@ test("каталог: не-админ не видит управление", asy
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 7,
-				kind: "series",
-				title: "Сериал",
-				description: "",
-				cover_url: "",
-				year: 2026,
-				seasons: [],
-				items: [],
+				data: {
+					id: 7,
+					kind: "series",
+					title: "Сериал",
+					description: "",
+					cover_url: "",
+					year: 2026,
+					seasons: [],
+					items: [],
+				},
 			}),
 		}),
 	);

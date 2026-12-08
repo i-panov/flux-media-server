@@ -12,9 +12,11 @@ async function stubSettings(
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "user@example.com",
-				is_admin: true,
+				data: {
+					id: 1,
+					email: "user@example.com",
+					is_admin: true,
+				},
 			}),
 		}),
 	);
@@ -32,7 +34,7 @@ async function stubSettings(
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ status: "ok", version: "9.9.9" }),
+				body: JSON.stringify({ data: { status: "ok", version: "9.9.9" } }),
 			});
 		},
 	);
@@ -40,7 +42,7 @@ async function stubSettings(
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ message: "ok" }),
+			body: JSON.stringify({ data: { message: "ok" } }),
 		}),
 	);
 }

@@ -8,9 +8,11 @@ export const VIDEO_DETAIL_PATTERN = /\/video\/1$/;
 export const CONTINUE_LINK_PATTERN = /Осталось \d{2}:\d{2}/;
 
 const userBody = JSON.stringify({
-	id: 1,
-	email: "user@example.com",
-	is_admin: false,
+	data: {
+		id: 1,
+		email: "user@example.com",
+		is_admin: false,
+	},
 });
 
 export function videoItem(id: number, title: string) {
@@ -32,7 +34,7 @@ export function videoItem(id: number, title: string) {
 }
 
 export function listBody(items: ReturnType<typeof videoItem>[], total: number) {
-	return JSON.stringify({ items, total, limit: 24, offset: 0 });
+	return JSON.stringify({ data: { items, total, limit: 24, offset: 0 } });
 }
 
 export function progressItem(
@@ -90,14 +92,16 @@ export async function stubVideoApi(page: Page) {
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify(videoItem(1, "Первый фильм")),
+			body: JSON.stringify({ data: videoItem(1, "Первый фильм") }),
 		}),
 	);
 	await page.route("**/api/media/1/subs", (route) =>
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify([{ lang: "ru", url: "/api/media/1/subs/ru" }]),
+			body: JSON.stringify({
+				data: [{ lang: "ru", url: "/api/media/1/subs/ru" }],
+			}),
 		}),
 	);
 	// Блок «Продолжить просмотр» не должен зависеть от живого бэкенда.
@@ -107,7 +111,9 @@ export async function stubVideoApi(page: Page) {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 20, offset: 0 },
+				}),
 			}),
 	);
 }

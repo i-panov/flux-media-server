@@ -31,9 +31,11 @@ async function stubArtistPage(page: Page) {
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "admin@example.com",
-				is_admin: true,
+				data: {
+					id: 1,
+					email: "admin@example.com",
+					is_admin: true,
+				},
 			}),
 		}),
 	);
@@ -46,13 +48,15 @@ async function stubArtistPage(page: Page) {
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					items: [
-						artistAudioItem(1, "Первый трек"),
-						artistAudioItem(2, "Второй трек"),
-					],
-					total: 100,
-					limit: 24,
-					offset: 0,
+					data: {
+						items: [
+							artistAudioItem(1, "Первый трек"),
+							artistAudioItem(2, "Второй трек"),
+						],
+						total: 100,
+						limit: 24,
+						offset: 0,
+					},
 				}),
 			}),
 	);
@@ -60,7 +64,7 @@ async function stubArtistPage(page: Page) {
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify(artistAudioItem(1, "Первый трек")),
+			body: JSON.stringify({ data: artistAudioItem(1, "Первый трек") }),
 		}),
 	);
 	await page.route(
@@ -79,14 +83,16 @@ async function stubArtistPage(page: Page) {
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					items: [
-						{
-							id: 1,
-							name: "Исполнитель",
-							has_cover: false,
-							updated_at: "2026-01-01T00:00:00Z",
-						},
-					],
+					data: {
+						items: [
+							{
+								id: 1,
+								name: "Исполнитель",
+								has_cover: false,
+								updated_at: "2026-01-01T00:00:00Z",
+							},
+						],
+					},
 				}),
 			}),
 	);

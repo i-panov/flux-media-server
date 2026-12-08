@@ -73,9 +73,11 @@ async function stubPlayer(
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "user@example.com",
-				is_admin: admin,
+				data: {
+					id: 1,
+					email: "user@example.com",
+					is_admin: admin,
+				},
 			}),
 		}),
 	);
@@ -86,10 +88,12 @@ async function stubPlayer(
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					items: [audioItem(1, "Первый трек"), audioItem(2, "Второй трек")],
-					total: 2,
-					limit: 24,
-					offset: 0,
+					data: {
+						items: [audioItem(1, "Первый трек"), audioItem(2, "Второй трек")],
+						total: 2,
+						limit: 24,
+						offset: 0,
+					},
 				}),
 			}),
 	);
@@ -99,7 +103,9 @@ async function stubPlayer(
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 20, offset: 0 },
+				}),
 			}),
 	);
 	await page.route(
@@ -117,7 +123,7 @@ async function stubPlayer(
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: "[]",
+				body: JSON.stringify({ data: [] }),
 			}),
 	);
 	await page.route(
@@ -126,7 +132,9 @@ async function stubPlayer(
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 200, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 200, offset: 0 },
+				}),
 			}),
 	);
 	await page.route(
@@ -135,7 +143,7 @@ async function stubPlayer(
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(LYRICS_BODY),
+				body: JSON.stringify({ data: LYRICS_BODY }),
 			}),
 	);
 	// У второго трека текста нет: редактор должен показать «Добавить текст».
@@ -218,7 +226,7 @@ test("текст: пустое значение сохраняется как о
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify(LYRICS_BODY),
+				body: JSON.stringify({ data: LYRICS_BODY }),
 			});
 		},
 	);
@@ -287,9 +295,11 @@ test("аудио всегда стартует с начала", async ({ page }
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({
-				id: 1,
-				email: "user@example.com",
-				is_admin: false,
+				data: {
+					id: 1,
+					email: "user@example.com",
+					is_admin: false,
+				},
 			}),
 		}),
 	);
@@ -300,10 +310,12 @@ test("аудио всегда стартует с начала", async ({ page }
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					items: [audioItem(1, "Первый трек")],
-					total: 1,
-					limit: 24,
-					offset: 0,
+					data: {
+						items: [audioItem(1, "Первый трек")],
+						total: 1,
+						limit: 24,
+						offset: 0,
+					},
 				}),
 			}),
 	);
@@ -313,7 +325,9 @@ test("аудио всегда стартует с начала", async ({ page }
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 20, offset: 0 },
+				}),
 			}),
 	);
 	await page.route(
@@ -324,13 +338,15 @@ test("аудио всегда стартует с начала", async ({ page }
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					id: 1,
-					user_id: 1,
-					media_id: 1,
-					position: 30,
-					duration: 120,
-					completed: false,
-					updated_at: "2026-01-01T00:00:00Z",
+					data: {
+						id: 1,
+						user_id: 1,
+						media_id: 1,
+						position: 30,
+						duration: 120,
+						completed: false,
+						updated_at: "2026-01-01T00:00:00Z",
+					},
 				}),
 			});
 		},
@@ -339,14 +355,16 @@ test("аудио всегда стартует с начала", async ({ page }
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: "[]",
+			body: JSON.stringify({ data: [] }),
 		}),
 	);
 	await page.route("**/api/favorites", (route) =>
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ items: [], total: 0, limit: 200, offset: 0 }),
+			body: JSON.stringify({
+				data: { items: [], total: 0, limit: 200, offset: 0 },
+			}),
 		}),
 	);
 	await page.route(
@@ -429,9 +447,11 @@ test("текст: синхронные строки подсвечиваются
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					...LYRICS_BODY,
-					lyrics_text: SYNC_TEXT,
-					sync_data: SYNC_DATA,
+					data: {
+						...LYRICS_BODY,
+						lyrics_text: SYNC_TEXT,
+						sync_data: SYNC_DATA,
+					},
 				}),
 			}),
 	);
