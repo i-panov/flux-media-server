@@ -5,14 +5,14 @@ summary: packages/shared: apiFetch, apiFetchText и ApiError, auth-контра�
 tags: [module, shared, typescript, contracts, transport]
 sources: [src-agents, src-fixes-2026-11-25]
 created: 2026-11-30
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # mod-shared — платформенно-нейтральный пакет
 
 ## Description
 
-`packages/shared` — единственный источник API-, очереди- и lyrics-логики для обоих клиентов.[^1] Внутри `src/`: `api/` (`apiFetch`/`apiFetchBlob`/`apiFetchText`, `ApiError`, auth-контракт, транспорт web-cookies / mobile-Bearer, `RefreshError`), `core/` (media-схемы, fetch, format, search, debounce), а также `query.ts` и `storage.ts` — общий query client и `KeyValueStore`.[^2]
+`packages/shared` — единственный источник API-, очереди- и lyrics-логики для обоих клиентов.[^1] Внутри `src/`: `api/` (`apiFetch`/`apiFetchBlob`/`apiFetchText`, `ApiError`, auth-контракт, транспорт web-cookies / mobile-Bearer, `RefreshError`), `core/` (media-схемы, fetch, format, search, debounce, progressGates — гейты shouldSave/shouldDelete/isCompleted/resumePosition/buildProgressPayload, переехали из mobile), а также `query.ts` и `storage.ts` — общий query client и `KeyValueStore`.[^2]
 
 Пакет намеренно ограничен в зависимостях: чистый TypeScript без JSX, DOM, React Native и localStorage,[^3] рантайм-зависимости — только `zod`, `@tanstack/react-query` и `toqr` (QR-матрица).[^4] Платформенные различия не размазываются по коду, а инкапсулируются в двух абстракциях: `AuthTransport` (как передаются креденшелы) и `KeyValueStore` (где хранится состояние).[^5]
 
