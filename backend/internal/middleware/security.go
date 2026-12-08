@@ -20,7 +20,11 @@ func SecurityHeaders(trustedPeers []*net.IPNet) fiber.Handler {
 		c.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self' data:; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 		// HSTS только на HTTPS (в т.ч. за доверенным прокси с
 		// X-Forwarded-Proto): на HTTP-инсталляции заголовок опасен.
-		if c.Protocol() == "https" ||
+		// c.Protocol() здесь НЕ подходит: без EnableTrustedProxyCheck
+		// (выключен осознанно, см. app.go) он доверяет X-Forwarded-Proto
+		// от любого пира — прямое TLS-соединение определяем через
+		// fasthttp, а заголовку верим только за доверенным пиром.
+		if c.Context().IsTLS() ||
 			(peerTrusted(c, trustedPeers) && c.Get("X-Forwarded-Proto") == "https") {
 			c.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		}
