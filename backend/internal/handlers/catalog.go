@@ -45,7 +45,7 @@ func (h *CatalogHandler) ListWorks(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.JSON(works)
+	return response.OK(c, works)
 }
 
 func (h *CatalogHandler) GetMediaContext(c *fiber.Ctx) error {
@@ -57,7 +57,7 @@ func (h *CatalogHandler) GetMediaContext(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.JSON(result)
+	return response.OK(c, result)
 }
 
 func (h *CatalogHandler) GetWork(c *fiber.Ctx) error {
@@ -69,7 +69,7 @@ func (h *CatalogHandler) GetWork(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.JSON(work)
+	return response.OK(c, work)
 }
 
 func (h *CatalogHandler) CreateWork(c *fiber.Ctx) error {
@@ -93,7 +93,7 @@ func (h *CatalogHandler) CreateWork(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.Status(fiber.StatusCreated).JSON(created)
+	return c.Status(fiber.StatusCreated).JSON(response.SuccessResponse{Data: created})
 }
 
 func (h *CatalogHandler) UpdateWork(c *fiber.Ctx) error {
@@ -119,7 +119,7 @@ func (h *CatalogHandler) UpdateWork(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.JSON(work)
+	return response.OK(c, work)
 }
 
 func (h *CatalogHandler) DeleteWork(c *fiber.Ctx) error {
@@ -149,7 +149,7 @@ func (h *CatalogHandler) CreateSeason(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.Status(fiber.StatusCreated).JSON(season)
+	return c.Status(fiber.StatusCreated).JSON(response.SuccessResponse{Data: season})
 }
 
 func (h *CatalogHandler) UpdateSeason(c *fiber.Ctx) error {
@@ -173,7 +173,7 @@ func (h *CatalogHandler) UpdateSeason(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.JSON(season)
+	return response.OK(c, season)
 }
 
 func (h *CatalogHandler) DeleteSeason(c *fiber.Ctx) error {
@@ -232,7 +232,7 @@ func (h *CatalogHandler) AddEpisode(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.Status(fiber.StatusCreated).JSON(full)
+	return c.Status(fiber.StatusCreated).JSON(response.SuccessResponse{Data: full})
 }
 
 func (h *CatalogHandler) RemoveEpisode(c *fiber.Ctx) error {
@@ -289,7 +289,7 @@ func (h *CatalogHandler) AddFilm(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.Status(fiber.StatusCreated).JSON(full)
+	return c.Status(fiber.StatusCreated).JSON(response.SuccessResponse{Data: full})
 }
 
 func (h *CatalogHandler) RemoveFilm(c *fiber.Ctx) error {
@@ -333,7 +333,7 @@ func (h *CatalogHandler) ListFranchises(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.JSON(rows)
+	return response.OK(c, rows)
 }
 
 func (h *CatalogHandler) GetFranchise(c *fiber.Ctx) error {
@@ -345,7 +345,7 @@ func (h *CatalogHandler) GetFranchise(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.JSON(row)
+	return response.OK(c, row)
 }
 
 func (h *CatalogHandler) CreateFranchise(c *fiber.Ctx) error {
@@ -365,7 +365,7 @@ func (h *CatalogHandler) CreateFranchise(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.Status(fiber.StatusCreated).JSON(created)
+	return c.Status(fiber.StatusCreated).JSON(response.SuccessResponse{Data: created})
 }
 
 func (h *CatalogHandler) UpdateFranchise(c *fiber.Ctx) error {
@@ -387,7 +387,7 @@ func (h *CatalogHandler) UpdateFranchise(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.JSON(row)
+	return response.OK(c, row)
 }
 
 func (h *CatalogHandler) DeleteFranchise(c *fiber.Ctx) error {
@@ -426,7 +426,7 @@ func (h *CatalogHandler) AddFranchiseEntry(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.Status(fiber.StatusCreated).JSON(full)
+	return c.Status(fiber.StatusCreated).JSON(response.SuccessResponse{Data: full})
 }
 
 func (h *CatalogHandler) RemoveFranchiseEntry(c *fiber.Ctx) error {

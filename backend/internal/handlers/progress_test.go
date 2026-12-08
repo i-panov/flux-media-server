@@ -72,7 +72,7 @@ func TestProgressHandler_UpdateStoresDurationAndCompleted(t *testing.T) {
 	var progress models.WatchProgress
 	buf := bytes.Buffer{}
 	buf.ReadFrom(resp.Body)
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &progress))
+	unmarshalData(t, buf.Bytes(), &progress)
 	assert.Equal(t, 120, progress.Position)
 	assert.Equal(t, 5400, progress.Duration)
 	assert.True(t, progress.Completed)
@@ -104,7 +104,7 @@ func TestProgressHandler_GetOneReturnsSingleProgress(t *testing.T) {
 	require.Equal(t, fiber.StatusOK, resp.StatusCode)
 
 	var progress models.WatchProgress
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&progress))
+	decodeDataResp(t, resp, &progress)
 	assert.Equal(t, 42, progress.Position)
 	assert.Equal(t, 100, progress.Duration)
 }
@@ -197,7 +197,7 @@ func TestProgressHandler_ListIncludesMedia(t *testing.T) {
 			Media   *models.Media `json:"media"`
 		} `json:"items"`
 	}
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	decodeDataResp(t, resp, &body)
 	require.Len(t, body.Items, 1)
 	require.NotNil(t, body.Items[0].Media, "media должен быть заполнен Preload")
 	assert.Equal(t, body.Items[0].MediaID, body.Items[0].Media.ID)
@@ -247,7 +247,7 @@ func TestProgressHandler_OnlyVideoHasProgress(t *testing.T) {
 	resp, err := app.Test(httptest.NewRequest("GET", "/api/progress/2", nil))
 	require.NoError(t, err)
 	var zero models.WatchProgress
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&zero))
+	decodeDataResp(t, resp, &zero)
 	resp.Body.Close()
 	require.Zero(t, zero.Position)
 
@@ -261,14 +261,14 @@ func TestProgressHandler_OnlyVideoHasProgress(t *testing.T) {
 		} `json:"items"`
 		Total int64 `json:"total"`
 	}
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	decodeDataResp(t, resp, &body)
 	require.Empty(t, body.Items)
 	require.Zero(t, body.Total)
 
 	resp, err = app.Test(httptest.NewRequest("GET", "/api/progress?type=video", nil))
 	require.NoError(t, err)
 	defer resp.Body.Close()
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	decodeDataResp(t, resp, &body)
 	require.Len(t, body.Items, 1)
 	require.NotNil(t, body.Items[0].Media)
 	assert.Equal(t, models.MediaTypeVideo, body.Items[0].Media.Type)

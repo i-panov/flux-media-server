@@ -3,7 +3,6 @@ package handlers
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -44,10 +43,10 @@ func testArtistHandler(t *testing.T) (*fiber.App, *ArtistHandler, string) {
 	return app, h, coverDir
 }
 
-// parseResp разбирает JSON-ответ теста.
+// parseResp разбирает JSON-ответ теста, разворачивая конверт {"data": ...}.
 func parseResp(t *testing.T, resp *http.Response, v interface{}) {
 	t.Helper()
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(v))
+	decodeDataResp(t, resp, v)
 }
 
 func TestArtistUpdate(t *testing.T) {

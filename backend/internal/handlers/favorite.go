@@ -62,7 +62,7 @@ func (h *FavoriteHandler) AddFavorite(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to add favorite")
 	}
 
-	return c.Status(fiber.StatusCreated).JSON(fav)
+	return c.Status(fiber.StatusCreated).JSON(response.SuccessResponse{Data: fav})
 }
 
 // RemoveFavorite removes a media item from the user's favorites.
@@ -87,7 +87,7 @@ func (h *FavoriteHandler) RemoveFavorite(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to remove favorite")
 	}
 
-	return c.JSON(fiber.Map{"message": "Favorite removed"})
+	return response.OK(c, fiber.Map{"message": "Favorite removed"})
 }
 
 // ListFavorites returns the user's favorites, optionally filtered by type.
@@ -131,7 +131,7 @@ func (h *FavoriteHandler) ListFavoriteArtistIDs(c *fiber.Ctx) error {
 	if ids == nil {
 		ids = []uint{}
 	}
-	return c.JSON(fiber.Map{"items": ids})
+	return response.OK(c, fiber.Map{"items": ids})
 }
 
 // AddArtistFavorite adds an artist to the user's favorites.
@@ -174,7 +174,7 @@ func (h *FavoriteHandler) AddArtistFavorite(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to add artist favorite")
 	}
 
-	return c.Status(fiber.StatusCreated).JSON(fav)
+	return c.Status(fiber.StatusCreated).JSON(response.SuccessResponse{Data: fav})
 }
 
 // isUniqueViolation проверяет, что ошибка — именно нарушение уникального
@@ -216,5 +216,5 @@ func (h *FavoriteHandler) RemoveArtistFavorite(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to remove artist favorite")
 	}
 
-	return c.JSON(fiber.Map{"message": "Artist favorite removed"})
+	return response.OK(c, fiber.Map{"message": "Artist favorite removed"})
 }

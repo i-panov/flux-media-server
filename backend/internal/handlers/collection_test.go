@@ -107,7 +107,7 @@ func TestCollectionHandler_List(t *testing.T) {
 	var cols []models.Collection
 	buf := bytes.Buffer{}
 	buf.ReadFrom(resp.Body)
-	json.Unmarshal(buf.Bytes(), &cols)
+	unmarshalData(t, buf.Bytes(), &cols)
 	assert.Len(t, cols, 1)
 }
 
@@ -124,7 +124,7 @@ func TestCollectionHandler_Update(t *testing.T) {
 	var col models.Collection
 	buf := bytes.Buffer{}
 	buf.ReadFrom(resp.Body)
-	json.Unmarshal(buf.Bytes(), &col)
+	unmarshalData(t, buf.Bytes(), &col)
 
 	// Update
 	body, _ = json.Marshal(map[string]string{"name": "New Name"})
@@ -148,7 +148,7 @@ func TestCollectionHandler_Delete(t *testing.T) {
 	var col models.Collection
 	buf := bytes.Buffer{}
 	buf.ReadFrom(resp.Body)
-	json.Unmarshal(buf.Bytes(), &col)
+	unmarshalData(t, buf.Bytes(), &col)
 
 	// Delete
 	req = httptest.NewRequest("DELETE", "/api/collections/"+strconv.Itoa(int(col.ID)), nil)
@@ -170,7 +170,7 @@ func TestCollectionHandler_UpdateType(t *testing.T) {
 	var col models.Collection
 	buf := bytes.Buffer{}
 	buf.ReadFrom(resp.Body)
-	json.Unmarshal(buf.Bytes(), &col)
+	unmarshalData(t, buf.Bytes(), &col)
 
 	// Update type → audio применяется.
 	body, _ = json.Marshal(map[string]string{"type": string(models.MediaTypeAudio)})
@@ -183,7 +183,7 @@ func TestCollectionHandler_UpdateType(t *testing.T) {
 	buf.Reset()
 	buf.ReadFrom(resp.Body)
 	var updated models.Collection
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &updated))
+	unmarshalData(t, buf.Bytes(), &updated)
 	assert.Equal(t, models.MediaTypeAudio, updated.Type)
 }
 
@@ -200,7 +200,7 @@ func TestCollectionHandler_UpdateInvalidType(t *testing.T) {
 	var col models.Collection
 	buf := bytes.Buffer{}
 	buf.ReadFrom(resp.Body)
-	json.Unmarshal(buf.Bytes(), &col)
+	unmarshalData(t, buf.Bytes(), &col)
 
 	// Невалидный type → 400.
 	body, _ = json.Marshal(map[string]string{"type": "garbage"})
@@ -224,7 +224,7 @@ func TestCollectionHandler_AddItemDuplicate(t *testing.T) {
 	var col models.Collection
 	buf := bytes.Buffer{}
 	buf.ReadFrom(resp.Body)
-	json.Unmarshal(buf.Bytes(), &col)
+	unmarshalData(t, buf.Bytes(), &col)
 
 	// Add item — первый раз 201.
 	body, _ = json.Marshal(map[string]uint{"media_id": 1})
@@ -256,7 +256,7 @@ func TestCollectionHandler_AddAndRemoveItem(t *testing.T) {
 	var col models.Collection
 	buf := bytes.Buffer{}
 	buf.ReadFrom(resp.Body)
-	json.Unmarshal(buf.Bytes(), &col)
+	unmarshalData(t, buf.Bytes(), &col)
 
 	// Add item
 	body, _ = json.Marshal(map[string]uint{"media_id": 1})
@@ -292,7 +292,7 @@ func TestCollectionHandler_AddItemConcurrent(t *testing.T) {
 	var col models.Collection
 	buf := bytes.Buffer{}
 	buf.ReadFrom(resp.Body)
-	json.Unmarshal(buf.Bytes(), &col)
+	unmarshalData(t, buf.Bytes(), &col)
 
 	// 30 параллельных добавлений трёх медиа: каждый медиа должен
 	// добавиться ровно один раз (201), остальные — 409, но НЕ 500
@@ -339,7 +339,7 @@ func createCollectionForBulk(t *testing.T, app *fiber.App, name string) uint {
 	var col models.Collection
 	buf := bytes.Buffer{}
 	_, _ = buf.ReadFrom(resp.Body)
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &col))
+	unmarshalData(t, buf.Bytes(), &col)
 	return col.ID
 }
 
@@ -358,7 +358,7 @@ func TestCollectionHandler_AddItemsBulk(t *testing.T) {
 	var result BulkItemsResult
 	buf := bytes.Buffer{}
 	_, _ = buf.ReadFrom(resp.Body)
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &result))
+	unmarshalData(t, buf.Bytes(), &result)
 	assert.ElementsMatch(t, []uint{1, 2, 3}, result.Added)
 	assert.Equal(t, []uint{999}, result.Skipped)
 
@@ -371,7 +371,7 @@ func TestCollectionHandler_AddItemsBulk(t *testing.T) {
 	require.Equal(t, fiber.StatusOK, resp.StatusCode)
 	buf.Reset()
 	_, _ = buf.ReadFrom(resp.Body)
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &result))
+	unmarshalData(t, buf.Bytes(), &result)
 	assert.Empty(t, result.Added)
 	assert.ElementsMatch(t, []uint{1, 2}, result.Skipped)
 }
@@ -412,7 +412,7 @@ func TestCollectionHandler_MoveItemsBulk(t *testing.T) {
 	var result BulkItemsResult
 	buf := bytes.Buffer{}
 	_, _ = buf.ReadFrom(resp.Body)
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &result))
+	unmarshalData(t, buf.Bytes(), &result)
 	assert.ElementsMatch(t, []uint{1, 2}, result.Moved)
 	assert.Equal(t, []uint{4}, result.Skipped)
 
@@ -423,7 +423,7 @@ func TestCollectionHandler_MoveItemsBulk(t *testing.T) {
 	buf.Reset()
 	_, _ = buf.ReadFrom(resp.Body)
 	var sourceItems []models.Media
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &sourceItems))
+	unmarshalData(t, buf.Bytes(), &sourceItems)
 	assert.Len(t, sourceItems, 1)
 
 	req = httptest.NewRequest("GET", "/api/collections/"+strconv.Itoa(int(targetID))+"/items", nil)
@@ -432,7 +432,7 @@ func TestCollectionHandler_MoveItemsBulk(t *testing.T) {
 	buf.Reset()
 	_, _ = buf.ReadFrom(resp.Body)
 	var targetItems []models.Media
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &targetItems))
+	unmarshalData(t, buf.Bytes(), &targetItems)
 	assert.Len(t, targetItems, 2)
 }
 
@@ -457,7 +457,7 @@ func TestCollectionHandler_RemoveItemsBulk(t *testing.T) {
 	var result BulkItemsResult
 	buf := bytes.Buffer{}
 	_, _ = buf.ReadFrom(resp.Body)
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &result))
+	unmarshalData(t, buf.Bytes(), &result)
 	assert.ElementsMatch(t, []uint{1, 2}, result.Removed)
 
 	req = httptest.NewRequest("GET", "/api/collections/"+strconv.Itoa(int(colID))+"/items", nil)
@@ -466,7 +466,7 @@ func TestCollectionHandler_RemoveItemsBulk(t *testing.T) {
 	buf.Reset()
 	_, _ = buf.ReadFrom(resp.Body)
 	var items []models.Media
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &items))
+	unmarshalData(t, buf.Bytes(), &items)
 	assert.Empty(t, items)
 }
 
@@ -497,7 +497,7 @@ func TestCollectionHandler_ForeignCollectionNotModified(t *testing.T) {
 	buf := bytes.Buffer{}
 	_, _ = buf.ReadFrom(resp.Body)
 	var items []models.Media
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &items))
+	unmarshalData(t, buf.Bytes(), &items)
 	assert.Empty(t, items, "в чужую коллекцию не должно попасть ни одного элемента")
 }
 
@@ -523,7 +523,7 @@ func TestCollectionHandler_ForeignCollectionSingleAddNotModified(t *testing.T) {
 	buf := bytes.Buffer{}
 	_, _ = buf.ReadFrom(resp.Body)
 	var items []models.Media
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &items))
+	unmarshalData(t, buf.Bytes(), &items)
 	assert.Empty(t, items)
 }
 
@@ -591,7 +591,7 @@ func TestCollectionHandler_RemoveItemsBulkSkipsMissing(t *testing.T) {
 	var result BulkItemsResult
 	buf := bytes.Buffer{}
 	_, _ = buf.ReadFrom(resp.Body)
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &result))
+	unmarshalData(t, buf.Bytes(), &result)
 	assert.Equal(t, []uint{1}, result.Removed)
 	assert.Equal(t, []uint{2}, result.Skipped)
 }

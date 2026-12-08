@@ -200,7 +200,7 @@ func (h *UploadHandler) Upload(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to queue file")
 	}
 
-	return c.Status(fiber.StatusAccepted).JSON(fiber.Map{"job_id": jobID, "job_type": "upload"})
+	return c.Status(fiber.StatusAccepted).JSON(response.SuccessResponse{Data: fiber.Map{"job_id": jobID, "job_type": "upload"}})
 }
 
 // uploadVideo принимает видео в карантин для нормализации. В отличие от
@@ -246,7 +246,7 @@ func (h *UploadHandler) uploadVideo(c *fiber.Ctx, fileHeader *multipart.FileHead
 	// Ключ ответа — тот же job_id плюс тип задания: клиент с job_type
 	// опрашивает нужный эндпоинт (/uploads/:id или /transcodes/:id),
 	// а fallback в UploadStatus остаётся для старых клиентов.
-	return c.Status(fiber.StatusAccepted).JSON(fiber.Map{"job_id": taskID, "job_type": "transcode"})
+	return c.Status(fiber.StatusAccepted).JSON(response.SuccessResponse{Data: fiber.Map{"job_id": taskID, "job_type": "transcode"}})
 }
 
 // saveUploadExclusive сохраняет загрузку под свободным именем:
@@ -307,7 +307,7 @@ func (h *UploadHandler) UploadStatus(c *fiber.Ctx) error {
 	status, ok := h.queue.Status(uint64(id))
 	if !ok {
 		if st, ok := h.transQueue.Get(uint64(id)); ok {
-			return c.JSON(transcodeStatusResponse(c, h.mediaRepo, id, st))
+			return response.OK(c, transcodeStatusResponse(c, h.mediaRepo, id, st))
 		}
 		return response.Error(c, fiber.StatusNotFound, "Upload job not found")
 	}
@@ -338,7 +338,7 @@ func (h *UploadHandler) UploadStatus(c *fiber.Ctx) error {
 			resp["media"] = media
 		}
 	}
-	return c.JSON(resp)
+	return response.OK(c, resp)
 }
 
 // CancelUpload cancels a pending or in-flight upload job (204) and removes

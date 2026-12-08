@@ -75,7 +75,7 @@ func (h *ArtistHandler) List(c *fiber.Ctx) error {
 	for i := range artists {
 		artists[i].HasCover = hasCover[artists[i].ID]
 	}
-	return c.JSON(fiber.Map{"items": artists})
+	return response.OK(c, fiber.Map{"items": artists})
 }
 
 // artistCoverIndex за один проход по папке обложек строит множество ID
@@ -131,7 +131,7 @@ func (h *ArtistHandler) Update(c *fiber.Ctx) error {
 			return response.Error(c, fiber.StatusInternalServerError, "Failed to update artist")
 		}
 	}
-	return c.JSON(artist)
+	return response.OK(c, artist)
 }
 
 // UploadCover сохраняет обложку артиста (jpg/jpeg/png/webp, до 10 МБ).
@@ -214,7 +214,7 @@ func (h *ArtistHandler) UploadCover(c *fiber.Ctx) error {
 		}
 	}
 
-	return c.JSON(fiber.Map{"ok": true})
+	return response.OK(c, fiber.Map{"ok": true})
 }
 
 // mimeTypeByExtForCover — MIME-тип обложки по расширению.

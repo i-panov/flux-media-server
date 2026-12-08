@@ -11,6 +11,18 @@ type ErrorResponse struct {
 	Details string `json:"details,omitempty"`
 }
 
+// SuccessResponse — единый конверт успешных JSON-ответов API.
+// Клиенты разворачивают data через shared apiFetch и валидируют
+// внутренность своими zod-схемами без изменений.
+type SuccessResponse struct {
+	Data interface{} `json:"data"`
+}
+
+// OK sends a JSON success response wrapped in the standard envelope.
+func OK(c *fiber.Ctx, data interface{}) error {
+	return c.JSON(SuccessResponse{Data: data})
+}
+
 // Error sends a JSON error response with the given status code.
 func Error(c *fiber.Ctx, status int, message string) error {
 	return c.Status(status).JSON(ErrorResponse{Error: message})
@@ -34,7 +46,7 @@ func ClampPage(limit, offset, defLimit int) (int, int) {
 
 // Paginated — единый формат пагинированного ответа {items, total, limit, offset}.
 func Paginated(c *fiber.Ctx, items interface{}, total int64, limit, offset int) error {
-	return c.JSON(fiber.Map{
+	return OK(c, fiber.Map{
 		"items":  items,
 		"total":  total,
 		"limit":  limit,

@@ -3,7 +3,6 @@ package handlers
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"mime/multipart"
 	"net/http/httptest"
 	"testing"
@@ -70,7 +69,7 @@ func TestThumbHandler_UploadCoverValidJPEG(t *testing.T) {
 	var parsed map[string]string
 	buf := bytes.Buffer{}
 	buf.ReadFrom(resp.Body)
-	require.NoError(t, json.Unmarshal(buf.Bytes(), &parsed))
+	unmarshalData(t, buf.Bytes(), &parsed)
 	assert.Equal(t, "/api/media/1/cover", parsed["cover_url"])
 }
 

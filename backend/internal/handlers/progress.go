@@ -85,7 +85,7 @@ func (h *ProgressHandler) GetOne(c *fiber.Ctx) error {
 	if media.Type != models.MediaTypeVideo {
 		// Контракт shared-клиентов: валидный объект прогресса, но нулевой.
 		// GET аудио всегда начинает с начала.
-		return c.JSON(models.WatchProgress{
+		return response.OK(c, models.WatchProgress{
 			UserID: userID, MediaID: mediaID, Position: 0, Duration: 0,
 		})
 	}
@@ -94,7 +94,7 @@ func (h *ProgressHandler) GetOne(c *fiber.Ctx) error {
 		return repoError(c, err, "Progress not found", "Failed to fetch progress")
 	}
 
-	return c.JSON(progress)
+	return response.OK(c, progress)
 }
 
 func (h *ProgressHandler) Update(c *fiber.Ctx) error {
@@ -134,7 +134,7 @@ func (h *ProgressHandler) Update(c *fiber.Ctx) error {
 	if media.Type != models.MediaTypeVideo {
 		// Заодно убираем старые записи, созданные до этого правила.
 		_ = h.progressRepo.Delete(ctx, userID, mediaID)
-		return c.JSON(models.WatchProgress{
+		return response.OK(c, models.WatchProgress{
 			UserID: userID, MediaID: mediaID, Position: 0, Duration: 0,
 		})
 	}
@@ -159,7 +159,7 @@ func (h *ProgressHandler) Update(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to update progress")
 	}
 
-	return c.JSON(progress)
+	return response.OK(c, progress)
 }
 
 func (h *ProgressHandler) Delete(c *fiber.Ctx) error {
@@ -185,5 +185,5 @@ func (h *ProgressHandler) Delete(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to delete progress")
 	}
 
-	return c.JSON(fiber.Map{"message": "Progress deleted successfully"})
+	return response.OK(c, fiber.Map{"message": "Progress deleted successfully"})
 }

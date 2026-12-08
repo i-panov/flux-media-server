@@ -73,7 +73,7 @@ func (h *TrashHandler) List(c *fiber.Ctx) error {
 		media = []models.Media{}
 	}
 
-	return c.JSON(TrashListResponse{Collections: cols, Media: media})
+	return response.OK(c, TrashListResponse{Collections: cols, Media: media})
 }
 
 // RestoreMedia возвращает медиа из корзины. Файл всё время лежал
@@ -125,7 +125,7 @@ func (h *TrashHandler) RestoreMedia(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to restore media")
 	}
 
-	return c.JSON(fiber.Map{"message": "Media restored"})
+	return response.OK(c, fiber.Map{"message": "Media restored"})
 }
 
 // RestoreCollection возвращает поддерево из корзины; при недоступном
@@ -151,7 +151,7 @@ func (h *TrashHandler) RestoreCollection(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to restore collection")
 	}
 
-	return c.JSON(fiber.Map{"message": "Collection restored"})
+	return response.OK(c, fiber.Map{"message": "Collection restored"})
 }
 
 // PurgeMedia сносит медиа навсегда: строка (hard), связи каскадом,
@@ -176,7 +176,7 @@ func (h *TrashHandler) PurgeMedia(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to purge media")
 	}
 
-	return c.JSON(fiber.Map{"message": "Media permanently deleted"})
+	return response.OK(c, fiber.Map{"message": "Media permanently deleted"})
 }
 
 // PurgeCollection сносит поддерево навсегда (элементы + строки).
@@ -202,7 +202,7 @@ func (h *TrashHandler) PurgeCollection(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to purge collection")
 	}
 
-	return c.JSON(fiber.Map{"message": "Collection permanently deleted"})
+	return response.OK(c, fiber.Map{"message": "Collection permanently deleted"})
 }
 
 // Empty вычищает всю корзину: коллекции пользователя и все медиа.
@@ -256,7 +256,7 @@ func (h *TrashHandler) Empty(c *fiber.Ctx) error {
 		}
 	}
 
-	return c.JSON(fiber.Map{"message": "Trash emptied"})
+	return response.OK(c, fiber.Map{"message": "Trash emptied"})
 }
 
 // Stats отдаёт живые счётчики поддерева коллекции для confirm-диалога
@@ -287,7 +287,7 @@ func (h *TrashHandler) Stats(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch stats")
 	}
 
-	return c.JSON(fiber.Map{"subcollections": collections, "items": items})
+	return response.OK(c, fiber.Map{"subcollections": collections, "items": items})
 }
 
 // trashedMedia грузит trashed-строку медиа (живые сюда не попадают:

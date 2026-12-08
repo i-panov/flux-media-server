@@ -53,7 +53,7 @@ func (h *SubsHandler) ListSubs(c *fiber.Ctx) error {
 			URL:  fmt.Sprintf("/api/media/%d/subs/%s", mediaID, sub.Lang),
 		})
 	}
-	return c.JSON(items)
+	return response.OK(c, items)
 }
 
 // ServeSub отдаёт WebVTT-файл дорожки. Путь берётся только из БД;

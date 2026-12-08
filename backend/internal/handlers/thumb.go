@@ -238,5 +238,5 @@ func (h *ThumbHandler) UploadCover(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to update cover")
 	}
 
-	return c.JSON(fiber.Map{"cover_url": coverURL})
+	return response.OK(c, fiber.Map{"cover_url": coverURL})
 }

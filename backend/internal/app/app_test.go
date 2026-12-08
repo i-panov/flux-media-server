@@ -106,6 +106,23 @@ func parseResp(t *testing.T, resp *http.Response, v interface{}) {
 	}
 }
 
+// parseDataResp — то же, что parseResp, но разворачивает единый конверт
+// {"data": ...} успешных ответов (см. response.OK).
+func parseDataResp(t *testing.T, resp *http.Response, v interface{}) {
+	t.Helper()
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	if v != nil {
+		var env struct {
+			Data json.RawMessage `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(body, &env), "body: %s", string(body))
+		require.NotEmpty(t, env.Data, "expected data envelope, body: %s", string(body))
+		require.NoError(t, json.Unmarshal(env.Data, v), "data: %s", string(env.Data))
+	}
+}
+
 func testReq(method, uri string, body io.Reader) *http.Request {
 	req := httptest.NewRequest(method, uri, body)
 	req.Header.Set("Content-Type", "application/json")
@@ -125,7 +142,7 @@ func getAuthToken(t *testing.T, application *App, email string) string {
 	require.Equal(t, fiber.StatusOK, resp.StatusCode)
 
 	var body map[string]interface{}
-	parseResp(t, resp, &body)
+	parseDataResp(t, resp, &body)
 	return body["token"].(string)
 }
 
@@ -145,7 +162,7 @@ func TestHealthEndpoint(t *testing.T) {
 	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
 
 	var body map[string]string
-	parseResp(t, resp, &body)
+	parseDataResp(t, resp, &body)
 	assert.Equal(t, "ok", body["status"])
 	assert.NotEmpty(t, body["version"])
 }
@@ -229,7 +246,7 @@ func TestAuthRequestCode(t *testing.T) {
 	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
 
 	var body map[string]interface{}
-	parseResp(t, resp, &body)
+	parseDataResp(t, resp, &body)
 	assert.Equal(t, "Code sent successfully", body["message"])
 }
 
@@ -259,7 +276,7 @@ func TestAuthRequestCodeUnknownEmail(t *testing.T) {
 
 	// Не раскрываем существование email в allowlist — ответ как при успехе.
 	var body map[string]interface{}
-	parseResp(t, resp, &body)
+	parseDataResp(t, resp, &body)
 	assert.Equal(t, "Code sent successfully", body["message"])
 }
 
@@ -277,7 +294,7 @@ func TestAuthVerifyCode(t *testing.T) {
 	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
 
 	var body map[string]interface{}
-	parseResp(t, resp, &body)
+	parseDataResp(t, resp, &body)
 	assert.NotEmpty(t, body["token"])
 
 	user, ok := body["user"].(map[string]interface{})
@@ -330,7 +347,7 @@ func TestAuthMe(t *testing.T) {
 	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
 
 	var body map[string]interface{}
-	parseResp(t, resp, &body)
+	parseDataResp(t, resp, &body)
 	assert.Equal(t, "me@example.com", body["email"])
 }
 
@@ -345,7 +362,7 @@ func TestMediaListEmpty(t *testing.T) {
 	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
 
 	var body map[string]interface{}
-	parseResp(t, resp, &body)
+	parseDataResp(t, resp, &body)
 	assert.Equal(t, float64(0), body["total"])
 }
 

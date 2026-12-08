@@ -72,7 +72,7 @@ func (h *CollectionHandler) Create(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to create collection")
 	}
 
-	return c.Status(fiber.StatusCreated).JSON(col)
+	return c.Status(fiber.StatusCreated).JSON(response.SuccessResponse{Data: col})
 }
 
 func (h *CollectionHandler) List(c *fiber.Ctx) error {
@@ -88,7 +88,7 @@ func (h *CollectionHandler) List(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch collections")
 	}
 
-	return c.JSON(cols)
+	return response.OK(c, cols)
 }
 
 func (h *CollectionHandler) Update(c *fiber.Ctx) error {
@@ -169,7 +169,7 @@ func (h *CollectionHandler) Update(c *fiber.Ctx) error {
 		}
 	}
 
-	return c.JSON(updated)
+	return response.OK(c, updated)
 }
 
 // mapParentError переводит ошибки привязки родителя в HTTP-ответы.
@@ -216,7 +216,7 @@ func (h *CollectionHandler) Delete(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to delete collection")
 	}
 
-	return c.JSON(fiber.Map{"message": "Collection deleted"})
+	return response.OK(c, fiber.Map{"message": "Collection deleted"})
 }
 
 type AddItemRequest struct {
@@ -267,7 +267,7 @@ func (h *CollectionHandler) AddItem(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to add item to collection")
 	}
 
-	return c.Status(fiber.StatusCreated).JSON(item)
+	return c.Status(fiber.StatusCreated).JSON(response.SuccessResponse{Data: item})
 }
 
 type MoveItemRequest struct {
@@ -324,7 +324,7 @@ func (h *CollectionHandler) MoveItem(c *fiber.Ctx) error {
 		}
 	}
 
-	return c.JSON(item)
+	return response.OK(c, item)
 }
 
 func (h *CollectionHandler) RemoveItem(c *fiber.Ctx) error {
@@ -350,7 +350,7 @@ func (h *CollectionHandler) RemoveItem(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to remove item")
 	}
 
-	return c.JSON(fiber.Map{"message": "Item removed"})
+	return response.OK(c, fiber.Map{"message": "Item removed"})
 }
 
 func (h *CollectionHandler) ListItems(c *fiber.Ctx) error {
@@ -375,7 +375,7 @@ func (h *CollectionHandler) ListItems(c *fiber.Ctx) error {
 		media = []models.Media{}
 	}
 
-	return c.JSON(media)
+	return response.OK(c, media)
 }
 
 // maxBulkItems — потолок числа элементов в групповой операции.
@@ -477,7 +477,7 @@ func (h *CollectionHandler) AddItemsBulk(c *fiber.Ctx) error {
 		result.Added = append(result.Added, mediaID)
 	}
 
-	return c.JSON(result)
+	return response.OK(c, result)
 }
 
 // MoveItemsBulk переносит несколько элементов из своей коллекции в другую.
@@ -536,7 +536,7 @@ func (h *CollectionHandler) MoveItemsBulk(c *fiber.Ctx) error {
 		result.Moved = append(result.Moved, item.MediaID)
 	}
 
-	return c.JSON(result)
+	return response.OK(c, result)
 }
 
 // RemoveItemsBulk убирает несколько элементов из коллекции.
@@ -573,7 +573,7 @@ func (h *CollectionHandler) RemoveItemsBulk(c *fiber.Ctx) error {
 		result.Removed = append(result.Removed, mediaID)
 	}
 
-	return c.JSON(result)
+	return response.OK(c, result)
 }
 
 // getOwnedCollection loads the collection and verifies it belongs to the

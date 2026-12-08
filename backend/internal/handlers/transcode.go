@@ -49,7 +49,7 @@ func (h *TranscodeHandler) TranscodeStatus(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusNotFound, "Transcode job not found")
 	}
 
-	return c.JSON(transcodeStatusResponse(c, h.mediaRepo, id, st))
+	return response.OK(c, transcodeStatusResponse(c, h.mediaRepo, id, st))
 }
 
 // TranscodeCancel отменяет задание нормализации.

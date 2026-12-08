@@ -3,7 +3,6 @@ package handlers_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"io"
 	"net/http/httptest"
 	"os"
@@ -91,7 +90,7 @@ func TestAdminUsersList(t *testing.T) {
 	require.NoError(t, err)
 
 	var users []adminUserJSON
-	require.NoError(t, json.Unmarshal(body, &users))
+	unmarshalData(t, body, &users)
 	require.Len(t, users, 2)
 	assert.Equal(t, uint(1), users[0].ID)
 	assert.Equal(t, "admin@test.com", users[0].Email)

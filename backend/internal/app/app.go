@@ -681,7 +681,7 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 	// (его используют фронтенд и Dockerfile HEALTHCHECK). Версия внутри —
 	// для сверки свежести бэкенда из приложения (Настройки → О приложении).
 	fiberApp.Get("/api/health", func(c *fiber.Ctx) error {
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		return response.OK(c, fiber.Map{
 			"status":  "ok",
 			"version": version,
 		})

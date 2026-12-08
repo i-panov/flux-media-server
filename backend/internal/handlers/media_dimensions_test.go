@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"context"
-	"encoding/json"
 	"net/http/httptest"
 	"testing"
 
@@ -43,7 +42,7 @@ func TestMediaHandler_GetExposesVideoDimensions(t *testing.T) {
 		Width  int `json:"width"`
 		Height int `json:"height"`
 	}
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+	decodeDataResp(t, resp, &out)
 	assert.Equal(t, 1920, out.Width)
 	assert.Equal(t, 1080, out.Height)
 }

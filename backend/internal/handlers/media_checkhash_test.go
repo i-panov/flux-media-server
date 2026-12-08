@@ -37,7 +37,7 @@ func TestMediaHandler_CheckHashUnknownIsNotDuplicate(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, fiber.StatusOK, resp.StatusCode)
 		var out map[string]any
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+		decodeDataResp(t, resp, &out)
 		return out
 	}
 
