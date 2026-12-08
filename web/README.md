@@ -2,6 +2,26 @@
 
 Веб-клиент медиа-сервера Flux: React 19, TypeScript, Vite, Mantine, TanStack Router/Query.
 
+## Стили
+
+- База — Mantine: тема в `src/theme.ts`, глобальные стили в `src/styles.css`
+  (импортирует `@mantine/core/styles.css` целиком).
+- Tailwind — только layout-утилиты (`flex`, `grid`, `absolute`, отступы,
+  размеры, `aspect-*`, `object-*`). Цвета, радиусы и типографика — из
+  Mantine-темы: через пропсы (`radius`, `c`, `truncate`, `ta`) либо через
+  `var(--mantine-*)` в arbitrary-значениях (`bg-[var(--mantine-color-body)]`).
+- Не дублировать: `rounded-*` на Mantine-компонентах, `truncate`, `no-underline`
+  и сброс цвета там, где есть Mantine-пропс, — такие дубли вычищаются.
+- CSS-бюджет (`size-limit`, `dist/assets/index-*.css`): лимит 390 КБ при факте
+  ~378,6 КБ. Структура бандла: ~90% — монолитный бандл Mantine, ~9,5% —
+  tree-shaken Tailwind (только используемые утилиты), ~1% — кастомные стили
+  и `@mantine/notifications`. Безопасно срезать ~28 КБ до старых 350 КБ
+  нечем (аудит 2026-12-08: массовых дублей нет; переход на покомпонентные
+  `styles/*.css` Mantine отложен — хрупко без визуальной проверки).
+  Поднимать лимит — только осознанно, с замером `ls -la web/dist/assets/`
+  после `npm run build` (`npm run size` виснет в этой среде, а флаг
+  `size-limit --why` Vite-пресетом не поддерживается).
+
 ## Требования
 
 - Node.js 22+

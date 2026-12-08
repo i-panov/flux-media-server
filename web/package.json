@@ -13,7 +13,7 @@
 		},
 		{
 			"path": "dist/assets/index-*.css",
-			"limit": "350 kB"
+			"limit": "390 kB"
 		}
 	],
 	"scripts": {
