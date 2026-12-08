@@ -483,10 +483,10 @@ export function startUpload(
 			);
 		}
 		if (result.status === 401 && allowRetry) {
-			// apiFetch сам обновит пару токенов; после него перечитываем
-			// заголовки. Если refresh не удался, его ошибка информативнее
-			// исходного 401.
-			await apiFetch<unknown>("/media");
+			// Лёгкий preflight /auth/me: apiFetch сам обновит пару токенов;
+			// после него перечитываем заголовки. Если refresh не удался,
+			// его ошибка информативнее исходного 401.
+			await apiFetch<unknown>("/auth/me");
 			if (aborted) {
 				throw new UploadAbortedError();
 			}

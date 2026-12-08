@@ -189,7 +189,7 @@ export function useVideoSource({
 		};
 		setSourceReady(false);
 		try {
-			await apiFetch<unknown>(`/media/${mediaId}`);
+			await apiFetch<unknown>("/auth/me");
 			if (mountedRef.current) {
 				reloadSource();
 			}
