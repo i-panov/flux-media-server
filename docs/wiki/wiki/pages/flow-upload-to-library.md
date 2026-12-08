@@ -5,12 +5,12 @@ summary: Два пути загрузки: аудио идёт в upload-оче�
 tags: [flow, upload, transcode, scanner, dedupe, quarantine]
 sources: [src-readme, src-fixes-2026-11-25]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-08
 ---
 
 # flow-upload-to-library — от файла до записи в библиотеке
 
-> Структурные утверждения этой страницы сверены с кодом (`handlers/upload.go`, `services/upload_queue.go`, `services/transcode_queue.go`, `services/scanner.go`, коммит `f9c77e9`) и помечены маркером Verified, а не сносками. Сноски оставлены за тем, что описано в документах.
+> Структурные утверждения этой страницы сверены с кодом (`handlers/upload.go`, `services/upload_queue.go`, `services/transcode_{scheduler,worker}.go`, `services/scanner.go`, коммит `f9c77e9`) и помечены маркером Verified, а не сносками. Сноски оставлены за тем, что описано в документах.
 
 ## Description
 
@@ -35,7 +35,7 @@ updated: 2026-11-30
 5. **Воркер транскода** нормализует файл, резервирует publishing-путь (`ReservePublishingPath`) и публикует результат в библиотеку. Статусы: `queued`, `processing`, `done`; при старте зависшие `processing` возвращаются в `queued`, а `RecoverStale` и `Stop` разбираются с дочерними заданиями и ffmpeg.
 6. **Запись в библиотеке создаёт сканер,** а не транскод: `createNewMedia` появляется в `scanner.go`, а скан запускается на старте в фоне и далее периодически.
 
-> Verified ~2026-11: `handlers/upload.go` (`uploadVideo`: `MkdirAll(OriginalsDir)`, `EnsureSpaceForUpload` → 507, `saveUploadExclusive`, `transQueue.Enqueue`, удаление файла при ошибке); `services/transcode_queue.go` (статусы, `ReservePublishingPath`, `RecoverStale`, `RequeueInterrupted`); `services/scanner.go` (`createNewMedia`); `app/app.go` (скан на старте и периодический проход).
+> Verified ~2026-11: `handlers/upload.go` (`uploadVideo`: `MkdirAll(OriginalsDir)`, `EnsureSpaceForUpload` → 507, `saveUploadExclusive`, `transQueue.Enqueue`, удаление файла при ошибке); `services/transcode_{scheduler,worker}.go` (статусы, `ReservePublishingPath`, `RecoverStale`, `RequeueInterrupted`); `services/scanner.go` (`createNewMedia`); `app/app.go` (скан на старте и периодический проход).
 
 ## Где пути сходятся
 

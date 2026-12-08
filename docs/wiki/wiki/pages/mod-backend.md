@@ -14,7 +14,7 @@ updated: 2026-12-07
 
 Backend — слой, владеющий данными и отдающий API обоим клиентам. Стек: Go 1.27, Fiber, GORM, SQLite через CGO-драйвер `mattn/go-sqlite3`.[^1] Модуль называется `flux`, а не `flux-media-server` — это важно для импортов внутри репозитория.[^2]
 
-Точка сборки — `backend/internal/app/app.go`: там DI, регистрация маршрутов и lifecycle.[^3] Слои разделены по ответственности: `handlers/` принимает `*fiber.Ctx` и формирует ответы через `response.Error()`/`response.OK()`, `services/` держит бизнес-логику, `repository/` — доступ к данным; интерфейсы обоих слоёв вынесены в отдельные `interfaces.go`.[^4] Модели — GORM-структуры в `models/`, миграции — ad-hoc в `repository/db.go` с версией в таблице `schema_migrations`.[^5]
+Точка сборки — `backend/internal/app/app.go`: там DI, регистрация маршрутов и lifecycle.[^3] Слои разделены по ответственности: `handlers/` принимает `*fiber.Ctx` и формирует ответы через `response.Error()`/`response.OK()`, `services/` держит бизнес-логику, `repository/` — доступ к данным; интерфейсы обоих слоёв вынесены в отдельные `interfaces.go`.[^4] Модели — GORM-структуры в `models/`, миграции — ad-hoc в пакете `repository/migrations/` (`db.go` — bootstrap, `AutoMigrate`, триггеры и сиды) с версией в таблице `schema_migrations`.[^5]
 
 Фоновая работа вынесена в очереди upload/transcode/extract. Они стартуют не сразу, а после создания каталогов и валидации `contentDirs`; при остановке `Shutdown` дожидается завершения скана и backfill dimensions.[^6] Настройки инстанса хранятся в key/value-таблице `settings`: persisted-значение вроде `storage.auto_cleanup_originals` перекрывает YAML, а конфиг остаётся fallback'ом.[^7]
 
