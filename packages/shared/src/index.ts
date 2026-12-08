@@ -114,6 +114,7 @@ export * from "./core/downloads";
 export * from "./core/format";
 export * from "./core/lyricsSync";
 export * from "./core/media";
+export * from "./core/progressGates";
 export * from "./core/search";
 export * from "./core/webvtt";
 export { type QrMatrix, qrMatrix } from "./qr";

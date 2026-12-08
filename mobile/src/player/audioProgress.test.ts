@@ -4,7 +4,7 @@ import {
 	shouldApplyResume,
 	shouldPreemptResumeOn401,
 } from "./audioProgress";
-import { buildProgressPayload } from "./videoProgress";
+import { buildProgressPayload } from "@flux/shared";
 
 const progress = {
 	position: 42,
