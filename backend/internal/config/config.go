@@ -234,6 +234,9 @@ func Load(path string) (*Config, error) {
 	if cfg.Auth.MaxOTPEntries == 0 {
 		cfg.Auth.MaxOTPEntries = 10000
 	}
+	// Явный pepper короче 16 символов — почти наверняка слабый
+	// человеческий секрет для HMAC; дефолт (jwt_secret ≥32) не затрагивается.
+	pepperExplicit := cfg.Auth.DevicePepper != "" || os.Getenv("FLUX_DEVICE_PEPPER") != ""
 	if cfg.Auth.DevicePepper == "" {
 		cfg.Auth.DevicePepper = cfg.Auth.JWTSecret
 	}
@@ -396,6 +399,10 @@ func Load(path string) (*Config, error) {
 	// Validate JWT secret
 	if len(cfg.Auth.JWTSecret) < 32 {
 		return nil, errors.New("jwt_secret must be at least 32 characters")
+	}
+
+	if pepperExplicit && len(cfg.Auth.DevicePepper) < 16 {
+		return nil, errors.New("auth.device_pepper must be at least 16 characters (generate with: openssl rand -base64 48)")
 	}
 
 	// Refuse to run in production mode with the well-known default secret.

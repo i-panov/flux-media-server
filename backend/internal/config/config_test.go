@@ -533,8 +533,50 @@ auth:
 	require.NoError(t, err)
 	require.Equal(t, "explicit-pepper-value", cfg.Auth.DevicePepper)
 
-	t.Setenv("FLUX_DEVICE_PEPPER", "env-pepper-value")
+	t.Setenv("FLUX_DEVICE_PEPPER", "env-pepper-value-16ch+")
 	cfg, err = Load(configPath)
 	require.NoError(t, err)
-	require.Equal(t, "env-pepper-value", cfg.Auth.DevicePepper)
+	require.Equal(t, "env-pepper-value-16ch+", cfg.Auth.DevicePepper)
+}
+
+// TestLoadDevicePepperMinLength: явно заданный короткий pepper отклоняется,
+// дефолт (пусто → jwt_secret) и pepper длиной ≥16 принимаются.
+func TestLoadDevicePepperMinLength(t *testing.T) {
+	write := func(t *testing.T, pepperLine string) string {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "config.yaml")
+		content := `
+database:
+  path: "./test.db"
+auth:
+  jwt_secret: "test-secret-that-is-at-least-32-chars"
+` + pepperLine
+		require.NoError(t, os.WriteFile(configPath, []byte(content), 0644))
+		return configPath
+	}
+
+	t.Run("short yaml pepper rejected", func(t *testing.T) {
+		_, err := Load(write(t, "  device_pepper: \"short\"\n"))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "device_pepper")
+	})
+
+	t.Run("short env pepper rejected", func(t *testing.T) {
+		t.Setenv("FLUX_DEVICE_PEPPER", "x")
+		_, err := Load(write(t, ""))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "device_pepper")
+	})
+
+	t.Run("16 char pepper allowed", func(t *testing.T) {
+		cfg, err := Load(write(t, "  device_pepper: \"1234567890123456\"\n"))
+		require.NoError(t, err)
+		assert.Equal(t, "1234567890123456", cfg.Auth.DevicePepper)
+	})
+
+	t.Run("empty pepper defaults to jwt_secret", func(t *testing.T) {
+		cfg, err := Load(write(t, ""))
+		require.NoError(t, err)
+		assert.Equal(t, "test-secret-that-is-at-least-32-chars", cfg.Auth.DevicePepper)
+	})
 }
