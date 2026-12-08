@@ -1,4 +1,4 @@
-.PHONY: help backend-lint backend-lint-install semgrep semgrep-deep deslop analyze codeql codeql-analyze backend-build backend-run backend-test web-dev web-build web-lint web-test mobile-check mobile-export docker-build docker-up
+.PHONY: help backend-lint backend-lint-install deslop deslop-install semgrep semgrep-deep analyze codeql codeql-analyze backend-build backend-run backend-test web-dev web-build web-lint web-test mobile-check mobile-export docker-build docker-up
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -59,6 +59,9 @@ backend-lint: ## Run golangci-lint
 
 backend-lint-install: ## Install golangci-lint
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+
+deslop-install: ## Install deslop-please architectural linter (pinned, cf. backend-lint-install)
+	cargo install deslop-please --version 0.2.0
 
 semgrep: ## Semgrep security/best-practice scan
 	semgrep scan --metrics=off --config .semgrep/rules \

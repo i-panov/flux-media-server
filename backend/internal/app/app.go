@@ -19,6 +19,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/limiter"
 	fiberrecover "github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/valyala/fasthttp"
+	"gorm.io/gorm"
 
 	"flux/internal/config"
 	"flux/internal/email"
@@ -276,29 +277,23 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		return nil, fmt.Errorf("get sql db: %w", err)
 	}
 
-	// Repositories
-	userRepo := repository.NewUserRepository(db)
-	mediaRepo := repository.NewMediaRepository(db)
-	progressRepo := repository.NewProgressRepository(db)
-	favRepo := repository.NewFavoriteRepository(db)
-	colRepo := repository.NewCollectionRepository(db)
-	colItemRepo := repository.NewCollectionItemRepository(db)
-	workRepo := repository.NewWorkRepository(db)
-	franchiseRepo := repository.NewFranchiseRepository(db)
-	lyricsRepo := repository.NewLyricsRepository(db)
-	refreshTokenRepo := repository.NewRefreshTokenRepository(db)
-	// Пустой pepper запрещён конструктором репозитория: повторяем дефолт
-	// config.Load (pepper = JWTSecret) для программно собранных конфигов, которые
-	// Load не проходили — например, в тестах.
-	devicePepper := cfg.Auth.DevicePepper
-	if devicePepper == "" {
-		devicePepper = cfg.Auth.JWTSecret
-	}
-	deviceAuthRepo := repository.NewDeviceAuthRepository(db, devicePepper)
-	artistRepo := repository.NewArtistRepository(db)
-	taskRepo := repository.NewTranscodeTaskRepository(db)
-	subRepo := repository.NewSubtitleRepository(db)
-	settingRepo := repository.NewSettingRepository(db)
+	// Repositories — конструкторы без побочных эффектов, порядок как был.
+	repos := initRepositories(db, cfg)
+	userRepo := repos.users
+	mediaRepo := repos.media
+	progressRepo := repos.progress
+	favRepo := repos.favs
+	colRepo := repos.collections
+	colItemRepo := repos.collectionItems
+	workRepo := repos.works
+	franchiseRepo := repos.franchises
+	lyricsRepo := repos.lyrics
+	refreshTokenRepo := repos.refreshTokens
+	deviceAuthRepo := repos.deviceAuths
+	artistRepo := repos.artists
+	taskRepo := repos.transcodeTasks
+	subRepo := repos.subs
+	settingRepo := repos.settings
 
 	// Services
 	otpStore := services.NewOTPStore(
@@ -550,14 +545,745 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 			})
 		},
 	})
+	clientKey := makeClientKey(trustedProxies)
+	initMiddleware(fiberApp, cfg, jwtService, userRepo, trustedProxies, clientKey)
+
+	// Health check — единственный канонический эндпоинт /api/health
+	// (его используют фронтенд и Dockerfile HEALTHCHECK). Версия внутри —
+	// для сверки свежести бэкенда из приложения (Настройки → О приложении).
+	fiberApp.Get("/api/health", func(c *fiber.Ctx) error {
+		return response.OK(c, fiber.Map{
+			"status":  "ok",
+			"version": version,
+		})
+	})
+
+	uploadKey := makeUploadKey(clientKey)
+	limiters := initLimiters(cfg, clientKey, uploadKey)
+
+	h := &routeHandlers{
+		auth: authHandler, media: mediaHandler, thumb: thumbHandler,
+		upload: uploadHandler, transcode: transcodeHandler, subs: subsHandler,
+		admin: adminHandler, extract: extractHandler, progress: progressHandler,
+		metadata: metadataHandler, favorite: favoriteHandler, collection: collectionHandler,
+		catalog: catalogHandler, tag: tagHandler, clip: clipHandler,
+		importH: importHandler, maintenance: maintenanceHandler, trash: trashHandler,
+		lyrics: lyricsHandler, artist: artistHandler, download: downloadHandler,
+	}
+	if err := registerRoutes(fiberApp, cfg, h, limiters, jwtService, userRepo); err != nil {
+		return nil, err
+	}
+
+	// Start file watcher if enabled.
+	opt := options{backgroundWorkers: true}
+	for _, apply := range opts {
+		apply(&opt)
+	}
+	bg := startBackground(backgroundDeps{
+		cfg:               cfg,
+		watcher:           watcherService,
+		scanner:           scanner,
+		refreshTokens:     refreshTokenRepo,
+		media:             mediaRepo,
+		thumbnailQueue:    thumbnailQueue,
+		backgroundWorkers: opt.backgroundWorkers,
+	})
+	ok = true
+	return &App{
+		Fiber:            fiberApp,
+		Config:           cfg,
+		OTPStore:         otpStore,
+		Watcher:          watcherService,
+		UploadQueue:      uploadQueue,
+		ExtractQueue:     extractQueue,
+		TranscodeQueue:   transcodeQueue,
+		ClipService:      clipSvc,
+		Version:          version,
+		sqlDB:            sqlDB,
+		cleanupStop:      bg.cleanupStop,
+		scanner:          scanner,
+		scanCancelFn:     bg.scanCancelFn,
+		scanWG:           bg.scanWG,
+		backfillWG:       bg.backfillWG,
+		thumbBackfillWG:  bg.thumbBackfillWG,
+		dimensionsCancel: bg.dimensionsCancel,
+	}, nil
+}
+
+// makeUploadKey — ключ upload/write/cover-лимитеров: по пользователю,
+// а не по IP (несколько админов за одним NAT не делят бюджет).
+// Замыкание из New: вынесено без изменений.
+func makeUploadKey(clientKey func(*fiber.Ctx) string) func(*fiber.Ctx) string {
+	return func(c *fiber.Ctx) string {
+		if id, ok := middleware.GetUserID(c); ok {
+			return fmt.Sprintf("user:%d", id)
+		}
+		return clientKey(c)
+	}
+}
+
+// rateLimiters — все лимитеры приложения. Собираются в initLimiters,
+// порядок создания и бюджеты — как были в New.
+type rateLimiters struct {
+	auth              fiber.Handler
+	device            fiber.Handler
+	deviceApprove     fiber.Handler
+	upload            fiber.Handler
+	write             fiber.Handler
+	extract           fiber.Handler
+	cover             fiber.Handler
+	uploadConcurrency fiber.Handler
+	read              fiber.Handler
+	refresh           fiber.Handler
+}
+
+// initLimiters — секция лимитеров New: дефолты бюджетов и 10 инстансов.
+// Лимитеры Фазы 3 (uploadConcurrencyCap, getClientIP) уже вынесены ранее
+// и здесь переиспользуются, а не дублируются.
+func initLimiters(cfg *config.Config, clientKey, uploadKey func(*fiber.Ctx) string) *rateLimiters {
+	// Auth rate limiter — parameters from config.
+	authRateLimiter := limiter.New(limiter.Config{
+		Max:          cfg.RateLimiter.Max,
+		Expiration:   time.Duration(cfg.RateLimiter.Expiration) * time.Second,
+		KeyGenerator: clientKey,
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"error": "Rate limit exceeded, please try again later",
+			})
+		},
+	})
+
+	// Device-code poll идёт каждые 3 секунды, поэтому общий auth-лимит
+	// (10/мин) его бы душил. 120/мин хватает нескольким ТВ за одним IP.
+	deviceRateLimiter := limiter.New(limiter.Config{
+		Max:          120,
+		Expiration:   time.Minute,
+		KeyGenerator: clientKey,
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"error": "Rate limit exceeded, please try again later",
+			})
+		},
+	})
+
+	// Отдельный лимит на ручной ввод кода: 20/мин на IP. Polling
+	// /device/token его не использует и остаётся на 120/мин.
+	deviceApproveLimiter := limiter.New(limiter.Config{
+		Max:          20,
+		Expiration:   time.Minute,
+		KeyGenerator: clientKey,
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"error": "Rate limit exceeded, please try again later",
+			})
+		},
+	})
+
+	// Upload limiter — upload-запросы тяжёлые (multipart-тело), их
+	// нужно лимитировать отдельно от auth-роутов.
+	uploadMax := cfg.RateLimiter.UploadMax
+	if uploadMax <= 0 {
+		uploadMax = cfg.RateLimiter.Max * 30
+	}
+	uploadExpiration := cfg.RateLimiter.UploadExpiration
+	if uploadExpiration <= 0 {
+		uploadExpiration = cfg.RateLimiter.Expiration
+	}
+
+	uploadRateLimiter := limiter.New(limiter.Config{
+		Max:          uploadMax,
+		Expiration:   time.Duration(uploadExpiration) * time.Second,
+		KeyGenerator: uploadKey,
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"error": "Rate limit exceeded, please try again later",
+			})
+		},
+	})
+
+	// Write limiter — отдельный бюджет мутаций по пользователю: SQLite
+	// пускает одного писателя (_txlock=immediate), поэтому поток мелких
+	// POST/PUT от одного клиента тормозит всех. Чтения/стримы не страдают.
+	writeMax := cfg.RateLimiter.WriteMax
+	if writeMax <= 0 {
+		writeMax = cfg.RateLimiter.ReadMax / 4
+		if writeMax < 30 {
+			writeMax = 30
+		}
+	}
+	writeExpiration := cfg.RateLimiter.WriteExpiration
+	if writeExpiration <= 0 {
+		writeExpiration = cfg.RateLimiter.ReadExpiration
+	}
+	writeRateLimiter := limiter.New(limiter.Config{
+		Max:          writeMax,
+		Expiration:   time.Duration(writeExpiration) * time.Second,
+		KeyGenerator: uploadKey,
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"error": "Rate limit exceeded, please try again later",
+			})
+		},
+	})
+
+	// Extract limiter — отдельный инстанс с тем же бюджетом: им закрыты
+	// запуск ffmpeg (POST) и ручная отмена (DELETE). Статус опроса и
+	// готовый трек (GET) идут через read-лимитер: поллинг раз в ~1.5с
+	// съедал бы строгий бюджет запуска.
+	extractRateLimiter := limiter.New(limiter.Config{
+		Max:          cfg.RateLimiter.Max,
+		Expiration:   time.Duration(cfg.RateLimiter.Expiration) * time.Second,
+		KeyGenerator: clientKey,
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"error": "Rate limit exceeded, please try again later",
+			})
+		},
+	})
+
+	// Cover limiter: загрузка обложки и кадр из видео (синхронный ffmpeg)
+	// не должны запускаться веером даже с админским токеном.
+	coverRateLimiter := limiter.New(limiter.Config{
+		Max:          uploadMax,
+		Expiration:   time.Duration(uploadExpiration) * time.Second,
+		KeyGenerator: uploadKey,
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"error": "Rate limit exceeded, please try again later",
+			})
+		},
+	})
+
+	// Cap параллельных upload-обработок с одного ключа: N+1-й параллельный
+	// запрос получает 429, слот освобождается по завершении хендлера.
+	// Дефолт продублирован из config.Load: тесты собирают Config напрямую.
+	uploadConcurrencyMax := cfg.RateLimiter.UploadConcurrency
+	if uploadConcurrencyMax <= 0 {
+		uploadConcurrencyMax = config.DefaultUploadConcurrency
+	}
+	uploadConcurrency := uploadConcurrencyCap(uploadConcurrencyMax, uploadKey)
+
+	// Read limiter — отдельный щедрый инстанс для чтений/стримов: плеер
+	// при сиках шлёт десятки range-запросов подряд, а списки/обложки/
+	// сабы/прогресс опрашиваются постоянно — строгий бюджет 10/мин
+	// (auth/upload/extract) их бы душил. Один токен без лимита даёт
+	// неограниченный обход всей библиотеки, поэтому чтения лимитируем
+	// отдельно, а не оставляем открытыми.
+	readRateLimiter := limiter.New(limiter.Config{
+		Max:          cfg.RateLimiter.ReadMax,
+		Expiration:   time.Duration(cfg.RateLimiter.ReadExpiration) * time.Second,
+		KeyGenerator: clientKey,
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"error": "Rate limit exceeded, please try again later",
+			})
+		},
+	})
+
+	// Refresh/logout — отдельный bucket: автоматический refresh не должен
+	// выжигать лимит OTP-входа при нескольких вкладках/NAT.
+	refreshRateLimiter := limiter.New(limiter.Config{
+		Max:          cfg.RateLimiter.Max,
+		Expiration:   time.Duration(cfg.RateLimiter.Expiration) * time.Second,
+		KeyGenerator: clientKey,
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"error": "Rate limit exceeded, please try again later",
+			})
+		},
+	})
+	return &rateLimiters{
+		auth:              authRateLimiter,
+		device:            deviceRateLimiter,
+		deviceApprove:     deviceApproveLimiter,
+		upload:            uploadRateLimiter,
+		write:             writeRateLimiter,
+		extract:           extractRateLimiter,
+		cover:             coverRateLimiter,
+		uploadConcurrency: uploadConcurrency,
+		read:              readRateLimiter,
+		refresh:           refreshRateLimiter,
+	}
+}
+
+// routeHandlers — все хендлеры, регистрируемые в registerRoutes.
+// Собираются в New из локальных переменных без переименований.
+type routeHandlers struct {
+	auth        *handlers.AuthHandler
+	media       *handlers.MediaHandler
+	thumb       *handlers.ThumbHandler
+	upload      *handlers.UploadHandler
+	transcode   *handlers.TranscodeHandler
+	subs        *handlers.SubsHandler
+	admin       *handlers.AdminHandler
+	extract     *handlers.ExtractHandler
+	progress    *handlers.ProgressHandler
+	metadata    *handlers.MetadataHandler
+	favorite    *handlers.FavoriteHandler
+	collection  *handlers.CollectionHandler
+	catalog     *handlers.CatalogHandler
+	tag         *handlers.TagHandler
+	clip        *handlers.ClipHandler
+	importH     *handlers.ImportHandler
+	maintenance *handlers.MaintenanceHandler
+	trash       *handlers.TrashHandler
+	lyrics      *handlers.LyricsHandler
+	artist      *handlers.ArtistHandler
+	download    *handlers.DownloadHandler
+}
+
+// registerRoutes — секция маршрутов New: auth/api-группы, write-лимитер,
+// requireAdmin, все доменные группы, web-клиент. Health-эндпоинт
+// регистрируется в New раньше (до лимитеров) — как был в исходном коде.
+// Порядок регистрации — как был в New, поведение не меняется.
+func registerRoutes(fiberApp *fiber.App, cfg *config.Config, h *routeHandlers, lim *rateLimiters, jwtService *services.JWTManager, userRepo *repository.UserStore) error {
+	// Public auth routes. All of them are rate-limited: verify-code without a
+	// limiter would allow brute-forcing the 6-digit OTP within its TTL.
+	auth := fiberApp.Group("/api/auth")
+	auth.Post("/request-code", lim.auth, h.auth.RequestCode)
+	auth.Post("/verify-code", lim.auth, h.auth.VerifyCode)
+	auth.Post("/refresh", lim.refresh, h.auth.Refresh)
+	auth.Post("/logout-refresh", lim.refresh, h.auth.LogoutByRefresh)
+	auth.Post("/device/code", lim.auth, h.auth.DeviceCode)
+	auth.Post("/device/token", lim.device, h.auth.DeviceToken)
+
+	// Protected routes
+	api := fiberApp.Group("/api", middleware.AuthMiddleware(jwtService))
+
+	// Все мутации в защищённой группе проходят write-лимитер. Тяжёлые
+	// операции (upload/extract/cover/clip) уже под своими бюджетами и сюда
+	// не попадают, чтобы не списывать два токена за один запрос.
+	api.Use(func(c *fiber.Ctx) error {
+		switch c.Method() {
+		case fiber.MethodGet, fiber.MethodHead, fiber.MethodOptions:
+			return c.Next()
+		}
+		if isWriteExemptPath(c.Method(), c.Path()) {
+			return c.Next()
+		}
+		return lim.write(c)
+	})
+
+	api.Get("/auth/me", h.auth.Me)
+	api.Post("/auth/logout", h.auth.Logout)
+	api.Get("/auth/devices", h.auth.ListDevices)
+	api.Delete("/auth/devices/:device_id", h.auth.RevokeDevice)
+	api.Patch("/auth/devices/:device_id", h.auth.RenameDevice)
+	api.Post("/auth/device/inspect", lim.deviceApprove, h.auth.InspectDevice)
+	api.Post("/auth/device/approve", lim.deviceApprove, h.auth.ApproveDevice)
+
+	// Admin-only middleware for destructive/administrative operations.
+	requireAdmin := middleware.RequireAdmin(userRepo)
+
+	// Админка хранилища: диск, карантин оригиналов, список и ретрай заданий.
+	admin := api.Group("/admin", requireAdmin)
+	admin.Get("/maintenance", lim.read, h.maintenance.Get)
+	admin.Post("/maintenance/thumbnails", h.maintenance.BackfillThumbnails)
+	admin.Post("/maintenance/covers", h.maintenance.BackfillCovers)
+	admin.Get("/storage", lim.read, h.admin.StorageInfo)
+	admin.Put("/storage/settings", h.admin.UpdateStorageSettings)
+	admin.Get("/originals", lim.read, h.admin.OriginalsList)
+	admin.Get("/originals/:name/download", lim.upload, h.admin.OriginalDownload)
+	admin.Delete("/originals/:name", h.admin.OriginalDelete)
+	admin.Get("/transcodes", lim.read, h.admin.TranscodesList)
+	admin.Post("/transcodes/:id/retry", h.admin.TranscodeRetry)
+	admin.Post("/downloads", lim.upload, lim.uploadConcurrency, h.download.Create)
+	admin.Get("/downloads", lim.read, h.download.List)
+	admin.Get("/downloads/:id", lim.read, h.download.Status)
+	admin.Delete("/downloads/:id", h.download.Cancel)
+	admin.Get("/users", lim.read, h.admin.UsersList)
+	admin.Put("/users/:id", h.admin.UserUpdateRole)
+	admin.Delete("/users/:id", h.admin.UserDelete)
+
+	media := api.Group("/media")
+	// /bulk регистрируем ДО /:id — статический путь имеет приоритет
+	// в fiber, но явный порядок исключает сюрпризы при рефакторинге.
+	media.Get("/bulk", lim.read, h.media.Bulk)
+	media.Get("", lim.read, h.media.List)
+	media.Get("/:id", lim.read, h.media.Get)
+	media.Post(uploadRouteSuffix, requireAdmin, lim.upload, lim.uploadConcurrency, h.upload.Upload)
+	media.Get("/uploads/:id", requireAdmin, h.upload.UploadStatus)
+	media.Delete("/uploads/:id", requireAdmin, h.upload.CancelUpload)
+	// Нормализации: статусы заданий карантина (та же форма, что у
+	// загрузок, плюс прогресс). UploadStatus/CancelUpload тоже умеют
+	// отдавать их как fallback по job_id.
+	media.Get("/transcodes/:id", requireAdmin, h.transcode.TranscodeStatus)
+	media.Delete("/transcodes/:id", requireAdmin, h.transcode.TranscodeCancel)
+	// Субтитры: список дорожек и WebVTT-файлы (как превью — всем).
+	media.Get("/:id/subs", lim.read, h.subs.ListSubs)
+	media.Get("/:id/subs/:lang", lim.read, h.subs.ServeSub)
+	// Извлечение аудио: POST ставит джоб (202) или сразу отдаёт готовый
+	// трек (200); статусы — той же формы, что у загрузок. Тяжёлый лимитер
+	// тот же, что у загрузок: ffmpeg жрёт CPU не меньше multipart-парсинга.
+	media.Post("/:id/extract", requireAdmin, lim.extract, h.extract.Extract)
+	// Статус и готовый трек — частые чтения (поллинг раз в 1.5с), им
+	// нужен read-бюджет, а не строгий лимит запуска ffmpeg.
+	media.Get("/extract/:id", requireAdmin, lim.read, h.extract.ExtractStatus)
+	media.Delete("/extract/:id", requireAdmin, lim.extract, h.extract.CancelExtract)
+	media.Get("/:id/extracted", requireAdmin, lim.read, h.extract.Extracted)
+	media.Post("/check-hash", h.media.CheckHash)
+	media.Delete("/:id", requireAdmin, h.media.Delete)
+	media.Get("/:id/stream", lim.read, h.media.Stream)
+	media.Get("/:id/thumb", lim.read, h.thumb.Get)
+	media.Get("/:id/cover", lim.read, h.thumb.GetCover)
+	media.Put("/:id"+coverRouteSuffix, requireAdmin, lim.cover, h.thumb.UploadCover)
+	media.Post("/:id/cover/from-frame", requireAdmin, lim.cover, h.media.CoverFromFrame)
+
+	progress := api.Group("/progress")
+	progress.Get("", lim.read, h.progress.List)
+	progress.Get("/:mediaId", lim.read, h.progress.GetOne)
+	progress.Put("/:mediaId", h.progress.Update)
+	progress.Delete("/:mediaId", h.progress.Delete)
+
+	metadataGroup := api.Group("/metadata")
+	metadataGroup.Get("/search", lim.read, h.metadata.Search)
+	metadataGroup.Post("/:mediaId/refresh", requireAdmin, h.metadata.Refresh)
+	metadataGroup.Put("/:mediaId", requireAdmin, h.metadata.Update)
+
+	// Favorites
+	api.Post("/media/:id/favorite", h.favorite.AddFavorite)
+	api.Delete("/media/:id/favorite", h.favorite.RemoveFavorite)
+	api.Get("/favorites", lim.read, h.favorite.ListFavorites)
+	api.Get("/favorites/artists", lim.read, h.favorite.ListFavoriteArtistIDs)
+	api.Post("/favorites/artist", h.favorite.AddArtistFavorite)
+	api.Delete("/favorites/artist", h.favorite.RemoveArtistFavorite)
+
+	// Artists
+	artist := api.Group("/artists")
+	artist.Get("", lim.read, h.artist.List)
+	artist.Put("/:id", requireAdmin, h.artist.Update)
+	artist.Post("/:id/cover", requireAdmin, lim.cover, h.artist.UploadCover)
+	artist.Get("/:id/cover", lim.read, h.artist.GetCover)
+
+	// Collections
+	api.Post("/collections", h.collection.Create)
+	api.Get("/collections", lim.read, h.collection.List)
+	api.Put("/collections/:id", h.collection.Update)
+	api.Delete("/collections/:id", h.collection.Delete)
+	api.Post("/collections/:id/items", h.collection.AddItem)
+	api.Post("/collections/:id/items/move", h.collection.MoveItem)
+	// Групповые операции: сезон раскладывается по коллекции одним
+	// запросом, а не по файлу.
+	api.Post("/collections/:id/items/bulk", h.collection.AddItemsBulk)
+	api.Post("/collections/:id/items/move/bulk", h.collection.MoveItemsBulk)
+	api.Delete("/collections/:id/items", h.collection.RemoveItemsBulk)
+	api.Delete("/collections/:id/items/:mediaId", h.collection.RemoveItem)
+	api.Get("/collections/:id/items", lim.read, h.collection.ListItems)
+	api.Get("/collections/:id/stats", lim.read, h.trash.Stats)
+
+	// Контекст медиа в глобальном каталоге (сериал/сезон/франшиза).
+	api.Get("/media/:id/catalog-context", lim.read, h.catalog.GetMediaContext)
+	api.Get("/media/:id/tags", lim.read, h.tag.MediaTags)
+	api.Put("/media/:id/tags", requireAdmin, h.tag.SetMediaTags)
+	api.Post("/tags/bulk", requireAdmin, h.tag.BulkMediaTags)
+
+	api.Post("/import/probe", requireAdmin, h.importH.Probe)
+	api.Post("/import", requireAdmin, h.importH.Start)
+	api.Get("/import", requireAdmin, h.importH.List)
+	api.Get("/import/:id", requireAdmin, h.importH.Get)
+	api.Delete("/import/:id", requireAdmin, h.importH.Cancel)
+
+	api.Post("/media/:id/clip", requireAdmin, h.clip.Create)
+	api.Get("/clips", requireAdmin, h.clip.List)
+	api.Get("/clips/:id", requireAdmin, h.clip.Get)
+	api.Delete("/clips/:id", requireAdmin, h.clip.Cancel)
+
+	api.Get("/tags", lim.read, h.tag.List)
+	api.Post("/tags", requireAdmin, h.tag.Create)
+	api.Put("/tags/:id", requireAdmin, h.tag.Update)
+	api.Delete("/tags/:id", requireAdmin, h.tag.Delete)
+
+	// Глобальный каталог: чтение — всем авторизованным, запись — админу.
+	works := api.Group("/works")
+	works.Get("", lim.read, h.catalog.ListWorks)
+	works.Post("", requireAdmin, h.catalog.CreateWork)
+	works.Get("/:id/tags", lim.read, h.tag.WorkTags)
+	works.Put("/:id/tags", requireAdmin, h.tag.SetWorkTags)
+	works.Get("/:id", lim.read, h.catalog.GetWork)
+	works.Put("/:id", requireAdmin, h.catalog.UpdateWork)
+	works.Delete("/:id", requireAdmin, h.catalog.DeleteWork)
+	works.Post("/:id/seasons", requireAdmin, h.catalog.CreateSeason)
+	works.Put("/:id/seasons/order", requireAdmin, h.catalog.ReorderSeasons)
+	works.Post("/:id/items", requireAdmin, h.catalog.AddFilm)
+	works.Delete("/:id/items/:mediaId", requireAdmin, h.catalog.RemoveFilm)
+	works.Put("/:id/items/order", requireAdmin, h.catalog.ReorderFilmItems)
+
+	api.Put("/seasons/:id", requireAdmin, h.catalog.UpdateSeason)
+	api.Delete("/seasons/:id", requireAdmin, h.catalog.DeleteSeason)
+	api.Post("/seasons/:id/items", requireAdmin, h.catalog.AddEpisode)
+	api.Delete("/seasons/:id/items/:mediaId", requireAdmin, h.catalog.RemoveEpisode)
+	api.Put("/seasons/:id/items/order", requireAdmin, h.catalog.ReorderEpisodes)
+
+	franchises := api.Group("/franchises")
+	franchises.Get("", lim.read, h.catalog.ListFranchises)
+	franchises.Post("", requireAdmin, h.catalog.CreateFranchise)
+	franchises.Get("/:id/tags", lim.read, h.tag.FranchiseTags)
+	franchises.Put("/:id/tags", requireAdmin, h.tag.SetFranchiseTags)
+	franchises.Get("/:id", lim.read, h.catalog.GetFranchise)
+	franchises.Put("/:id", requireAdmin, h.catalog.UpdateFranchise)
+	franchises.Delete("/:id", requireAdmin, h.catalog.DeleteFranchise)
+	franchises.Post("/:id/entries", requireAdmin, h.catalog.AddFranchiseEntry)
+	franchises.Delete("/:id/entries/:entryId", requireAdmin, h.catalog.RemoveFranchiseEntry)
+	franchises.Put("/:id/entries/order", requireAdmin, h.catalog.ReorderFranchiseEntries)
+
+	// Trash — корзина: плоский список, восстановление, снос навсегда.
+	// Медиа-ветки и Empty — под requireAdmin, как media.Delete/:id:
+	// медиа глобальные, чужое сносить/возвращать нельзя.
+	api.Get("/trash", lim.read, h.trash.List)
+	api.Delete("/trash", requireAdmin, h.trash.Empty)
+	api.Post("/trash/media/:id/restore", requireAdmin, h.trash.RestoreMedia)
+	api.Delete("/trash/media/:id", requireAdmin, h.trash.PurgeMedia)
+	api.Post("/trash/collections/:id/restore", h.trash.RestoreCollection)
+	api.Delete("/trash/collections/:id", h.trash.PurgeCollection)
+
+	// Lyrics
+	api.Get("/media/:id/lyrics", lim.read, h.lyrics.GetLyrics)
+	api.Put("/media/:id/lyrics", requireAdmin, h.lyrics.UpsertLyrics)
+
+	// Веб-клиент: same-origin раздача web/dist (SPA) — последним
+	// маршрутом, после всех /api. Пустой web_dist — API-only режим
+	// (мобильные клиенты, разработка через Vite).
+	// Docker-образ кладёт web в /app/web, а YAML может не задавать
+	// web_dist: не оставляем контейнер API-only по умолчанию.
+	if cfg.Server.WebDist == "" {
+		if info, err := os.Stat("/app/web"); err == nil && info.IsDir() {
+			cfg.Server.WebDist = "/app/web"
+		}
+	}
+	if cfg.Server.WebDist != "" {
+		webHandler, err := handlers.NewWebHandler(cfg.Server.WebDist)
+		if err != nil {
+			return err
+		}
+		webHandler.RegisterRoutes(fiberApp)
+		log.Printf("web client: serving %s", cfg.Server.WebDist)
+	}
+
+	return nil
+}
+
+// backgroundDeps — входы фоновой секции New: всё, что нужно watcher'у,
+// сканам и backfill-проходам. backgroundWorkers приходит из opts New.
+type backgroundDeps struct {
+	cfg               *config.Config
+	watcher           *services.WatcherService
+	scanner           *services.ScannerService
+	refreshTokens     *repository.RefreshTokenStore
+	media             *repository.MediaStore
+	thumbnailQueue    *services.ThumbnailQueueService
+	backgroundWorkers bool
+}
+
+// backgroundHandles — дескрипторы фоновых работников для App/Shutdown.
+type backgroundHandles struct {
+	scanCancelFn     context.CancelFunc
+	scanWG           *sync.WaitGroup
+	backfillWG       *sync.WaitGroup
+	thumbBackfillWG  *sync.WaitGroup
+	dimensionsCancel context.CancelFunc
+	cleanupStop      chan struct{}
+}
+
+// startBackground — фоновая секция New: file watcher, первичный и
+// периодический сканы, purge refresh-токенов, backfill dimensions и
+// очереди миниатюр. Порядок запуска — как был в New.
+func startBackground(d backgroundDeps) backgroundHandles {
+	if d.watcher != nil && d.backgroundWorkers {
+		var paths []string
+		for _, mp := range d.cfg.Media.MediaPaths() {
+			if mp.Path != "" {
+				paths = append(paths, mp.Path)
+			}
+		}
+		if len(paths) > 0 {
+			if err := d.watcher.StartWithPaths(paths); err != nil {
+				log.Printf("Warning: failed to start file watcher: %v", err)
+			}
+		}
+	}
+
+	// Initial library scan at startup: fsnotify не знает о файлах,
+	// существовавших до запуска. ScanAll в фоне (не блокирует старт);
+	// контекст отменяется в Shutdown, чтобы скан не пережил сервер.
+	// Shutdown дожидается скана через scanWG до закрытия БД.
+	var scanCancelFn context.CancelFunc
+	scanWG := new(sync.WaitGroup)
+	if d.cfg.Scanner.Enabled && d.backgroundWorkers {
+		scanCtx, scanCancel := context.WithCancel(context.Background())
+		scanCancelFn = scanCancel
+		scanWG.Add(1)
+		goSafe(func() {
+			defer scanWG.Done()
+			log.Printf("initial library scan started")
+			scanSafely(scanCtx, d.scanner, "initial library scan")
+			// scanner.interval больше не мёртвая настройка: периодический
+			// скан ловит пропущенные fsnotify-события и отвалившиеся mount.
+			if d.cfg.Scanner.Interval <= 0 {
+				return
+			}
+			ticker := time.NewTicker(time.Duration(d.cfg.Scanner.Interval) * time.Second)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-scanCtx.Done():
+					return
+				case <-ticker.C:
+					scanSafely(scanCtx, d.scanner, "periodic library scan")
+				}
+			}
+		})
+	}
+
+	// Periodically purge expired refresh tokens so the table does not grow
+	// unboundedly.
+	cleanupStop := make(chan struct{})
+	goSafe(func() {
+		ticker := time.NewTicker(refreshTokensPurgeInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				if err := d.refreshTokens.DeleteExpired(context.Background()); err != nil {
+					log.Printf("purge expired refresh tokens: %v", err)
+				}
+			case <-cleanupStop:
+				return
+			}
+		}
+	})
+
+	// Разовая заливка размеров кадра для видео, записанных до появления
+	// колонок width/height. Фоном: ffprobe по каждому файлу — процесс
+	// должен принимать запросы, пока идёт проход. Отменяется вместе с
+	// cleanupStop, чтобы не мешать завершению.
+	dimensionsCtx, cancelDimensions := context.WithCancel(context.Background())
+	backfillWG := new(sync.WaitGroup)
+	backfillWG.Add(1)
+	goSafe(func() {
+		defer backfillWG.Done()
+		updated := services.BackfillVideoDimensions(dimensionsCtx, d.media)
+		if updated > 0 {
+			log.Printf("dimensions: залито размеров кадра для %d видео", updated)
+		}
+	})
+	thumbBackfillWG := new(sync.WaitGroup)
+	thumbBackfillWG.Add(1)
+	goSafe(func() {
+		defer thumbBackfillWG.Done()
+		runBackfill := func() {
+			for _, kind := range []string{
+				models.ThumbnailKindThumb,
+				models.ThumbnailKindCover,
+			} {
+				if err := d.thumbnailQueue.EnqueueMissing(dimensionsCtx, kind); err != nil {
+					log.Printf("thumbnail queue %s: enqueue: %v", kind, err)
+					continue
+				}
+				generated, failed := d.thumbnailQueue.Run(dimensionsCtx, kind)
+				if generated > 0 || failed > 0 {
+					log.Printf("%s: готово %d, ошибок %d", kind, generated, failed)
+				}
+			}
+		}
+		// Стартовый проход идёт через ту же очередь, что и админка:
+		// незавершённые задачи продолжаются, дублирующего ffmpeg нет.
+		d.thumbnailQueue.RecoverStale(dimensionsCtx)
+		runBackfill()
+		// Без фонового воркера строка, оставшаяся processing после сбоя,
+		// ждала бы только рестарта. Периодический проход добирает такие
+		// задачи и новые файлы.
+		ticker := time.NewTicker(15 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-dimensionsCtx.Done():
+				return
+			case <-ticker.C:
+				d.thumbnailQueue.RecoverStale(dimensionsCtx)
+				runBackfill()
+			}
+		}
+	})
+	goSafe(func() {
+		<-cleanupStop
+		cancelDimensions()
+	})
+	return backgroundHandles{
+		scanCancelFn:     scanCancelFn,
+		scanWG:           scanWG,
+		backfillWG:       backfillWG,
+		thumbBackfillWG:  thumbBackfillWG,
+		dimensionsCancel: cancelDimensions,
+		cleanupStop:      cleanupStop,
+	}
+}
+
+// repositories — все gorm-сторы, создаваемые секцией репозиториев New.
+// Порядок создания внутри initRepositories повторяет исходный порядок в New.
+type repositories struct {
+	users           *repository.UserStore
+	media           *repository.MediaStore
+	progress        *repository.ProgressStore
+	favs            *repository.FavoriteStore
+	collections     *repository.CollectionStore
+	collectionItems *repository.CollectionItemStore
+	works           *repository.WorkStore
+	franchises      *repository.FranchiseStore
+	lyrics          *repository.LyricsStore
+	refreshTokens   *repository.RefreshTokenStore
+	deviceAuths     *repository.DeviceAuthStore
+	artists         *repository.ArtistStore
+	transcodeTasks  *repository.TranscodeTaskStore
+	subs            *repository.SubtitleStore
+	settings        *repository.SettingStore
+}
+
+// initRepositories — секция репозиториев New: конструкторы без побочных
+// эффектов. Pepper-дефолт перенесён дословно.
+func initRepositories(db *gorm.DB, cfg *config.Config) *repositories {
+	// Пустой pepper запрещён конструктором репозитория: повторяем дефолт
+	// config.Load (pepper = JWTSecret) для программно собранных конфигов, которые
+	// Load не проходили — например, в тестах.
+	devicePepper := cfg.Auth.DevicePepper
+	if devicePepper == "" {
+		devicePepper = cfg.Auth.JWTSecret
+	}
+	return &repositories{
+		users:           repository.NewUserRepository(db),
+		media:           repository.NewMediaRepository(db),
+		progress:        repository.NewProgressRepository(db),
+		favs:            repository.NewFavoriteRepository(db),
+		collections:     repository.NewCollectionRepository(db),
+		collectionItems: repository.NewCollectionItemRepository(db),
+		works:           repository.NewWorkRepository(db),
+		franchises:      repository.NewFranchiseRepository(db),
+		lyrics:          repository.NewLyricsRepository(db),
+		refreshTokens:   repository.NewRefreshTokenRepository(db),
+		deviceAuths:     repository.NewDeviceAuthRepository(db, devicePepper),
+		artists:         repository.NewArtistRepository(db),
+		transcodeTasks:  repository.NewTranscodeTaskRepository(db),
+		subs:            repository.NewSubtitleRepository(db),
+		settings:        repository.NewSettingRepository(db),
+	}
+}
+
+// makeClientKey — ключ лимитера/логгера по IP клиента с учётом доверенных
+// прокси. Замыкание из New: вынесено без изменений, используется
+// initMiddleware (access-лог) и initLimiters.
+func makeClientKey(trustedProxies []*net.IPNet) func(*fiber.Ctx) string {
+	return func(c *fiber.Ctx) string {
+		return getClientIP(c, trustedProxies)
+	}
+}
+
+// initMiddleware — секция middleware New: recover, RequestID,
+// SecurityHeaders, access-логгер, per-route лимиты тела (HeaderReceived),
+// страховка chunked-запросов, CORS. Порядок регистрации — как был в New.
+func initMiddleware(fiberApp *fiber.App, cfg *config.Config, jwtService *services.JWTManager, userRepo *repository.UserStore, trustedProxies []*net.IPNet, clientKey func(*fiber.Ctx) string) {
 	fiberApp.Use(fiberrecover.New())
 	// Request ID — до access-логгера: лог пишет его первой колонкой.
 	fiberApp.Use(middleware.RequestID())
 	fiberApp.Use(middleware.SecurityHeaders(trustedProxies))
-
-	clientKey := func(c *fiber.Ctx) string {
-		return getClientIP(c, trustedProxies)
-	}
 
 	// Свой access-логгер вместо middleware/logger: тот пишет c.IP(), то есть
 	// IP прокси (шлюз docker-бриджа), потому что EnableTrustedProxyCheck не
@@ -666,553 +1392,18 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		return c.Next()
 	})
 
-	allowOrigins := cfg.Server.CORSOrigins
-	if allowOrigins == "" {
-		allowOrigins = "*"
+	// Пустой CORSOrigins = same-origin only: middleware не регистрируем
+	// вообще (fiber подменил бы пустое значение на "*"). Same-origin
+	// запросам CORS-заголовки не нужны.
+	if cfg.Server.CORSOrigins != "" {
+		allowOrigins := cfg.Server.CORSOrigins
+		fiberApp.Use(cors.New(cors.Config{
+			AllowOrigins:     allowOrigins,
+			AllowMethods:     "GET, POST, PUT, DELETE, OPTIONS",
+			AllowHeaders:     "Origin, Content-Type, Accept, Authorization",
+			AllowCredentials: allowOrigins != "*",
+		}))
 	}
-	fiberApp.Use(cors.New(cors.Config{
-		AllowOrigins:     allowOrigins,
-		AllowMethods:     "GET, POST, PUT, DELETE, OPTIONS",
-		AllowHeaders:     "Origin, Content-Type, Accept, Authorization",
-		AllowCredentials: allowOrigins != "*",
-	}))
-
-	// Health check — единственный канонический эндпоинт /api/health
-	// (его используют фронтенд и Dockerfile HEALTHCHECK). Версия внутри —
-	// для сверки свежести бэкенда из приложения (Настройки → О приложении).
-	fiberApp.Get("/api/health", func(c *fiber.Ctx) error {
-		return response.OK(c, fiber.Map{
-			"status":  "ok",
-			"version": version,
-		})
-	})
-
-	// Auth rate limiter — parameters from config.
-	authRateLimiter := limiter.New(limiter.Config{
-		Max:          cfg.RateLimiter.Max,
-		Expiration:   time.Duration(cfg.RateLimiter.Expiration) * time.Second,
-		KeyGenerator: clientKey,
-		LimitReached: func(c *fiber.Ctx) error {
-			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
-				"error": "Rate limit exceeded, please try again later",
-			})
-		},
-	})
-
-	// Device-code poll идёт каждые 3 секунды, поэтому общий auth-лимит
-	// (10/мин) его бы душил. 120/мин хватает нескольким ТВ за одним IP.
-	deviceRateLimiter := limiter.New(limiter.Config{
-		Max:          120,
-		Expiration:   time.Minute,
-		KeyGenerator: clientKey,
-		LimitReached: func(c *fiber.Ctx) error {
-			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
-				"error": "Rate limit exceeded, please try again later",
-			})
-		},
-	})
-
-	// Отдельный лимит на ручной ввод кода: 20/мин на IP. Polling
-	// /device/token его не использует и остаётся на 120/мин.
-	deviceApproveLimiter := limiter.New(limiter.Config{
-		Max:          20,
-		Expiration:   time.Minute,
-		KeyGenerator: clientKey,
-		LimitReached: func(c *fiber.Ctx) error {
-			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
-				"error": "Rate limit exceeded, please try again later",
-			})
-		},
-	})
-
-	// Upload limiter — upload-запросы тяжёлые (multipart-тело), их
-	// нужно лимитировать отдельно от auth-роутов.
-	uploadMax := cfg.RateLimiter.UploadMax
-	if uploadMax <= 0 {
-		uploadMax = cfg.RateLimiter.Max * 30
-	}
-	uploadExpiration := cfg.RateLimiter.UploadExpiration
-	if uploadExpiration <= 0 {
-		uploadExpiration = cfg.RateLimiter.Expiration
-	}
-	// Ключ по пользователю, а не по IP: несколько админов за одним NAT
-	// не должны делить бюджет, а IP легко меняется.
-	uploadKey := func(c *fiber.Ctx) string {
-		if id, ok := middleware.GetUserID(c); ok {
-			return fmt.Sprintf("user:%d", id)
-		}
-		return clientKey(c)
-	}
-	uploadRateLimiter := limiter.New(limiter.Config{
-		Max:          uploadMax,
-		Expiration:   time.Duration(uploadExpiration) * time.Second,
-		KeyGenerator: uploadKey,
-		LimitReached: func(c *fiber.Ctx) error {
-			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
-				"error": "Rate limit exceeded, please try again later",
-			})
-		},
-	})
-
-	// Write limiter — отдельный бюджет мутаций по пользователю: SQLite
-	// пускает одного писателя (_txlock=immediate), поэтому поток мелких
-	// POST/PUT от одного клиента тормозит всех. Чтения/стримы не страдают.
-	writeMax := cfg.RateLimiter.WriteMax
-	if writeMax <= 0 {
-		writeMax = cfg.RateLimiter.ReadMax / 4
-		if writeMax < 30 {
-			writeMax = 30
-		}
-	}
-	writeExpiration := cfg.RateLimiter.WriteExpiration
-	if writeExpiration <= 0 {
-		writeExpiration = cfg.RateLimiter.ReadExpiration
-	}
-	writeRateLimiter := limiter.New(limiter.Config{
-		Max:          writeMax,
-		Expiration:   time.Duration(writeExpiration) * time.Second,
-		KeyGenerator: uploadKey,
-		LimitReached: func(c *fiber.Ctx) error {
-			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
-				"error": "Rate limit exceeded, please try again later",
-			})
-		},
-	})
-
-	// Extract limiter — отдельный инстанс с тем же бюджетом: им закрыты
-	// запуск ffmpeg (POST) и ручная отмена (DELETE). Статус опроса и
-	// готовый трек (GET) идут через read-лимитер: поллинг раз в ~1.5с
-	// съедал бы строгий бюджет запуска.
-	extractRateLimiter := limiter.New(limiter.Config{
-		Max:          cfg.RateLimiter.Max,
-		Expiration:   time.Duration(cfg.RateLimiter.Expiration) * time.Second,
-		KeyGenerator: clientKey,
-		LimitReached: func(c *fiber.Ctx) error {
-			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
-				"error": "Rate limit exceeded, please try again later",
-			})
-		},
-	})
-
-	// Cover limiter: загрузка обложки и кадр из видео (синхронный ffmpeg)
-	// не должны запускаться веером даже с админским токеном.
-	coverRateLimiter := limiter.New(limiter.Config{
-		Max:          uploadMax,
-		Expiration:   time.Duration(uploadExpiration) * time.Second,
-		KeyGenerator: uploadKey,
-		LimitReached: func(c *fiber.Ctx) error {
-			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
-				"error": "Rate limit exceeded, please try again later",
-			})
-		},
-	})
-
-	// Cap параллельных upload-обработок с одного ключа: N+1-й параллельный
-	// запрос получает 429, слот освобождается по завершении хендлера.
-	// Дефолт продублирован из config.Load: тесты собирают Config напрямую.
-	uploadConcurrencyMax := cfg.RateLimiter.UploadConcurrency
-	if uploadConcurrencyMax <= 0 {
-		uploadConcurrencyMax = config.DefaultUploadConcurrency
-	}
-	uploadConcurrency := uploadConcurrencyCap(uploadConcurrencyMax, uploadKey)
-
-	// Read limiter — отдельный щедрый инстанс для чтений/стримов: плеер
-	// при сиках шлёт десятки range-запросов подряд, а списки/обложки/
-	// сабы/прогресс опрашиваются постоянно — строгий бюджет 10/мин
-	// (auth/upload/extract) их бы душил. Один токен без лимита даёт
-	// неограниченный обход всей библиотеки, поэтому чтения лимитируем
-	// отдельно, а не оставляем открытыми.
-	readRateLimiter := limiter.New(limiter.Config{
-		Max:          cfg.RateLimiter.ReadMax,
-		Expiration:   time.Duration(cfg.RateLimiter.ReadExpiration) * time.Second,
-		KeyGenerator: clientKey,
-		LimitReached: func(c *fiber.Ctx) error {
-			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
-				"error": "Rate limit exceeded, please try again later",
-			})
-		},
-	})
-
-	// Refresh/logout — отдельный bucket: автоматический refresh не должен
-	// выжигать лимит OTP-входа при нескольких вкладках/NAT.
-	refreshRateLimiter := limiter.New(limiter.Config{
-		Max:          cfg.RateLimiter.Max,
-		Expiration:   time.Duration(cfg.RateLimiter.Expiration) * time.Second,
-		KeyGenerator: clientKey,
-		LimitReached: func(c *fiber.Ctx) error {
-			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
-				"error": "Rate limit exceeded, please try again later",
-			})
-		},
-	})
-	// Public auth routes. All of them are rate-limited: verify-code without a
-	// limiter would allow brute-forcing the 6-digit OTP within its TTL.
-	auth := fiberApp.Group("/api/auth")
-	auth.Post("/request-code", authRateLimiter, authHandler.RequestCode)
-	auth.Post("/verify-code", authRateLimiter, authHandler.VerifyCode)
-	auth.Post("/refresh", refreshRateLimiter, authHandler.Refresh)
-	auth.Post("/logout-refresh", refreshRateLimiter, authHandler.LogoutByRefresh)
-	auth.Post("/device/code", authRateLimiter, authHandler.DeviceCode)
-	auth.Post("/device/token", deviceRateLimiter, authHandler.DeviceToken)
-
-	// Protected routes
-	api := fiberApp.Group("/api", middleware.AuthMiddleware(jwtService))
-
-	// Все мутации в защищённой группе проходят write-лимитер. Тяжёлые
-	// операции (upload/extract/cover/clip) уже под своими бюджетами и сюда
-	// не попадают, чтобы не списывать два токена за один запрос.
-	api.Use(func(c *fiber.Ctx) error {
-		switch c.Method() {
-		case fiber.MethodGet, fiber.MethodHead, fiber.MethodOptions:
-			return c.Next()
-		}
-		if isWriteExemptPath(c.Method(), c.Path()) {
-			return c.Next()
-		}
-		return writeRateLimiter(c)
-	})
-
-	api.Get("/auth/me", authHandler.Me)
-	api.Post("/auth/logout", authHandler.Logout)
-	api.Get("/auth/devices", authHandler.ListDevices)
-	api.Delete("/auth/devices/:device_id", authHandler.RevokeDevice)
-	api.Patch("/auth/devices/:device_id", authHandler.RenameDevice)
-	api.Post("/auth/device/inspect", deviceApproveLimiter, authHandler.InspectDevice)
-	api.Post("/auth/device/approve", deviceApproveLimiter, authHandler.ApproveDevice)
-
-	// Admin-only middleware for destructive/administrative operations.
-	requireAdmin := middleware.RequireAdmin(userRepo)
-
-	// Админка хранилища: диск, карантин оригиналов, список и ретрай заданий.
-	admin := api.Group("/admin", requireAdmin)
-	admin.Get("/maintenance", readRateLimiter, maintenanceHandler.Get)
-	admin.Post("/maintenance/thumbnails", maintenanceHandler.BackfillThumbnails)
-	admin.Post("/maintenance/covers", maintenanceHandler.BackfillCovers)
-	admin.Get("/storage", readRateLimiter, adminHandler.StorageInfo)
-	admin.Put("/storage/settings", adminHandler.UpdateStorageSettings)
-	admin.Get("/originals", readRateLimiter, adminHandler.OriginalsList)
-	admin.Get("/originals/:name/download", uploadRateLimiter, adminHandler.OriginalDownload)
-	admin.Delete("/originals/:name", adminHandler.OriginalDelete)
-	admin.Get("/transcodes", readRateLimiter, adminHandler.TranscodesList)
-	admin.Post("/transcodes/:id/retry", adminHandler.TranscodeRetry)
-	admin.Post("/downloads", uploadRateLimiter, uploadConcurrency, downloadHandler.Create)
-	admin.Get("/downloads", readRateLimiter, downloadHandler.List)
-	admin.Get("/downloads/:id", readRateLimiter, downloadHandler.Status)
-	admin.Delete("/downloads/:id", downloadHandler.Cancel)
-	admin.Get("/users", readRateLimiter, adminHandler.UsersList)
-	admin.Put("/users/:id", adminHandler.UserUpdateRole)
-	admin.Delete("/users/:id", adminHandler.UserDelete)
-
-	media := api.Group("/media")
-	// /bulk регистрируем ДО /:id — статический путь имеет приоритет
-	// в fiber, но явный порядок исключает сюрпризы при рефакторинге.
-	media.Get("/bulk", readRateLimiter, mediaHandler.Bulk)
-	media.Get("", readRateLimiter, mediaHandler.List)
-	media.Get("/:id", readRateLimiter, mediaHandler.Get)
-	media.Post(uploadRouteSuffix, requireAdmin, uploadRateLimiter, uploadConcurrency, uploadHandler.Upload)
-	media.Get("/uploads/:id", requireAdmin, uploadHandler.UploadStatus)
-	media.Delete("/uploads/:id", requireAdmin, uploadHandler.CancelUpload)
-	// Нормализации: статусы заданий карантина (та же форма, что у
-	// загрузок, плюс прогресс). UploadStatus/CancelUpload тоже умеют
-	// отдавать их как fallback по job_id.
-	media.Get("/transcodes/:id", requireAdmin, transcodeHandler.TranscodeStatus)
-	media.Delete("/transcodes/:id", requireAdmin, transcodeHandler.TranscodeCancel)
-	// Субтитры: список дорожек и WebVTT-файлы (как превью — всем).
-	media.Get("/:id/subs", readRateLimiter, subsHandler.ListSubs)
-	media.Get("/:id/subs/:lang", readRateLimiter, subsHandler.ServeSub)
-	// Извлечение аудио: POST ставит джоб (202) или сразу отдаёт готовый
-	// трек (200); статусы — той же формы, что у загрузок. Тяжёлый лимитер
-	// тот же, что у загрузок: ffmpeg жрёт CPU не меньше multipart-парсинга.
-	media.Post("/:id/extract", requireAdmin, extractRateLimiter, extractHandler.Extract)
-	// Статус и готовый трек — частые чтения (поллинг раз в 1.5с), им
-	// нужен read-бюджет, а не строгий лимит запуска ffmpeg.
-	media.Get("/extract/:id", requireAdmin, readRateLimiter, extractHandler.ExtractStatus)
-	media.Delete("/extract/:id", requireAdmin, extractRateLimiter, extractHandler.CancelExtract)
-	media.Get("/:id/extracted", requireAdmin, readRateLimiter, extractHandler.Extracted)
-	media.Post("/check-hash", mediaHandler.CheckHash)
-	media.Delete("/:id", requireAdmin, mediaHandler.Delete)
-	media.Get("/:id/stream", readRateLimiter, mediaHandler.Stream)
-	media.Get("/:id/thumb", readRateLimiter, thumbHandler.Get)
-	media.Get("/:id/cover", readRateLimiter, thumbHandler.GetCover)
-	media.Put("/:id"+coverRouteSuffix, requireAdmin, coverRateLimiter, thumbHandler.UploadCover)
-	media.Post("/:id/cover/from-frame", requireAdmin, coverRateLimiter, mediaHandler.CoverFromFrame)
-
-	progress := api.Group("/progress")
-	progress.Get("", readRateLimiter, progressHandler.List)
-	progress.Get("/:mediaId", readRateLimiter, progressHandler.GetOne)
-	progress.Put("/:mediaId", progressHandler.Update)
-	progress.Delete("/:mediaId", progressHandler.Delete)
-
-	metadataGroup := api.Group("/metadata")
-	metadataGroup.Get("/search", readRateLimiter, metadataHandler.Search)
-	metadataGroup.Post("/:mediaId/refresh", requireAdmin, metadataHandler.Refresh)
-	metadataGroup.Put("/:mediaId", requireAdmin, metadataHandler.Update)
-
-	// Favorites
-	api.Post("/media/:id/favorite", favoriteHandler.AddFavorite)
-	api.Delete("/media/:id/favorite", favoriteHandler.RemoveFavorite)
-	api.Get("/favorites", readRateLimiter, favoriteHandler.ListFavorites)
-	api.Get("/favorites/artists", readRateLimiter, favoriteHandler.ListFavoriteArtistIDs)
-	api.Post("/favorites/artist", favoriteHandler.AddArtistFavorite)
-	api.Delete("/favorites/artist", favoriteHandler.RemoveArtistFavorite)
-
-	// Artists
-	artist := api.Group("/artists")
-	artist.Get("", readRateLimiter, artistHandler.List)
-	artist.Put("/:id", requireAdmin, artistHandler.Update)
-	artist.Post("/:id/cover", requireAdmin, coverRateLimiter, artistHandler.UploadCover)
-	artist.Get("/:id/cover", readRateLimiter, artistHandler.GetCover)
-
-	// Collections
-	api.Post("/collections", collectionHandler.Create)
-	api.Get("/collections", readRateLimiter, collectionHandler.List)
-	api.Put("/collections/:id", collectionHandler.Update)
-	api.Delete("/collections/:id", collectionHandler.Delete)
-	api.Post("/collections/:id/items", collectionHandler.AddItem)
-	api.Post("/collections/:id/items/move", collectionHandler.MoveItem)
-	// Групповые операции: сезон раскладывается по коллекции одним
-	// запросом, а не по файлу.
-	api.Post("/collections/:id/items/bulk", collectionHandler.AddItemsBulk)
-	api.Post("/collections/:id/items/move/bulk", collectionHandler.MoveItemsBulk)
-	api.Delete("/collections/:id/items", collectionHandler.RemoveItemsBulk)
-	api.Delete("/collections/:id/items/:mediaId", collectionHandler.RemoveItem)
-	api.Get("/collections/:id/items", readRateLimiter, collectionHandler.ListItems)
-	api.Get("/collections/:id/stats", readRateLimiter, trashHandler.Stats)
-
-	// Контекст медиа в глобальном каталоге (сериал/сезон/франшиза).
-	api.Get("/media/:id/catalog-context", readRateLimiter, catalogHandler.GetMediaContext)
-	api.Get("/media/:id/tags", readRateLimiter, tagHandler.MediaTags)
-	api.Put("/media/:id/tags", requireAdmin, tagHandler.SetMediaTags)
-	api.Post("/tags/bulk", requireAdmin, tagHandler.BulkMediaTags)
-
-	api.Post("/import/probe", requireAdmin, importHandler.Probe)
-	api.Post("/import", requireAdmin, importHandler.Start)
-	api.Get("/import", requireAdmin, importHandler.List)
-	api.Get("/import/:id", requireAdmin, importHandler.Get)
-	api.Delete("/import/:id", requireAdmin, importHandler.Cancel)
-
-	api.Post("/media/:id/clip", requireAdmin, clipHandler.Create)
-	api.Get("/clips", requireAdmin, clipHandler.List)
-	api.Get("/clips/:id", requireAdmin, clipHandler.Get)
-	api.Delete("/clips/:id", requireAdmin, clipHandler.Cancel)
-
-	api.Get("/tags", readRateLimiter, tagHandler.List)
-	api.Post("/tags", requireAdmin, tagHandler.Create)
-	api.Put("/tags/:id", requireAdmin, tagHandler.Update)
-	api.Delete("/tags/:id", requireAdmin, tagHandler.Delete)
-
-	// Глобальный каталог: чтение — всем авторизованным, запись — админу.
-	works := api.Group("/works")
-	works.Get("", readRateLimiter, catalogHandler.ListWorks)
-	works.Post("", requireAdmin, catalogHandler.CreateWork)
-	works.Get("/:id/tags", readRateLimiter, tagHandler.WorkTags)
-	works.Put("/:id/tags", requireAdmin, tagHandler.SetWorkTags)
-	works.Get("/:id", readRateLimiter, catalogHandler.GetWork)
-	works.Put("/:id", requireAdmin, catalogHandler.UpdateWork)
-	works.Delete("/:id", requireAdmin, catalogHandler.DeleteWork)
-	works.Post("/:id/seasons", requireAdmin, catalogHandler.CreateSeason)
-	works.Put("/:id/seasons/order", requireAdmin, catalogHandler.ReorderSeasons)
-	works.Post("/:id/items", requireAdmin, catalogHandler.AddFilm)
-	works.Delete("/:id/items/:mediaId", requireAdmin, catalogHandler.RemoveFilm)
-	works.Put("/:id/items/order", requireAdmin, catalogHandler.ReorderFilmItems)
-
-	api.Put("/seasons/:id", requireAdmin, catalogHandler.UpdateSeason)
-	api.Delete("/seasons/:id", requireAdmin, catalogHandler.DeleteSeason)
-	api.Post("/seasons/:id/items", requireAdmin, catalogHandler.AddEpisode)
-	api.Delete("/seasons/:id/items/:mediaId", requireAdmin, catalogHandler.RemoveEpisode)
-	api.Put("/seasons/:id/items/order", requireAdmin, catalogHandler.ReorderEpisodes)
-
-	franchises := api.Group("/franchises")
-	franchises.Get("", readRateLimiter, catalogHandler.ListFranchises)
-	franchises.Post("", requireAdmin, catalogHandler.CreateFranchise)
-	franchises.Get("/:id/tags", readRateLimiter, tagHandler.FranchiseTags)
-	franchises.Put("/:id/tags", requireAdmin, tagHandler.SetFranchiseTags)
-	franchises.Get("/:id", readRateLimiter, catalogHandler.GetFranchise)
-	franchises.Put("/:id", requireAdmin, catalogHandler.UpdateFranchise)
-	franchises.Delete("/:id", requireAdmin, catalogHandler.DeleteFranchise)
-	franchises.Post("/:id/entries", requireAdmin, catalogHandler.AddFranchiseEntry)
-	franchises.Delete("/:id/entries/:entryId", requireAdmin, catalogHandler.RemoveFranchiseEntry)
-	franchises.Put("/:id/entries/order", requireAdmin, catalogHandler.ReorderFranchiseEntries)
-
-	// Trash — корзина: плоский список, восстановление, снос навсегда.
-	// Медиа-ветки и Empty — под requireAdmin, как media.Delete/:id:
-	// медиа глобальные, чужое сносить/возвращать нельзя.
-	api.Get("/trash", readRateLimiter, trashHandler.List)
-	api.Delete("/trash", requireAdmin, trashHandler.Empty)
-	api.Post("/trash/media/:id/restore", requireAdmin, trashHandler.RestoreMedia)
-	api.Delete("/trash/media/:id", requireAdmin, trashHandler.PurgeMedia)
-	api.Post("/trash/collections/:id/restore", trashHandler.RestoreCollection)
-	api.Delete("/trash/collections/:id", trashHandler.PurgeCollection)
-
-	// Lyrics
-	api.Get("/media/:id/lyrics", readRateLimiter, lyricsHandler.GetLyrics)
-	api.Put("/media/:id/lyrics", requireAdmin, lyricsHandler.UpsertLyrics)
-
-	// Веб-клиент: same-origin раздача web/dist (SPA) — последним
-	// маршрутом, после всех /api. Пустой web_dist — API-only режим
-	// (мобильные клиенты, разработка через Vite).
-	// Docker-образ кладёт web в /app/web, а YAML может не задавать
-	// web_dist: не оставляем контейнер API-only по умолчанию.
-	if cfg.Server.WebDist == "" {
-		if info, err := os.Stat("/app/web"); err == nil && info.IsDir() {
-			cfg.Server.WebDist = "/app/web"
-		}
-	}
-	if cfg.Server.WebDist != "" {
-		webHandler, err := handlers.NewWebHandler(cfg.Server.WebDist)
-		if err != nil {
-			return nil, err
-		}
-		webHandler.RegisterRoutes(fiberApp)
-		log.Printf("web client: serving %s", cfg.Server.WebDist)
-	}
-
-	// Start file watcher if enabled.
-	opt := options{backgroundWorkers: true}
-	for _, apply := range opts {
-		apply(&opt)
-	}
-	if watcherService != nil && opt.backgroundWorkers {
-		var paths []string
-		for _, mp := range cfg.Media.MediaPaths() {
-			if mp.Path != "" {
-				paths = append(paths, mp.Path)
-			}
-		}
-		if len(paths) > 0 {
-			if err := watcherService.StartWithPaths(paths); err != nil {
-				log.Printf("Warning: failed to start file watcher: %v", err)
-			}
-		}
-	}
-
-	// Initial library scan at startup: fsnotify не знает о файлах,
-	// существовавших до запуска. ScanAll в фоне (не блокирует старт);
-	// контекст отменяется в Shutdown, чтобы скан не пережил сервер.
-	// Shutdown дожидается скана через scanWG до закрытия БД.
-	var scanCancelFn context.CancelFunc
-	scanWG := new(sync.WaitGroup)
-	if cfg.Scanner.Enabled && opt.backgroundWorkers {
-		scanCtx, scanCancel := context.WithCancel(context.Background())
-		scanCancelFn = scanCancel
-		scanWG.Add(1)
-		goSafe(func() {
-			defer scanWG.Done()
-			log.Printf("initial library scan started")
-			scanSafely(scanCtx, scanner, "initial library scan")
-			// scanner.interval больше не мёртвая настройка: периодический
-			// скан ловит пропущенные fsnotify-события и отвалившиеся mount.
-			if cfg.Scanner.Interval <= 0 {
-				return
-			}
-			ticker := time.NewTicker(time.Duration(cfg.Scanner.Interval) * time.Second)
-			defer ticker.Stop()
-			for {
-				select {
-				case <-scanCtx.Done():
-					return
-				case <-ticker.C:
-					scanSafely(scanCtx, scanner, "periodic library scan")
-				}
-			}
-		})
-	}
-
-	// Periodically purge expired refresh tokens so the table does not grow
-	// unboundedly.
-	cleanupStop := make(chan struct{})
-	goSafe(func() {
-		ticker := time.NewTicker(refreshTokensPurgeInterval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ticker.C:
-				if err := refreshTokenRepo.DeleteExpired(context.Background()); err != nil {
-					log.Printf("purge expired refresh tokens: %v", err)
-				}
-			case <-cleanupStop:
-				return
-			}
-		}
-	})
-
-	// Разовая заливка размеров кадра для видео, записанных до появления
-	// колонок width/height. Фоном: ffprobe по каждому файлу — процесс
-	// должен принимать запросы, пока идёт проход. Отменяется вместе с
-	// cleanupStop, чтобы не мешать завершению.
-	dimensionsCtx, cancelDimensions := context.WithCancel(context.Background())
-	backfillWG := new(sync.WaitGroup)
-	backfillWG.Add(1)
-	goSafe(func() {
-		defer backfillWG.Done()
-		updated := services.BackfillVideoDimensions(dimensionsCtx, mediaRepo)
-		if updated > 0 {
-			log.Printf("dimensions: залито размеров кадра для %d видео", updated)
-		}
-	})
-	thumbBackfillWG := new(sync.WaitGroup)
-	thumbBackfillWG.Add(1)
-	goSafe(func() {
-		defer thumbBackfillWG.Done()
-		runBackfill := func() {
-			for _, kind := range []string{
-				models.ThumbnailKindThumb,
-				models.ThumbnailKindCover,
-			} {
-				if err := thumbnailQueue.EnqueueMissing(dimensionsCtx, kind); err != nil {
-					log.Printf("thumbnail queue %s: enqueue: %v", kind, err)
-					continue
-				}
-				generated, failed := thumbnailQueue.Run(dimensionsCtx, kind)
-				if generated > 0 || failed > 0 {
-					log.Printf("%s: готово %d, ошибок %d", kind, generated, failed)
-				}
-			}
-		}
-		// Стартовый проход идёт через ту же очередь, что и админка:
-		// незавершённые задачи продолжаются, дублирующего ffmpeg нет.
-		thumbnailQueue.RecoverStale(dimensionsCtx)
-		runBackfill()
-		// Без фонового воркера строка, оставшаяся processing после сбоя,
-		// ждала бы только рестарта. Периодический проход добирает такие
-		// задачи и новые файлы.
-		ticker := time.NewTicker(15 * time.Minute)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-dimensionsCtx.Done():
-				return
-			case <-ticker.C:
-				thumbnailQueue.RecoverStale(dimensionsCtx)
-				runBackfill()
-			}
-		}
-	})
-	goSafe(func() {
-		<-cleanupStop
-		cancelDimensions()
-	})
-
-	ok = true
-	return &App{
-		Fiber:            fiberApp,
-		Config:           cfg,
-		OTPStore:         otpStore,
-		Watcher:          watcherService,
-		UploadQueue:      uploadQueue,
-		ExtractQueue:     extractQueue,
-		TranscodeQueue:   transcodeQueue,
-		ClipService:      clipSvc,
-		Version:          version,
-		sqlDB:            sqlDB,
-		cleanupStop:      cleanupStop,
-		scanner:          scanner,
-		scanCancelFn:     scanCancelFn,
-		scanWG:           scanWG,
-		backfillWG:       backfillWG,
-		thumbBackfillWG:  thumbBackfillWG,
-		dimensionsCancel: cancelDimensions,
-	}, nil
 }
 
 // Listen starts the HTTP server on the configured host and port.

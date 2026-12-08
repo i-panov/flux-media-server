@@ -69,6 +69,16 @@ describe("pollJob backoff", () => {
 		expect(ctx.forgetJob).toHaveBeenCalledTimes(1);
 	});
 
+	it("done вызывает invalidateList с типом элемента", async () => {
+		fetchMock.mockResolvedValueOnce({ id: 1, status: "done" });
+		const ctx = makeCtx(() => true);
+
+		await pollJob(ctx, JOB);
+
+		expect(ctx.invalidateList).toHaveBeenCalledTimes(1);
+		expect(ctx.invalidateList).toHaveBeenCalledWith("video");
+	});
+
 	it("error-статус завершается одним выходом без ретраев", async () => {
 		fetchMock.mockResolvedValueOnce({ id: 1, status: "error", error: "boom" });
 		const ctx = makeCtx(() => true);

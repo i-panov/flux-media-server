@@ -181,10 +181,9 @@ func (h *CollectionHandler) mapParentError(c *fiber.Ctx, err error) error {
 		return response.Error(c, fiber.StatusNotFound, "Collection not found")
 	case errors.Is(err, repository.ErrCrossType):
 		return response.Error(c, fiber.StatusBadRequest, "Parent collection has different type")
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		return response.Error(c, fiber.StatusNotFound, "Parent collection not found")
 	default:
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return response.Error(c, fiber.StatusNotFound, "Parent collection not found")
-		}
 		log.Printf("Move collection: %v", err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to move collection")
 	}

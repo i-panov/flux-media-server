@@ -132,6 +132,22 @@ func NewMediaLoader(cfgURL, token, originals string, maxBytes int64, timeout tim
 	pollTransport.DisableKeepAlives = true
 	downloadTransport := baseTransport.Clone()
 	downloadTransport.ResponseHeaderTimeout = 30 * time.Second
+	baseForRedirects := strings.TrimRight(cfgURL, "/")
+	// nosemgrep: flux-inline-http-client
+	download := &http.Client{Transport: downloadTransport}
+	// Редиректы только внутри хоста loader'а: чужой 302 (в т.ч. с HTTPS
+	// на HTTP-интранет) не должен уводить серверный GET наружу.
+	// Ответ с 3xx importFile трактует как ошибку (проверка StatusCode ниже).
+	download.CheckRedirect = func(req *http.Request, _ []*http.Request) error {
+		base, err := url.Parse(baseForRedirects + "/")
+		if err != nil || base.Host == "" {
+			return http.ErrUseLastResponse
+		}
+		if req.URL.Scheme != base.Scheme || req.URL.Host != base.Host {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
 	m := &MediaLoader{
 		baseURL: strings.TrimRight(cfgURL, "/"),
 		token:   token,
@@ -142,8 +158,7 @@ func NewMediaLoader(cfgURL, token, originals string, maxBytes int64, timeout tim
 		// Timeout не задаём: тело стримится; ResponseHeaderTimeout ограничивает
 		// ожидание заголовков, общий потолок — downloadTimeout через контекст
 		// в importFile, отмена — по context.
-		// nosemgrep: flux-inline-http-client
-		download:        &http.Client{Transport: downloadTransport},
+		download:        download,
 		downloadTimeout: mediaLoaderDownloadTimeout,
 		originals:       originals,
 		maxBytes:        maxBytes,
@@ -151,19 +166,6 @@ func NewMediaLoader(cfgURL, token, originals string, maxBytes int64, timeout tim
 		transcode:       transcode,
 		sources:         sources,
 		jobs:            make(map[string]*MediaLoaderJob),
-	}
-	// Редиректы только внутри хоста loader'а: чужой 302 (в т.ч. с HTTPS
-	// на HTTP-интранет) не должен уводить серверный GET наружу.
-	// Ответ с 3xx importFile трактует как ошибку (проверка StatusCode ниже).
-	m.download.CheckRedirect = func(req *http.Request, _ []*http.Request) error {
-		base, err := url.Parse(m.baseURL + "/")
-		if err != nil || base.Host == "" {
-			return http.ErrUseLastResponse
-		}
-		if req.URL.Scheme != base.Scheme || req.URL.Host != base.Host {
-			return http.ErrUseLastResponse
-		}
-		return nil
 	}
 	return m
 }
@@ -668,12 +670,18 @@ func (m *MediaLoader) newID() string {
 }
 
 func safeLoaderFilename(name string) string {
-	name = filepath.Base(strings.TrimSpace(strings.ReplaceAll(name, "\\", "/")))
-	name = strings.Trim(name, ". ")
-	if name == "" || name == "." || name == ".." {
+	// Имена из ответа loader'а недоверенные: сначала грубая чистка,
+	// затем строгая валидация канона. Невалидное → "" → вызывающий
+	// подставит "download-<jobID>".
+	cleaned := strings.Trim(strings.ReplaceAll(strings.TrimSpace(name), "\\", "/"), ". ")
+	if cleaned == "" {
 		return ""
 	}
-	return name
+	base, err := SanitizeFilename(cleaned)
+	if err != nil {
+		return ""
+	}
+	return base
 }
 
 func uniqueLoaderPath(dir, name string) string {

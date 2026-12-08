@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 
 	"flux/internal/models"
+	"flux/internal/repository/migrations"
 )
 
 // Дедуп артистов без учёта регистра: «Кино»/«кино»/« КИНО » — один артист.
@@ -106,7 +107,7 @@ func TestNormalizeArtistNames_MergesDuplicates(t *testing.T) {
 		dupe.ID).Error)
 
 	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
-		return normalizeArtistNames(tx)
+		return migrations.NormalizeArtistNames(tx)
 	}))
 
 	var count int64
@@ -130,7 +131,7 @@ func TestNormalizeArtistNames_MergesDuplicates(t *testing.T) {
 
 	// Повтор идемпотентен.
 	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
-		return normalizeArtistNames(tx)
+		return migrations.NormalizeArtistNames(tx)
 	}))
 	require.NoError(t, db.Model(&models.Artist{}).Count(&count).Error)
 	assert.Equal(t, int64(1), count)
