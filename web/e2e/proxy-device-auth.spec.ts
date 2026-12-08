@@ -19,8 +19,16 @@ test("вход по device-code из второго браузера", async ({ 
 			response.url().includes("/api/auth/request-code"),
 		);
 		await ownerPage.getByRole("button", { name: "Получить код" }).click();
-		const debugCode = (await (await codeResponse).json()) as { code?: string };
-		const otp = typeof debugCode.code === "string" ? debugCode.code : "123456";
+		const rawCode = (await (await codeResponse).json()) as {
+			code?: string;
+			data?: { code?: string };
+		};
+		const otp =
+			typeof rawCode.code === "string"
+				? rawCode.code
+				: typeof rawCode.data?.code === "string"
+					? rawCode.data.code
+					: "123456";
 		await ownerPage.getByLabel("Код из письма").fill(otp);
 		await ownerPage.getByRole("button", { name: "Войти", exact: true }).click();
 		await expect(ownerPage).toHaveURL(VIDEO_URL);

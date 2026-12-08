@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { envelopeBody } from "./envelope";
 
 const CODE_PATTERN = /^\d{6}$/;
 const VIDEO_URL_PATTERN = /\/video\/\d+$/;
@@ -11,7 +12,7 @@ test("реальный путь: ссылка → media-loader → Flux → ка
 		data: { email },
 	});
 	expect(codeResponse.ok()).toBeTruthy();
-	const { code } = (await codeResponse.json()) as { code: string };
+	const { code } = await envelopeBody<{ code: string }>(codeResponse);
 	expect(code).toMatch(CODE_PATTERN);
 	const verify = await page.request.post("/api/auth/verify-code", {
 		data: { email, code },

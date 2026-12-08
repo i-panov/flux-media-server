@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { envelopeBody } from "./envelope";
 
 const CODE_PATTERN = /^\d{6}$/;
 const SERIES_LINK = /Реальный сериал/;
@@ -20,7 +21,7 @@ test("реальный каталог: сериал, film_series и франши
 		data: { email },
 	});
 	expect(codeResponse.ok()).toBeTruthy();
-	const { code } = (await codeResponse.json()) as { code: string };
+	const { code } = await envelopeBody<{ code: string }>(codeResponse);
 	expect(code).toMatch(CODE_PATTERN);
 	const verify = await page.request.post("/api/auth/verify-code", {
 		data: { email, code },
@@ -58,7 +59,7 @@ test("реальный админ: создать сериал, сезон, эп
 		data: { email },
 	});
 	expect(codeResponse.ok()).toBeTruthy();
-	const { code } = (await codeResponse.json()) as { code: string };
+	const { code } = await envelopeBody<{ code: string }>(codeResponse);
 	expect(code).toMatch(CODE_PATTERN);
 	const verify = await page.request.post("/api/auth/verify-code", {
 		data: { email, code },
@@ -74,10 +75,13 @@ test("реальный админ: создать сериал, сезон, эп
 	).toBeVisible();
 
 	const worksResponse = await page.request.get("/api/works?kind=series");
-	const works = (await worksResponse.json()) as Array<{
-		id: number;
-		title: string;
-	}>;
+	const works =
+		await envelopeBody<
+			Array<{
+				id: number;
+				title: string;
+			}>
+		>(worksResponse);
 	const work = works.find((row) => row.title === "E2E админ-сериал");
 	expect(work).toBeTruthy();
 	if (!work) return;
@@ -89,12 +93,12 @@ test("реальный админ: создать сериал, сезон, эп
 		},
 	);
 	expect(seasonResponse.ok()).toBeTruthy();
-	const season2 = (await seasonResponse.json()) as { id: number };
+	const season2 = await envelopeBody<{ id: number }>(seasonResponse);
 
 	const detailResponse = await page.request.get(`/api/works/${work.id}`);
-	const detail = (await detailResponse.json()) as {
+	const detail = await envelopeBody<{
 		seasons: Array<{ id: number }>;
-	};
+	}>(detailResponse);
 	const season1 = detail.seasons.find((season) => season.id !== season2.id);
 	expect(season1).toBeTruthy();
 	if (!season1) return;
@@ -111,9 +115,9 @@ test("реальный админ: создать сериал, сезон, эп
 	expect(orderResponse.ok()).toBeTruthy();
 
 	const reorderedResponse = await page.request.get(`/api/works/${work.id}`);
-	const reordered = (await reorderedResponse.json()) as {
+	const reordered = await envelopeBody<{
 		seasons: Array<{ id: number; items: Array<{ media_id: number }> }>;
-	};
+	}>(reorderedResponse);
 	expect(reordered.seasons[0]?.id).toBe(season2.id);
 	expect(reordered.seasons[0]?.items[0]?.media_id).toBe(9004);
 
@@ -135,13 +139,13 @@ test("реальный админ: создать сериал, сезон, эп
 		data: { group: "format", slug: "e2e-film", name: "E2E фильм" },
 	});
 	expect(tagResponse.ok()).toBeTruthy();
-	const tag = (await tagResponse.json()) as { id: number };
+	const tag = await envelopeBody<{ id: number }>(tagResponse);
 	const setTags = await page.request.put("/api/media/9006/tags", {
 		data: { tag_ids: [tag.id] },
 	});
 	expect(setTags.ok()).toBeTruthy();
 	const mediaTags = await page.request.get("/api/media/9006/tags");
-	expect(((await mediaTags.json()) as unknown[]).length).toBe(1);
+	expect((await envelopeBody<unknown[]>(mediaTags)).length).toBe(1);
 
 	await page.goto("/video/9006");
 	await page.getByRole("button", { name: "В каталог" }).click();
@@ -154,7 +158,7 @@ test("реальный админ: создать сериал, сезон, эп
 			const response = await page.request.get(
 				"/api/media/9006/catalog-context",
 			);
-			return ((await response.json()) as { season_number: number })
+			return (await envelopeBody<{ season_number: number }>(response))
 				.season_number;
 		})
 		.toBe(2);

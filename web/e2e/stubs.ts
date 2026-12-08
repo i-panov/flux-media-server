@@ -9,7 +9,7 @@ export async function stubEmptyLibraryMeta(page: Page): Promise<void> {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: "[]",
+				body: JSON.stringify({ data: [] }),
 			}),
 	);
 	await page.route(
@@ -18,7 +18,9 @@ export async function stubEmptyLibraryMeta(page: Page): Promise<void> {
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ items: [], total: 0, limit: 200, offset: 0 }),
+				body: JSON.stringify({
+					data: { items: [], total: 0, limit: 200, offset: 0 },
+				}),
 			}),
 	);
 }
