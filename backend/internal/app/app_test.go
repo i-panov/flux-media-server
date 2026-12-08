@@ -247,6 +247,22 @@ func TestCORSWithoutConfigNoHeader(t *testing.T) {
 	resp.Body.Close()
 }
 
+func TestCORSPreflightWithoutConfigNoHeader(t *testing.T) {
+	application := newTestApp(t) // CORSOrigins пуст → middleware не регистрируется
+
+	req := httptest.NewRequest("OPTIONS", "/api/health", nil)
+	req.Header.Set("Origin", "https://example.com")
+	resp, err := application.Fiber.Test(req)
+	require.NoError(t, err)
+	// Осознанно 401, а не 405: прямого OPTIONS-хендлера нет, запрос
+	// уходит в префикс-мидлварь /api-группы (AuthMiddleware) и
+	// отбивается без сессии раньше, чем доходит до поиска метода.
+	assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
+	assert.Empty(t, resp.Header.Get("Access-Control-Allow-Origin"),
+		"preflight без конфига не обслуживается CORS-middleware")
+	resp.Body.Close()
+}
+
 func TestCORSWithConfigSetsHeader(t *testing.T) {
 	cfg := &config.Config{
 		Server:   config.ServerConfig{Port: 0, Debug: true, MaxUploadSize: 100 << 20, CORSOrigins: "https://example.com"},

@@ -106,6 +106,7 @@ func TestMediaLoaderDisabled(t *testing.T) {
 
 func TestSafeLoaderFilename(t *testing.T) {
 	require.Equal(t, "", safeLoaderFilename("../../video.mp4"))
+	require.Equal(t, "", safeLoaderFilename("a/b"))
 	require.Equal(t, "", safeLoaderFilename(".."))
 	require.Equal(t, "", safeLoaderFilename(" "))
 	require.Equal(t, "video.mp4", safeLoaderFilename("video.mp4"))
