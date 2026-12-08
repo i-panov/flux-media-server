@@ -120,7 +120,7 @@ echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhK
 log "upload pixel.png"
 JOB="$(curl -fsS -X POST "$BASE/api/media/upload" \
 	-H "Authorization: Bearer $TOKEN" \
-	-F 'media_type=image' -F 'file=@pixel.png;type=image/png' \
+	-F 'media_type=image' -F "file=@$TMP/pixel.png;type=image/png" \
 	| jget "['data']['job_id']")"
 log "upload accepted, job_id=$JOB"
 
