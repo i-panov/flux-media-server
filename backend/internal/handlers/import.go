@@ -48,7 +48,7 @@ func (h *ImportHandler) Probe(c *fiber.Ctx) error {
 		log.Printf("import: probe %s: %v", req.URL, err)
 		return response.Error(c, fiber.StatusBadGateway, "Failed to probe series")
 	}
-	return c.JSON(result)
+	return response.OK(c, result)
 }
 
 type importRequest struct {
@@ -104,7 +104,7 @@ func (h *ImportHandler) Start(c *fiber.Ctx) error {
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to start import")
 	}
-	return c.Status(fiber.StatusAccepted).JSON(job)
+	return c.Status(fiber.StatusAccepted).JSON(response.SuccessResponse{Data: job})
 }
 
 func (h *ImportHandler) List(c *fiber.Ctx) error {
@@ -115,7 +115,7 @@ func (h *ImportHandler) List(c *fiber.Ctx) error {
 	if jobs == nil {
 		jobs = []models.ImportJob{}
 	}
-	return c.JSON(jobs)
+	return response.OK(c, jobs)
 }
 
 func (h *ImportHandler) Get(c *fiber.Ctx) error {
@@ -130,7 +130,7 @@ func (h *ImportHandler) Get(c *fiber.Ctx) error {
 		}
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to load import")
 	}
-	return c.JSON(fiber.Map{"job": job, "episodes": episodes})
+	return response.OK(c, fiber.Map{"job": job, "episodes": episodes})
 }
 
 func (h *ImportHandler) Cancel(c *fiber.Ctx) error {

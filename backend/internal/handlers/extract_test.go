@@ -230,7 +230,7 @@ func TestExtractHandler_ConcurrentPostsShareOneJob(t *testing.T) {
 		t.Helper()
 		require.Equal(t, fiber.StatusAccepted, resp.StatusCode)
 		var body map[string]any
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+		decodeDataResp(t, resp, &body)
 		id, ok := body["job_id"].(float64)
 		require.True(t, ok)
 		return id
@@ -289,11 +289,14 @@ func TestExtractHandler_ConcurrentPostsShareOneJobParallel(t *testing.T) {
 			defer wg.Done()
 			resp, err := app.Test(httptest.NewRequest("POST", "/api/media/1/extract", nil))
 			assert.NoError(t, err)
-			var body map[string]any
-			assert.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
-			id, ok := body["job_id"].(float64)
-			assert.True(t, ok)
-			ids[i] = id
+			var env struct {
+				Data map[string]any `json:"data"`
+			}
+			if assert.NoError(t, json.NewDecoder(resp.Body).Decode(&env)) {
+				id, ok := env.Data["job_id"].(float64)
+				assert.True(t, ok)
+				ids[i] = id
+			}
 		}(i)
 	}
 	wg.Wait()

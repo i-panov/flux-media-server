@@ -38,7 +38,7 @@ func (h *LyricsHandler) GetLyrics(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch lyrics")
 	}
 
-	return c.JSON(lyrics)
+	return response.OK(c, lyrics)
 }
 
 type UpsertLyricsRequest struct {
@@ -111,5 +111,5 @@ func (h *LyricsHandler) UpsertLyrics(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to save lyrics")
 	}
 
-	return c.JSON(lyrics)
+	return response.OK(c, lyrics)
 }

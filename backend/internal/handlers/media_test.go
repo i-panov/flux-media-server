@@ -3,7 +3,6 @@ package handlers
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http/httptest"
@@ -109,7 +108,7 @@ func TestMediaHandler_ListSortDesc(t *testing.T) {
 			ID uint `json:"id"`
 		} `json:"items"`
 	}
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	decodeDataResp(t, resp, &body)
 	require.Len(t, body.Items, 3)
 	assert.Equal(t, uint(3), body.Items[0].ID)
 	assert.Equal(t, uint(2), body.Items[1].ID)
@@ -224,21 +223,21 @@ func TestMediaHandler_Bulk(t *testing.T) {
 	var out struct {
 		Items []models.Media `json:"items"`
 	}
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+	decodeDataResp(t, resp, &out)
 	require.Len(t, out.Items, 3, "duplicates must be removed")
 
 	resp, err = app.Test(httptest.NewRequest("GET", "/api/media/bulk?ids=1,99", nil))
 	require.NoError(t, err)
 	require.Equal(t, fiber.StatusOK, resp.StatusCode)
 	out.Items = nil
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+	decodeDataResp(t, resp, &out)
 	require.Len(t, out.Items, 1, "missing ids are skipped")
 
 	resp, err = app.Test(httptest.NewRequest("GET", "/api/media/bulk?ids=99", nil))
 	require.NoError(t, err)
 	require.Equal(t, fiber.StatusOK, resp.StatusCode)
 	out.Items = nil
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+	decodeDataResp(t, resp, &out)
 	require.Empty(t, out.Items)
 }
 

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { envelopeBody } from "./envelope";
 
 const CODE_PATTERN = /^\d{6}$/;
 const EMAIL = "clip@example.com";
@@ -11,7 +12,7 @@ test("реальная обрезка: фрагмент создаётся и о
 		data: { email: EMAIL },
 	});
 	expect(codeResponse.ok()).toBeTruthy();
-	const { code } = (await codeResponse.json()) as { code: string };
+	const { code } = await envelopeBody<{ code: string }>(codeResponse);
 	expect(code).toMatch(CODE_PATTERN);
 	const verify = await page.request.post("/api/auth/verify-code", {
 		data: { email: EMAIL, code },
@@ -20,11 +21,11 @@ test("реальная обрезка: фрагмент создаётся и о
 
 	const original = await page.request.get(`/api/media/${SOURCE_MEDIA_ID}`);
 	expect(original.ok()).toBeTruthy();
-	const originalMedia = (await original.json()) as {
+	const originalMedia = await envelopeBody<{
 		id: number;
 		duration: number;
 		title: string;
-	};
+	}>(original);
 
 	const created = await page.request.post(
 		`/api/media/${SOURCE_MEDIA_ID}/clip`,
@@ -33,18 +34,18 @@ test("реальная обрезка: фрагмент создаётся и о
 		},
 	);
 	expect(created.status()).toBe(202);
-	const task = (await created.json()) as { id: number };
+	const task = await envelopeBody<{ id: number }>(created);
 
 	let outputMediaID = 0;
 	await expect
 		.poll(
 			async () => {
 				const status = await page.request.get(`/api/clips/${task.id}`);
-				const body = (await status.json()) as {
+				const body = await envelopeBody<{
 					status: string;
 					output_media_id?: number;
 					error?: string;
-				};
+				}>(status);
 				if (body.status === "error") {
 					throw new Error(body.error ?? "clip failed");
 				}
@@ -57,12 +58,12 @@ test("реальная обрезка: фрагмент создаётся и о
 
 	const output = await page.request.get(`/api/media/${outputMediaID}`);
 	expect(output.ok()).toBeTruthy();
-	const clipped = (await output.json()) as {
+	const clipped = await envelopeBody<{
 		id: number;
 		duration: number;
 		clip_source_media_id?: number;
 		title: string;
-	};
+	}>(output);
 	expect(clipped.id).not.toBe(SOURCE_MEDIA_ID);
 	expect(clipped.clip_source_media_id).toBe(SOURCE_MEDIA_ID);
 	expect(clipped.title).toBe("E2E фрагмент");
@@ -71,10 +72,10 @@ test("реальная обрезка: фрагмент создаётся и о
 
 	const originalAfter = await page.request.get(`/api/media/${SOURCE_MEDIA_ID}`);
 	expect(originalAfter.ok()).toBeTruthy();
-	const originalAgain = (await originalAfter.json()) as {
+	const originalAgain = await envelopeBody<{
 		duration: number;
 		title: string;
-	};
+	}>(originalAfter);
 	expect(originalAgain.duration).toBe(originalMedia.duration);
 	expect(originalAgain.title).toBe(originalMedia.title);
 });

@@ -60,7 +60,7 @@ func (h *TagHandler) List(c *fiber.Ctx) error {
 	if rows == nil {
 		rows = []models.Tag{}
 	}
-	return c.JSON(rows)
+	return response.OK(c, rows)
 }
 
 func (h *TagHandler) Create(c *fiber.Ctx) error {
@@ -72,7 +72,7 @@ func (h *TagHandler) Create(c *fiber.Ctx) error {
 	if err := h.tags.Create(c.UserContext(), &tag); err != nil {
 		return h.mapError(c, err)
 	}
-	return c.Status(fiber.StatusCreated).JSON(tag)
+	return c.Status(fiber.StatusCreated).JSON(response.SuccessResponse{Data: tag})
 }
 
 func (h *TagHandler) Update(c *fiber.Ctx) error {
@@ -88,7 +88,7 @@ func (h *TagHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.JSON(tag)
+	return response.OK(c, tag)
 }
 
 func (h *TagHandler) Delete(c *fiber.Ctx) error {
@@ -128,7 +128,7 @@ func (h *TagHandler) BulkMediaTags(c *fiber.Ctx) error {
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return c.JSON(fiber.Map{"affected": affected})
+	return response.OK(c, fiber.Map{"affected": affected})
 }
 
 func (h *TagHandler) MediaTags(c *fiber.Ctx) error {
@@ -143,7 +143,7 @@ func (h *TagHandler) MediaTags(c *fiber.Ctx) error {
 	if rows == nil {
 		rows = []models.Tag{}
 	}
-	return c.JSON(rows)
+	return response.OK(c, rows)
 }
 
 func (h *TagHandler) SetMediaTags(c *fiber.Ctx) error {
@@ -165,7 +165,7 @@ func (h *TagHandler) SetMediaTags(c *fiber.Ctx) error {
 	if rows == nil {
 		rows = []models.Tag{}
 	}
-	return c.JSON(rows)
+	return response.OK(c, rows)
 }
 
 func (h *TagHandler) WorkTags(c *fiber.Ctx) error {
@@ -180,7 +180,7 @@ func (h *TagHandler) WorkTags(c *fiber.Ctx) error {
 	if rows == nil {
 		rows = []models.Tag{}
 	}
-	return c.JSON(rows)
+	return response.OK(c, rows)
 }
 
 func (h *TagHandler) SetWorkTags(c *fiber.Ctx) error {
@@ -202,7 +202,7 @@ func (h *TagHandler) SetWorkTags(c *fiber.Ctx) error {
 	if rows == nil {
 		rows = []models.Tag{}
 	}
-	return c.JSON(rows)
+	return response.OK(c, rows)
 }
 
 func (h *TagHandler) FranchiseTags(c *fiber.Ctx) error {
@@ -217,7 +217,7 @@ func (h *TagHandler) FranchiseTags(c *fiber.Ctx) error {
 	if rows == nil {
 		rows = []models.Tag{}
 	}
-	return c.JSON(rows)
+	return response.OK(c, rows)
 }
 
 func (h *TagHandler) SetFranchiseTags(c *fiber.Ctx) error {
@@ -239,5 +239,5 @@ func (h *TagHandler) SetFranchiseTags(c *fiber.Ctx) error {
 	if rows == nil {
 		rows = []models.Tag{}
 	}
-	return c.JSON(rows)
+	return response.OK(c, rows)
 }

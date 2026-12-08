@@ -101,7 +101,7 @@ func (h *AdminHandler) StorageInfo(c *fiber.Ctx) error {
 	if h.transQueue != nil {
 		autoCleanup = h.transQueue.AutoCleanup()
 	}
-	return c.JSON(storageInfoResponse{
+	return response.OK(c, storageInfoResponse{
 		Disks:          disks,
 		VideoBytes:     sizes[h.mediaCfg.VideoPath],
 		AudioBytes:     sizes[h.mediaCfg.AudioPath],
@@ -140,7 +140,7 @@ func (h *AdminHandler) UpdateStorageSettings(c *fiber.Ctx) error {
 		log.Printf("admin: save auto cleanup setting: %v", err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to save storage settings")
 	}
-	return c.JSON(fiber.Map{"auto_cleanup": *req.AutoCleanup})
+	return response.OK(c, fiber.Map{"auto_cleanup": *req.AutoCleanup})
 }
 
 // dirSizeBytes суммирует размеры файлов дерева. Ошибки отдельных
@@ -184,7 +184,7 @@ func (h *AdminHandler) OriginalsList(c *fiber.Ctx) error {
 			Views:    info.Views,
 		})
 	}
-	return c.JSON(items)
+	return response.OK(c, items)
 }
 
 // cleanOriginalName проверяет имя из URL: только плоское имя файла,
@@ -308,7 +308,7 @@ func (h *AdminHandler) TranscodesList(c *fiber.Ctx) error {
 			MediaID:    t.MediaID,
 		})
 	}
-	return c.JSON(items)
+	return response.OK(c, items)
 }
 
 // TranscodeRetry возвращает failed-задание в очередь.
@@ -359,7 +359,7 @@ func (h *AdminHandler) UsersList(c *fiber.Ctx) error {
 			CreatedAt: u.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 		})
 	}
-	return c.JSON(items)
+	return response.OK(c, items)
 }
 
 // updateUserRoleRequest — смена роли. Указатель различает «ключа нет»
@@ -402,7 +402,7 @@ func (h *AdminHandler) UserUpdateRole(c *fiber.Ctx) error {
 		log.Printf("admin: fetch user %d: %v", id, err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch user")
 	}
-	return c.JSON(adminUserResponse{
+	return response.OK(c, adminUserResponse{
 		ID:        user.ID,
 		Email:     user.Email,
 		IsAdmin:   user.IsAdmin,

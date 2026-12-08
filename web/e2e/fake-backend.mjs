@@ -61,7 +61,10 @@ function json(res, status, body, cookies = []) {
 		headers["Set-Cookie"] = cookies;
 	}
 	res.writeHead(status, headers);
-	res.end(JSON.stringify(body));
+	// Успешные ответы — в конверте {data}, как настоящий backend
+	// (response.OK); ошибки ({error} / 4xx) — голые, без конверта.
+	const payload = status >= 200 && status < 300 ? { data: body } : body;
+	res.end(JSON.stringify(payload));
 }
 
 function issuePair() {

@@ -84,6 +84,19 @@ describe("apiFetch", () => {
 		);
 	});
 
+	it("разворачивает конверт {data}", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValue(jsonResponse({ data: { ok: true } })),
+		);
+		await expect(apiFetch("/x")).resolves.toEqual({ ok: true });
+	});
+
+	it("отдаёт как есть тело без конверта", async () => {
+		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse([1, 2, 3])));
+		await expect(apiFetch("/x")).resolves.toEqual([1, 2, 3]);
+	});
+
 	it("обновляет токены и повторяет запрос при 401", async () => {
 		const fetchMock = vi
 			.fn()

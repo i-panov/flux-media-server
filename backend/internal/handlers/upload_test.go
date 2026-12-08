@@ -3,7 +3,6 @@ package handlers_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -211,7 +210,7 @@ func jobIDFromResponse(t *testing.T, resp *http.Response) int64 {
 	var out struct {
 		JobID int64 `json:"job_id"`
 	}
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+	decodeDataResp(t, resp, &out)
 	return out.JobID
 }
 
@@ -226,7 +225,7 @@ func uploadAndParseJob(t *testing.T, app *fiber.App, filename string, content []
 		JobID   int64  `json:"job_id"`
 		JobType string `json:"job_type"`
 	}
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+	decodeDataResp(t, resp, &out)
 	return out.JobID, out.JobType
 }
 
@@ -237,7 +236,7 @@ func uploadJobStatus(t *testing.T, app *fiber.App, jobID int64) (*http.Response,
 	require.NoError(t, err)
 	var out map[string]interface{}
 	if resp.StatusCode == fiber.StatusOK {
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+		decodeDataResp(t, resp, &out)
 	}
 	return resp, out
 }
@@ -711,7 +710,7 @@ func TestUploadVideoParallelSameName(t *testing.T) {
 			var out struct {
 				JobID int64 `json:"job_id"`
 			}
-			require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+			decodeDataResp(t, resp, &out)
 			ids[i] = out.JobID
 		}(i)
 	}

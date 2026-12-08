@@ -53,7 +53,7 @@ func (h *ClipHandler) Create(c *fiber.Ctx) error {
 			return response.Error(c, fiber.StatusInternalServerError, "Failed to create clip")
 		}
 	}
-	return c.Status(fiber.StatusAccepted).JSON(task)
+	return c.Status(fiber.StatusAccepted).JSON(response.SuccessResponse{Data: task})
 }
 
 func (h *ClipHandler) Get(c *fiber.Ctx) error {
@@ -65,7 +65,7 @@ func (h *ClipHandler) Get(c *fiber.Ctx) error {
 	if err != nil {
 		return repoError(c, err, "Clip not found", "Failed to load clip")
 	}
-	return c.JSON(task)
+	return response.OK(c, task)
 }
 
 func (h *ClipHandler) List(c *fiber.Ctx) error {
@@ -76,7 +76,7 @@ func (h *ClipHandler) List(c *fiber.Ctx) error {
 	if tasks == nil {
 		tasks = []models.ClipTask{}
 	}
-	return c.JSON(tasks)
+	return response.OK(c, tasks)
 }
 
 func (h *ClipHandler) Cancel(c *fiber.Ctx) error {

@@ -26,7 +26,7 @@ func (h *MaintenanceHandler) Get(c *fiber.Ctx) error {
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to count covers")
 	}
-	return c.JSON(fiber.Map{
+	return response.OK(c, fiber.Map{
 		"missing_thumbnails": missingThumbs,
 		"missing_covers":     missingCovers,
 		"state":              h.svc.Status(),
@@ -37,12 +37,12 @@ func (h *MaintenanceHandler) BackfillThumbnails(c *fiber.Ctx) error {
 	if !h.svc.StartThumbnails() {
 		return response.Error(c, fiber.StatusConflict, "Maintenance already running")
 	}
-	return c.JSON(h.svc.Status())
+	return response.OK(c, h.svc.Status())
 }
 
 func (h *MaintenanceHandler) BackfillCovers(c *fiber.Ctx) error {
 	if !h.svc.StartCovers() {
 		return response.Error(c, fiber.StatusConflict, "Maintenance already running")
 	}
-	return c.JSON(h.svc.Status())
+	return response.OK(c, h.svc.Status())
 }

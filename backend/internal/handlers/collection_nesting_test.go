@@ -24,7 +24,7 @@ func TestCollectionHandler_CreateWithParent(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, 201, resp.StatusCode)
 		var col models.Collection
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&col))
+		decodeDataResp(t, resp, &col)
 		return col.ID
 	}
 	root := mkCol("Сериал")
@@ -37,7 +37,7 @@ func TestCollectionHandler_CreateWithParent(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 201, resp.StatusCode)
 	var created models.Collection
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&created))
+	decodeDataResp(t, resp, &created)
 	require.NotNil(t, created.ParentID)
 	assert.Equal(t, root, *created.ParentID)
 
@@ -53,7 +53,7 @@ func TestCollectionHandler_CreateWithParent(t *testing.T) {
 	resp, err = app.Test(req)
 	require.NoError(t, err)
 	var cols []models.Collection
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&cols))
+	decodeDataResp(t, resp, &cols)
 	for _, c := range cols {
 		assert.NotEqual(t, "Сирота", c.Name, "отказанная коллекция не осталась корнем")
 	}
@@ -70,7 +70,7 @@ func TestCollectionHandler_MoveItem_Errors(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, 201, resp.StatusCode)
 		var col models.Collection
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&col))
+		decodeDataResp(t, resp, &col)
 		return col.ID
 	}
 	source := mkCol("A")
@@ -104,7 +104,7 @@ func TestCollectionHandler_MoveItem(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, 201, resp.StatusCode)
 		var col models.Collection
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&col))
+		decodeDataResp(t, resp, &col)
 		return col.ID
 	}
 	source := mkCol("A")
@@ -133,14 +133,14 @@ func TestCollectionHandler_MoveItem(t *testing.T) {
 	resp, err = app.Test(req)
 	require.NoError(t, err)
 	var srcItems []models.Media
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&srcItems))
+	decodeDataResp(t, resp, &srcItems)
 	assert.Empty(t, srcItems)
 
 	req = httptest.NewRequest("GET", "/api/collections/"+strconv.Itoa(int(target))+"/items", nil)
 	resp, err = app.Test(req)
 	require.NoError(t, err)
 	var dstItems []models.Media
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&dstItems))
+	decodeDataResp(t, resp, &dstItems)
 	require.Len(t, dstItems, 1)
 	assert.Equal(t, uint(1), dstItems[0].ID)
 
@@ -167,7 +167,7 @@ func TestCollectionHandler_MoveItem_ConflictKeepsSource(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, 201, resp.StatusCode)
 		var col models.Collection
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&col))
+		decodeDataResp(t, resp, &col)
 		return col.ID
 	}
 	source := mkCol("A")
@@ -196,7 +196,7 @@ func TestCollectionHandler_MoveItem_ConflictKeepsSource(t *testing.T) {
 	resp, err = app.Test(req)
 	require.NoError(t, err)
 	var srcItems []models.Media
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&srcItems))
+	decodeDataResp(t, resp, &srcItems)
 	assert.Len(t, srcItems, 1)
 }
 
@@ -211,7 +211,7 @@ func TestCollectionHandler_UpdateParent(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, 201, resp.StatusCode)
 		var col models.Collection
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&col))
+		decodeDataResp(t, resp, &col)
 		return col.ID
 	}
 	root := mkCol("Сериал")
@@ -233,7 +233,7 @@ func TestCollectionHandler_UpdateParent(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 200, resp.StatusCode)
 	var updated models.Collection
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&updated))
+	decodeDataResp(t, resp, &updated)
 	require.NotNil(t, updated.ParentID)
 	assert.Equal(t, root, *updated.ParentID)
 
@@ -252,6 +252,6 @@ func TestCollectionHandler_UpdateParent(t *testing.T) {
 	resp, err = app.Test(req)
 	require.NoError(t, err)
 	assert.Equal(t, 200, resp.StatusCode)
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&updated))
+	decodeDataResp(t, resp, &updated)
 	assert.Nil(t, updated.ParentID)
 }

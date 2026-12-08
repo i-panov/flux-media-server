@@ -422,7 +422,7 @@ func (h *AuthHandler) DeviceCode(c *fiber.Ctx) error {
 	}
 	base := h.verificationBaseURL(c)
 	verification := base + "/activate"
-	return c.JSON(fiber.Map{
+	return response.OK(c, fiber.Map{
 		"device_code":               deviceCode,
 		"user_code":                 userCode,
 		"verification_uri":          verification,
@@ -464,7 +464,7 @@ func (h *AuthHandler) InspectDevice(c *fiber.Ctx) error {
 	if time.Now().After(record.ExpiresAt) {
 		return response.Error(c, fiber.StatusGone, "Code expired")
 	}
-	return c.JSON(fiber.Map{
+	return response.OK(c, fiber.Map{
 		"device_name": record.DeviceName,
 		"platform":    record.Platform,
 		"expires_at":  record.ExpiresAt,
@@ -499,7 +499,7 @@ func (h *AuthHandler) ApproveDevice(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to approve device")
 	}
 	log.Printf("device approve: hash=%s user=%d status=%s", hashPrefix(hash), userID, record.Status)
-	return c.JSON(fiber.Map{
+	return response.OK(c, fiber.Map{
 		"approved":    true,
 		"device_name": record.DeviceName,
 		"platform":    record.Platform,
@@ -534,7 +534,7 @@ func (h *AuthHandler) DeviceToken(c *fiber.Ctx) error {
 	}
 	switch record.Status {
 	case models.DeviceAuthPending:
-		return c.JSON(fiber.Map{"status": "pending", "interval": record.IntervalSeconds})
+		return response.OK(c, fiber.Map{"status": "pending", "interval": record.IntervalSeconds})
 	case models.DeviceAuthApproved:
 		consumed, err := h.deviceAuthRepo.Consume(ctx, record.DeviceCodeHash)
 		if err != nil {
@@ -553,14 +553,17 @@ func (h *AuthHandler) DeviceToken(c *fiber.Ctx) error {
 			return response.Error(c, fiber.StatusInternalServerError, "Failed to create session")
 		}
 		payload["status"] = "ok"
-		return c.JSON(payload)
+		return response.OK(c, payload)
 	default:
 		return reaction(c, fiber.StatusOK, "expired")
 	}
 }
 
 func reaction(c *fiber.Ctx, status int, code string) error {
-	return c.Status(status).JSON(fiber.Map{"status": code})
+	if status >= 400 {
+		return c.Status(status).JSON(fiber.Map{"status": code})
+	}
+	return c.Status(status).JSON(response.SuccessResponse{Data: fiber.Map{"status": code}})
 }
 
 func (h *AuthHandler) ListDevices(c *fiber.Ctx) error {
@@ -644,7 +647,7 @@ func (h *AuthHandler) ListDevices(c *fiber.Ctx) error {
 		right, _ := items[j]["created_at"].(time.Time)
 		return left.After(right)
 	})
-	return c.JSON(fiber.Map{"items": items})
+	return response.OK(c, fiber.Map{"items": items})
 }
 
 func (h *AuthHandler) RevokeDevice(c *fiber.Ctx) error {
@@ -664,7 +667,7 @@ func (h *AuthHandler) RevokeDevice(c *fiber.Ctx) error {
 		if err := h.refreshTokenDB.DeleteByID(c.UserContext(), uint(id), userID); err != nil {
 			return response.Error(c, fiber.StatusInternalServerError, "Failed to revoke device")
 		}
-		return c.JSON(fiber.Map{"message": "Device revoked"})
+		return response.OK(c, fiber.Map{"message": "Device revoked"})
 	}
 	if err := h.refreshTokenDB.DeleteByDeviceID(c.UserContext(), deviceID, userID); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -672,7 +675,7 @@ func (h *AuthHandler) RevokeDevice(c *fiber.Ctx) error {
 		}
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to revoke device")
 	}
-	return c.JSON(fiber.Map{"message": "Device revoked"})
+	return response.OK(c, fiber.Map{"message": "Device revoked"})
 }
 
 func (h *AuthHandler) RenameDevice(c *fiber.Ctx) error {
@@ -709,7 +712,7 @@ func (h *AuthHandler) RenameDevice(c *fiber.Ctx) error {
 		}
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to rename device")
 	}
-	return c.JSON(fiber.Map{"message": "Device renamed", "device_name": name})
+	return response.OK(c, fiber.Map{"message": "Device renamed", "device_name": name})
 }
 
 func (h *AuthHandler) RequestCode(c *fiber.Ctx) error {
@@ -745,7 +748,7 @@ func (h *AuthHandler) RequestCode(c *fiber.Ctx) error {
 		// Не раскрываем существование email в allowlist (user enumeration):
 		// отвечаем как при успешной отправке, не генерируя код и не
 		// отправляя письмо.
-		return c.JSON(fiber.Map{"message": "Code sent successfully"})
+		return response.OK(c, fiber.Map{"message": "Code sent successfully"})
 	}
 
 	code, err := h.otpStore.Generate(req.Email)
@@ -777,7 +780,7 @@ func (h *AuthHandler) RequestCode(c *fiber.Ctx) error {
 		}
 	}
 
-	return c.JSON(resp)
+	return response.OK(c, resp)
 }
 
 func (h *AuthHandler) VerifyCode(c *fiber.Ctx) error {
@@ -824,7 +827,7 @@ func (h *AuthHandler) VerifyCode(c *fiber.Ctx) error {
 		log.Printf("Failed to create session: %v", err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to create session")
 	}
-	return c.JSON(payload)
+	return response.OK(c, payload)
 }
 
 func (h *AuthHandler) Me(c *fiber.Ctx) error {
@@ -845,7 +848,7 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to load user")
 	}
 
-	return c.JSON(fiber.Map{
+	return response.OK(c, fiber.Map{
 		"id":       user.ID,
 		"email":    user.Email,
 		"is_admin": user.IsAdmin,
@@ -887,7 +890,7 @@ func (h *AuthHandler) LogoutByRefresh(c *fiber.Ctx) error {
 		}
 	}
 	h.clearSessionCookies(c)
-	return c.JSON(fiber.Map{"message": "Logged out successfully"})
+	return response.OK(c, fiber.Map{"message": "Logged out successfully"})
 }
 
 // Logout revokes refresh tokens. If refresh_token_id is provided only that
@@ -952,7 +955,7 @@ func (h *AuthHandler) Logout(c *fiber.Ctx) error {
 
 	h.clearSessionCookies(c)
 
-	return c.JSON(fiber.Map{"message": "Logged out successfully"})
+	return response.OK(c, fiber.Map{"message": "Logged out successfully"})
 }
 
 type RefreshRequest struct {
@@ -1024,7 +1027,7 @@ func (h *AuthHandler) Refresh(c *fiber.Ctx) error {
 
 	h.setSessionCookies(c, tokens.AccessToken, tokens.RefreshToken)
 
-	return c.JSON(fiber.Map{
+	return response.OK(c, fiber.Map{
 		"token":         tokens.AccessToken,
 		"refresh_token": tokens.RefreshToken,
 	})

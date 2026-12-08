@@ -3,7 +3,6 @@ package handlers
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -83,7 +82,7 @@ func TestTrash_FullCycle(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 201, resp.StatusCode)
 	var root models.Collection
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&root))
+	decodeDataResp(t, resp, &root)
 
 	// В корзину оба.
 	req = httptest.NewRequest("DELETE", "/api/media/1", nil)
@@ -104,7 +103,7 @@ func TestTrash_FullCycle(t *testing.T) {
 	resp, err = app.Test(req)
 	require.NoError(t, err)
 	var trash TrashListResponse
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&trash))
+	decodeDataResp(t, resp, &trash)
 	assert.Len(t, trash.Media, 1)
 	assert.Len(t, trash.Collections, 1)
 
@@ -227,7 +226,7 @@ func TestTrash_Stats(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, 201, resp.StatusCode)
 		var col models.Collection
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&col))
+		decodeDataResp(t, resp, &col)
 		return col.ID
 	}
 	root := mkCol("Сериал", nil)
@@ -253,7 +252,7 @@ func TestTrash_Stats(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 200, resp.StatusCode)
 	var stats map[string]int64
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&stats))
+	decodeDataResp(t, resp, &stats)
 	assert.Equal(t, int64(1), stats["subcollections"])
 	assert.Equal(t, int64(3), stats["items"])
 }

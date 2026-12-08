@@ -136,7 +136,7 @@ func decodeMedia(t *testing.T, resp *http.Response) map[string]interface{} {
 	t.Helper()
 	defer resp.Body.Close()
 	var decoded map[string]interface{}
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&decoded))
+	decodeDataResp(t, resp, &decoded)
 	return decoded
 }
 

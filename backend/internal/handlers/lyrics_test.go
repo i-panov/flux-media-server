@@ -107,7 +107,7 @@ func TestLyricsHandler_UpsertAndGetLyrics(t *testing.T) {
 	var lyrics models.Lyrics
 	buf := bytes.Buffer{}
 	buf.ReadFrom(resp.Body)
-	json.Unmarshal(buf.Bytes(), &lyrics)
+	unmarshalData(t, buf.Bytes(), &lyrics)
 	assert.Equal(t, "La la la", lyrics.LyricsText)
 	assert.Equal(t, "Ля ля ля", lyrics.Translation)
 }
@@ -130,7 +130,7 @@ func TestLyricsHandler_ClearLyrics(t *testing.T) {
 		var lyrics models.Lyrics
 		buf := bytes.Buffer{}
 		buf.ReadFrom(resp.Body)
-		require.NoError(t, json.Unmarshal(buf.Bytes(), &lyrics))
+		unmarshalData(t, buf.Bytes(), &lyrics)
 		return lyrics
 	}
 

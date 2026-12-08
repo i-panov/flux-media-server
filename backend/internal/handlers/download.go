@@ -62,11 +62,11 @@ func (h *DownloadHandler) Create(c *fiber.Ctx) error {
 		}
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
-	return c.Status(fiber.StatusAccepted).JSON(job)
+	return c.Status(fiber.StatusAccepted).JSON(response.SuccessResponse{Data: job})
 }
 
 func (h *DownloadHandler) List(c *fiber.Ctx) error {
-	return c.JSON(h.loader.List())
+	return response.OK(c, h.loader.List())
 }
 
 func (h *DownloadHandler) Status(c *fiber.Ctx) error {
@@ -74,7 +74,7 @@ func (h *DownloadHandler) Status(c *fiber.Ctx) error {
 	if !ok {
 		return response.Error(c, fiber.StatusNotFound, "Download job not found")
 	}
-	return c.JSON(job)
+	return response.OK(c, job)
 }
 
 func (h *DownloadHandler) Cancel(c *fiber.Ctx) error {

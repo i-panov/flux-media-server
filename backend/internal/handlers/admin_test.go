@@ -2,7 +2,6 @@ package handlers_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http/httptest"
@@ -84,7 +83,7 @@ func TestAdminStorageInfo(t *testing.T) {
 		OriginalsBytes int64 `json:"originals_bytes"`
 		AutoCleanup    bool  `json:"auto_cleanup"`
 	}
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	decodeDataResp(t, resp, &body)
 	resp.Body.Close()
 
 	assert.False(t, body.AutoCleanup)
@@ -108,7 +107,7 @@ func TestAdminStorageSettingsTogglePersists(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
 	var body map[string]bool
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	decodeDataResp(t, resp, &body)
 	resp.Body.Close()
 	assert.True(t, body["auto_cleanup"])
 	assert.True(t, queue.AutoCleanup())
@@ -122,7 +121,7 @@ func TestAdminStorageSettingsTogglePersists(t *testing.T) {
 	resp, err = app.Test(httptest.NewRequest("GET", "/api/admin/storage", nil))
 	require.NoError(t, err)
 	var storage map[string]any
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&storage))
+	decodeDataResp(t, resp, &storage)
 	resp.Body.Close()
 	assert.Equal(t, true, storage["auto_cleanup"])
 
@@ -380,7 +379,7 @@ func TestAdminTranscodesList(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
 	var items []adminTranscodeJSON
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&items))
+	decodeDataResp(t, resp, &items)
 	resp.Body.Close()
 
 	// Активные первыми, внутри групп — по id desc; история старше TTL

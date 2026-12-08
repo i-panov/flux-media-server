@@ -58,7 +58,7 @@ func (h *ExtractHandler) Extract(c *fiber.Ctx) error {
 	}
 
 	if existing, err := h.mediaRepo.FindBySourceMediaID(ctx, mediaID); err == nil {
-		return c.JSON(existing)
+		return response.OK(c, existing)
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		log.Printf("Extract: FindBySourceMediaID %d: %v", mediaID, err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to check existing track")
@@ -73,7 +73,7 @@ func (h *ExtractHandler) Extract(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to queue extraction")
 	}
 
-	return c.Status(fiber.StatusAccepted).JSON(fiber.Map{"job_id": jobID})
+	return c.Status(fiber.StatusAccepted).JSON(response.SuccessResponse{Data: fiber.Map{"job_id": jobID}})
 }
 
 // ExtractStatus возвращает статус задания: {id, status, error, media}.
@@ -110,7 +110,7 @@ func (h *ExtractHandler) ExtractStatus(c *fiber.Ctx) error {
 			resp["media"] = media
 		}
 	}
-	return c.JSON(resp)
+	return response.OK(c, resp)
 }
 
 // Extracted возвращает аудиотрек, извлечённый из видео mediaID,
@@ -130,7 +130,7 @@ func (h *ExtractHandler) Extracted(c *fiber.Ctx) error {
 	if err != nil {
 		return repoError(c, err, "No extracted track", "Failed to fetch extracted track")
 	}
-	return c.JSON(media)
+	return response.OK(c, media)
 }
 
 // CancelExtract отменяет задание извлечения (204). Готовое — 409.

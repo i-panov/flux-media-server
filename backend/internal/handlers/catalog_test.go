@@ -76,7 +76,7 @@ func TestCatalogHandlerSeriesLifecycle(t *testing.T) {
 	})
 	require.Equal(t, fiber.StatusCreated, status, string(body))
 	var created models.Work
-	require.NoError(t, json.Unmarshal(body, &created))
+	unmarshalData(t, body, &created)
 	require.Len(t, created.Seasons, 1)
 
 	media := models.Media{Title: "Episode", Type: models.MediaTypeVideo, FilePath: "/e.mp4"}
@@ -86,14 +86,14 @@ func TestCatalogHandlerSeriesLifecycle(t *testing.T) {
 		map[string]any{"media_id": media.ID, "episode_number": 1})
 	require.Equal(t, fiber.StatusCreated, status, string(body))
 	var added models.WorkItem
-	require.NoError(t, json.Unmarshal(body, &added))
+	unmarshalData(t, body, &added)
 	require.NotNil(t, added.Media)
 	require.Equal(t, media.ID, added.Media.ID)
 
 	status, body = catalogRequest(t, app, "GET", fmt.Sprintf("/works/%d", created.ID), nil)
 	require.Equal(t, fiber.StatusOK, status, string(body))
 	var got models.Work
-	require.NoError(t, json.Unmarshal(body, &got))
+	unmarshalData(t, body, &got)
 	require.Len(t, got.Seasons, 1)
 	require.Len(t, got.Seasons[0].Items, 1)
 	require.NotNil(t, got.Seasons[0].Items[0].Media)
@@ -103,7 +103,7 @@ func TestCatalogHandlerSeriesLifecycle(t *testing.T) {
 		fmt.Sprintf("/seasons/%d", created.Seasons[0].ID), map[string]any{"title": "Renamed"})
 	require.Equal(t, fiber.StatusOK, status, string(body))
 	var updated models.Season
-	require.NoError(t, json.Unmarshal(body, &updated))
+	unmarshalData(t, body, &updated)
 	require.Len(t, updated.Items, 1)
 	require.NotNil(t, updated.Items[0].Media)
 }
@@ -115,7 +115,7 @@ func TestCatalogHandlerFilmSeriesAndFranchise(t *testing.T) {
 	})
 	require.Equal(t, fiber.StatusCreated, status, string(body))
 	var films models.Work
-	require.NoError(t, json.Unmarshal(body, &films))
+	unmarshalData(t, body, &films)
 	require.Empty(t, films.Seasons)
 
 	movie := models.Media{Title: "Movie", Type: models.MediaTypeVideo, FilePath: "/f.mp4"}
@@ -124,18 +124,18 @@ func TestCatalogHandlerFilmSeriesAndFranchise(t *testing.T) {
 		map[string]any{"media_id": movie.ID})
 	require.Equal(t, fiber.StatusCreated, status, string(body))
 	var filmItem models.WorkItem
-	require.NoError(t, json.Unmarshal(body, &filmItem))
+	unmarshalData(t, body, &filmItem)
 	require.NotNil(t, filmItem.Media)
 
 	status, body = catalogRequest(t, app, "POST", "/franchises", map[string]any{"name": "Universe"})
 	require.Equal(t, fiber.StatusCreated, status, string(body))
 	var franchise models.Franchise
-	require.NoError(t, json.Unmarshal(body, &franchise))
+	unmarshalData(t, body, &franchise)
 	status, body = catalogRequest(t, app, "POST",
 		fmt.Sprintf("/franchises/%d/entries", franchise.ID), map[string]any{"work_id": films.ID})
 	require.Equal(t, fiber.StatusCreated, status, string(body))
 	var workEntry models.FranchiseEntry
-	require.NoError(t, json.Unmarshal(body, &workEntry))
+	unmarshalData(t, body, &workEntry)
 	require.NotNil(t, workEntry.Work)
 	status, body = catalogRequest(t, app, "POST",
 		fmt.Sprintf("/franchises/%d/entries", franchise.ID), map[string]any{"media_id": movie.ID})
@@ -144,7 +144,7 @@ func TestCatalogHandlerFilmSeriesAndFranchise(t *testing.T) {
 	status, body = catalogRequest(t, app, "GET", fmt.Sprintf("/franchises/%d", franchise.ID), nil)
 	require.Equal(t, fiber.StatusOK, status, string(body))
 	var got models.Franchise
-	require.NoError(t, json.Unmarshal(body, &got))
+	unmarshalData(t, body, &got)
 	require.Len(t, got.Entries, 1)
 	require.NotNil(t, got.Entries[0].Work)
 }

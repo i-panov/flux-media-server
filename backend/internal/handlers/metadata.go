@@ -43,7 +43,7 @@ func (h *MetadataHandler) Search(c *fiber.Ctx) error {
 
 	title, year := metadata.ParseFilename(query)
 
-	return c.JSON(fiber.Map{
+	return response.OK(c, fiber.Map{
 		"results": []SearchResponse{
 			{Title: title, Year: year},
 		},
@@ -73,7 +73,7 @@ func (h *MetadataHandler) Refresh(c *fiber.Ctx) error {
 		return repoError(c, err, "Media not found", "Failed to update metadata")
 	}
 
-	return c.JSON(media)
+	return response.OK(c, media)
 }
 
 func (h *MetadataHandler) Update(c *fiber.Ctx) error {
@@ -167,5 +167,5 @@ func (h *MetadataHandler) Update(c *fiber.Ctx) error {
 		return repoError(c, err, "Media not found", "Failed to update metadata")
 	}
 
-	return c.JSON(media)
+	return response.OK(c, media)
 }

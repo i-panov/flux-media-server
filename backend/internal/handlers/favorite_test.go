@@ -119,7 +119,7 @@ func TestFavoriteHandler_ListFavorites(t *testing.T) {
 	}
 	body := bytes.Buffer{}
 	body.ReadFrom(resp.Body)
-	json.Unmarshal(body.Bytes(), &result)
+	unmarshalData(t, body.Bytes(), &result)
 	assert.Len(t, result.Items, 1)
 	assert.Equal(t, int64(1), result.Total)
 }

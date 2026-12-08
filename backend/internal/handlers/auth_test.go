@@ -49,7 +49,7 @@ func parseJSONResponse(t *testing.T, resp *http.Response, v interface{}) {
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
 	if v != nil {
-		require.NoError(t, json.Unmarshal(body, v), "body: %s", string(body))
+		unmarshalData(t, body, v)
 	}
 }
 

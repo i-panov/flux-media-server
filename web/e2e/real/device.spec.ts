@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { envelopeBody } from "./envelope";
 
 const ADMIN_EMAIL = "catalog-admin@example.com";
 const DEVICE_CODE_PATTERN = /^\d{6}$/;
@@ -9,7 +10,7 @@ async function login(page: import("@playwright/test").Page) {
 		data: { email: ADMIN_EMAIL },
 	});
 	expect(request.ok()).toBeTruthy();
-	const { code } = (await request.json()) as { code: string };
+	const { code } = await envelopeBody<{ code: string }>(request);
 	const verify = await page.request.post("/api/auth/verify-code", {
 		data: { email: ADMIN_EMAIL, code },
 	});
@@ -29,10 +30,10 @@ test("устройство: код с TV подтверждается во вт�
 		data: { device_name: "E2E Television", platform: "tv" },
 	});
 	expect(created.ok()).toBeTruthy();
-	const { device_code, user_code } = (await created.json()) as {
+	const { device_code, user_code } = await envelopeBody<{
 		device_code: string;
 		user_code: string;
-	};
+	}>(created);
 	expect(user_code).toMatch(DEVICE_CODE_PATTERN);
 
 	await login(userPage);
@@ -59,12 +60,12 @@ test("устройство: код с TV подтверждается во вт�
 		data: { device_code },
 	});
 	expect(token.ok()).toBeTruthy();
-	const tokenBody = (await token.json()) as { status?: string };
+	const tokenBody = await envelopeBody<{ status?: string }>(token);
 	expect(tokenBody.status).toBe("ok");
 
 	const me = await devicePage.request.get("/api/auth/me");
 	expect(me.ok()).toBeTruthy();
-	const meBody = (await me.json()) as { email: string };
+	const meBody = await envelopeBody<{ email: string }>(me);
 	expect(meBody.email).toBe(ADMIN_EMAIL);
 
 	await deviceContext.close();

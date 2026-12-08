@@ -128,7 +128,7 @@ func (h *MediaHandler) Get(c *fiber.Ctx) error {
 		return repoError(c, err, "Media not found", "Failed to fetch media")
 	}
 
-	return c.JSON(media)
+	return response.OK(c, media)
 }
 
 func (h *MediaHandler) CoverFromFrame(c *fiber.Ctx) error {
@@ -150,7 +150,7 @@ func (h *MediaHandler) CoverFromFrame(c *fiber.Ctx) error {
 	if err := h.mediaRepo.UpdateCoverURL(c.UserContext(), media.ID, coverURL); err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to save cover")
 	}
-	return c.JSON(fiber.Map{"cover_url": coverURL})
+	return response.OK(c, fiber.Map{"cover_url": coverURL})
 }
 
 func (h *MediaHandler) Delete(c *fiber.Ctx) error {
@@ -175,7 +175,7 @@ func (h *MediaHandler) Delete(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to delete media")
 	}
 
-	return c.JSON(fiber.Map{"message": "Media moved to trash"})
+	return response.OK(c, fiber.Map{"message": "Media moved to trash"})
 }
 
 func (h *MediaHandler) CheckHash(c *fiber.Ctx) error {
@@ -196,14 +196,14 @@ func (h *MediaHandler) CheckHash(c *fiber.Ctx) error {
 		// ErrRecordNotFound — проверять только existing != nil нельзя:
 		// так любой новый файл отвечал «уже есть» (регрессия 759cf42).
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return c.JSON(fiber.Map{"exists": false})
+			return response.OK(c, fiber.Map{"exists": false})
 		}
 		// Ошибка БД — это не "hash не найден": логируем и возвращаем 500,
 		// чтобы клиент не принял сбой за отсутствие дубликата.
 		log.Printf("CheckHash: FindByHash: %v", err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to check hash")
 	}
-	return c.JSON(fiber.Map{
+	return response.OK(c, fiber.Map{
 		"exists": true,
 		// Корзина видна дедупу: клиент различит «уже в библиотеке»
 		// и «лежит в корзине — предложи восстановить».
@@ -303,5 +303,5 @@ func (h *MediaHandler) Bulk(c *fiber.Ctx) error {
 	if media == nil {
 		media = []models.Media{}
 	}
-	return c.JSON(fiber.Map{"items": media})
+	return response.OK(c, fiber.Map{"items": media})
 }
