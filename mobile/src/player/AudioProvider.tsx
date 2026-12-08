@@ -334,6 +334,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 	useLocalReset(() => {
 		audioRestoredRef.current = false;
 		editing.clear();
+		setShuffle(false);
+		setRepeat("off");
 	});
 
 	const seek = useAudioSeek(player, handleSeek, markUserStarted);

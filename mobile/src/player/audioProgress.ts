@@ -2,7 +2,7 @@ import {
 	type ResumeContext,
 	resumePosition,
 	type StoredProgress,
-} from "./videoProgress";
+} from "@flux/shared";
 
 export interface ResumeGate {
 	/** Пользователь сделал seek до запроса прогресса. */

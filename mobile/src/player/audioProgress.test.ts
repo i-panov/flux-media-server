@@ -1,10 +1,10 @@
+import { buildProgressPayload } from "@flux/shared";
 import { describe, expect, it } from "vitest";
 import {
 	audioResumeTarget,
 	shouldApplyResume,
 	shouldPreemptResumeOn401,
 } from "./audioProgress";
-import { buildProgressPayload } from "@flux/shared";
 
 const progress = {
 	position: 42,
