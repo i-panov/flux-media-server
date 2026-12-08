@@ -35,16 +35,14 @@ describe("useUploadQueue invalidateList", () => {
 		fetchMock.mockResolvedValueOnce({ id: 1, status: "done" });
 		const queryClient = makeClient();
 		const wrapper = ({ children }: { children: ReactNode }) => (
-			<QueryClientProvider client={queryClient}>
-				{children}
-			</QueryClientProvider>
+			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 		);
 
 		const { result } = renderHook(() => useUploadQueue("video", null), {
 			wrapper,
 		});
 
-		await act(async () => {
+		act(() => {
 			result.current.addFiles([
 				new File(["x"], "a.mp4", { type: "video/mp4" }),
 			]);
@@ -53,17 +51,13 @@ describe("useUploadQueue invalidateList", () => {
 			expect(result.current.items[0]?.status).toBe("done");
 		});
 
-		expect(
-			queryClient.getQueryState(["media", "video"])?.isInvalidated,
-		).toBe(true);
+		expect(queryClient.getQueryState(["media", "video"])?.isInvalidated).toBe(
+			true,
+		);
 		expect(queryClient.getQueryState(["collections"])?.isInvalidated).toBe(
 			true,
 		);
-		expect(queryClient.getQueryState(["favorites"])?.isInvalidated).toBe(
-			true,
-		);
-		expect(queryClient.getQueryState(["progress"])?.isInvalidated).toBe(
-			true,
-		);
+		expect(queryClient.getQueryState(["favorites"])?.isInvalidated).toBe(true);
+		expect(queryClient.getQueryState(["progress"])?.isInvalidated).toBe(true);
 	});
 });
