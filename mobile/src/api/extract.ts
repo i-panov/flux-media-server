@@ -15,7 +15,6 @@ import type { ExtractFailure, ExtractPhase } from "../lib/extractTypes";
 
 export type {
 	ExtractFailure,
-	ExtractFailureKind,
 	ExtractPhase,
 } from "../lib/extractTypes";
 

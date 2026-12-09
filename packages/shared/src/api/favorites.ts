@@ -20,7 +20,7 @@ export const favoritesListSchema = z.object({
 	offset: z.number(),
 });
 
-export type FavoritesList = z.infer<typeof favoritesListSchema>;
+type FavoritesList = z.infer<typeof favoritesListSchema>;
 
 // Верхняя граница API — 200. Тянем все страницы один раз: секция
 // «Избранное» показывает медиа, а сердечки получают тот же набор через

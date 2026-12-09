@@ -32,8 +32,6 @@ export const progressListSchema = z.object({
 	offset: z.number(),
 });
 
-export type ProgressList = z.infer<typeof progressListSchema>;
-
 // Сколько записей тянем для блока: рядов на экране всё равно немного.
 const CONTINUE_LIMIT = 20;
 // Тот же порог, что в мобильном клиенте: 90% и выше — просмотрено.
