@@ -1,7 +1,8 @@
 import { Redirect, router } from "expo-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import {
 	ActivityIndicator,
+	AppState,
 	Pressable,
 	StyleSheet,
 	Text,
@@ -17,6 +18,22 @@ export function AuthGate({ children }: { children: ReactNode }) {
 	const { colors, spacing } = useTheme();
 	const configured = isServerConfigured();
 	const session = useSession(configured);
+	// Вернулись в приложение (в т.ч. после установки обновления) — сами
+	// повторяем запрос сессии, если она сейчас в ошибке: экран «Ошибка»
+	// не должен требовать ручного «Повторить».
+	const sessionFailed = session.isError;
+	const refetchSession = session.refetch;
+	useEffect(() => {
+		if (!sessionFailed) {
+			return;
+		}
+		const subscription = AppState.addEventListener("change", (state) => {
+			if (state === "active") {
+				void refetchSession();
+			}
+		});
+		return () => subscription.remove();
+	}, [sessionFailed, refetchSession]);
 	if (!configured) {
 		return <Redirect href="/server" />;
 	}

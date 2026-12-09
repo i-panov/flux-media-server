@@ -1001,24 +1001,21 @@ func (h *AuthHandler) Refresh(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to generate tokens")
 	}
 
-	// Rotate atomically: delete old refresh token, store new one in a single
-	// transaction. If rotation fails we must not issue the new pair —
-	// otherwise multiple valid refresh tokens accumulate silently.
-	// RotateToken возвращает сохранённый новый токен; в ответ отдаём
-	// только что сгенерированный из GenerateTokenPair.
+	// Rotate atomically: старый токен живёт ещё refreshRotationOverlap,
+	// чтобы потерянный ответ (убитое приложение, обрыв) не выбивал из
+	// аккаунта. RotateToken возвращает сохранённый новый токен; в ответ
+	// отдаём только что сгенерированный из GenerateTokenPair.
 	refreshExpiry := time.Duration(h.config.Auth.RefreshExpiry) * time.Hour
 	if _, err := h.refreshTokenDB.RotateToken(ctx, refreshToken, user.ID, tokens.RefreshToken, time.Now().Add(refreshExpiry)); err != nil {
 		// A missing row means the token was already rotated (replay) or
 		// revoked — treat it as an auth failure, not a server error.
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			// Reuse уже ротированного токена = признак кражи: отзывает ВСЕ
-			// сессии пользователя на всех устройствах (браузер, mobile).
-			// Легитимный конкурентный двойной refresh тоже разлогинит все
-			// устройства — осознанный trade-off reuse detection.
-			log.Printf("refresh reuse detected: user=%d, revoking sessions", user.ID)
-			if revokeErr := h.refreshTokenDB.DeleteByUserID(ctx, user.ID); revokeErr != nil {
-				log.Printf("failed to revoke sessions on refresh reuse: user=%d err=%v", user.ID, revokeErr)
-			}
+			// Токен неизвестен: истекло окно перекрытия после ротации,
+			// сессия отозвана или токен подделан. Семью сессий НЕ отзываем:
+			// «неизвестный токен» слишком часто означает потерянный ответ
+			// или старую копию приложения, и массовый разлогин всех устройств
+			// бил бы по легитимным пользователям.
+			log.Printf("refresh token rejected: user=%d (unknown or expired)", user.ID)
 			return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired refresh token")
 		}
 		log.Printf("Failed to rotate refresh token: %v", err)

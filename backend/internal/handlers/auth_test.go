@@ -644,9 +644,9 @@ func TestDeviceCodeLoginFlow(t *testing.T) {
 	assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
 }
 
-func TestAuthRefreshReuseRevokesFamily(t *testing.T) {
+func TestAuthRefreshOverlapKeepsSessionAlive(t *testing.T) {
 	application := newTestAppForAuth(t)
-	access, refreshA, _ := loginWithCookies(t, application, "refresh-reuse@example.com")
+	access, refreshA, _ := loginWithCookies(t, application, "refresh-overlap@example.com")
 
 	// Первый refresh ротирует A → B.
 	firstBody, _ := json.Marshal(map[string]string{"refresh_token": refreshA})
@@ -662,17 +662,19 @@ func TestAuthRefreshReuseRevokesFamily(t *testing.T) {
 	require.NotEmpty(t, refreshB)
 	require.NotEqual(t, refreshA, refreshB)
 
-	// Повторный refresh уже ротированным токеном A — reuse: 401...
+	// Повторный refresh старым A в окне перекрытия — не кража, а потерянный
+	// ответ: сервер выдаёт свежую пару и НЕ разлогинивает остальные устройства.
 	replayBody, _ := json.Marshal(map[string]string{"refresh_token": refreshA})
 	req = httptest.NewRequest("POST", "/api/auth/refresh", bytes.NewReader(replayBody))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err = application.Fiber.Test(req)
 	require.NoError(t, err)
-	assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
-	resp.Body.Close()
+	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
+	var replay map[string]interface{}
+	parseJSONResponse(t, resp, &replay)
+	assert.NotEmpty(t, replay["refresh_token"])
 
-	// ...и вся семья сессий пользователя отозвана: список устройств пуст
-	// (ListDevices строится поверх refreshTokenDB.ListByUserID).
+	// Сессии пользователя живы: список устройств не пуст.
 	req = httptest.NewRequest("GET", "/api/auth/devices", nil)
 	req.Header.Set("Authorization", "Bearer "+access)
 	resp, err = application.Fiber.Test(req)
@@ -680,15 +682,15 @@ func TestAuthRefreshReuseRevokesFamily(t *testing.T) {
 	require.Equal(t, fiber.StatusOK, resp.StatusCode)
 	var devices map[string]interface{}
 	parseJSONResponse(t, resp, &devices)
-	assert.Empty(t, devices["items"])
+	assert.NotEmpty(t, devices["items"])
 
-	// Свежевыданный refreshB после reuse тоже мёртв: семья отозвана целиком.
+	// Свежий B тоже работает: окно не ломает нормальную ротацию.
 	freshBody, _ := json.Marshal(map[string]string{"refresh_token": refreshB})
 	req = httptest.NewRequest("POST", "/api/auth/refresh", bytes.NewReader(freshBody))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err = application.Fiber.Test(req)
 	require.NoError(t, err)
-	assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
+	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
 	resp.Body.Close()
 }
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"sync"
 	"testing"
 	"time"
 
@@ -26,11 +25,11 @@ func fileDB(t *testing.T) *gorm.DB {
 	return db
 }
 
-// TestRefreshTokenStore_RotateTokenReplay — параллельный refresh одним
-// токеном: ровно один выигрывает, второй получает ErrRecordNotFound.
-// Delete выполняется первым (до чтения), поэтому проигравший в WAL не
-// получает SQLITE_BUSY_SNAPSHOT — тест детерминирован.
-func TestRefreshTokenStore_RotateTokenReplay(t *testing.T) {
+// TestRefreshTokenStore_RotateTokenOverlap — параллельный refresh одним
+// токеном в окне перекрытия: оба запроса получают новую пару, старый токен
+// живёт ещё refreshRotationOverlap. Это защита от потерянного ответа, а не
+// replay-окно: за пределами окна старый токен недействителен.
+func TestRefreshTokenStore_RotateTokenOverlap(t *testing.T) {
 	db := fileDB(t)
 	require.NoError(t, db.Create(&models.User{ID: 1, Email: "u1@test.com"}).Error)
 
@@ -39,35 +38,31 @@ func TestRefreshTokenStore_RotateTokenReplay(t *testing.T) {
 
 	require.NoError(t, store.Create(ctx, 1, "token-old", time.Now().Add(time.Hour)))
 
-	var wg sync.WaitGroup
-	errs := make([]error, 2)
-	start := make(chan struct{})
 	for i := 0; i < 2; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			<-start
-			_, errs[i] = store.RotateToken(ctx, "token-old", 1,
-				fmt.Sprintf("token-new-%d", i), time.Now().Add(time.Hour))
-		}(i)
+		_, err := store.RotateToken(ctx, "token-old", 1,
+			fmt.Sprintf("token-new-%d", i), time.Now().Add(time.Hour))
+		require.NoError(t, err, "в окне перекрытия повторная ротация разрешена")
 	}
-	close(start)
-	wg.Wait()
 
-	successes := 0
-	for _, err := range errs {
-		if err == nil {
-			successes++
-		} else {
-			assert.ErrorIs(t, err, gorm.ErrRecordNotFound, "проигравший запрос должен получить ErrRecordNotFound")
-		}
-	}
-	assert.Equal(t, 1, successes, "ровно один параллельный refresh должен выиграть")
+	// Старый токен жив ровно до конца окна и не продлевается.
+	old, err := store.FindByToken(ctx, "token-old")
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now().Add(refreshRotationOverlap), old.ExpiresAt, time.Minute,
+		"старый токен должен жить до конца окна перекрытия")
+}
 
-	// В БД остался ровно один токен — победителя.
-	var count int64
-	require.NoError(t, db.Model(&models.RefreshToken{}).Where("user_id = ?", 1).Count(&count).Error)
-	assert.Equal(t, int64(1), count, "replay не должен создавать второй валидный токен")
+// TestRefreshTokenStore_RotateTokenRejectsExpiredOld — истёкший старый
+// токен не ротируется: окно перекрытия не продлевает протухшие записи.
+func TestRefreshTokenStore_RotateTokenRejectsExpiredOld(t *testing.T) {
+	db := fileDB(t)
+	require.NoError(t, db.Create(&models.User{ID: 1, Email: "u1@test.com"}).Error)
+
+	store := NewRefreshTokenRepository(db)
+	ctx := context.Background()
+
+	require.NoError(t, store.Create(ctx, 1, "token-old", time.Now().Add(-time.Minute)))
+	_, err := store.RotateToken(ctx, "token-old", 1, "token-new", time.Now().Add(time.Hour))
+	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
 }
 
 // Regression test (MAJOR): RotateToken happy-path — старый токен удаляется,
@@ -88,9 +83,9 @@ func TestRefreshTokenStore_RotateTokenHappyPath(t *testing.T) {
 	assert.NotNil(t, rt)
 	assert.Equal(t, HashRefreshToken("token-new"), rt.Token, "must return the NEW token")
 
-	// Старый токен недоступен, новый — доступен по сырому значению.
+	// Старый токен ещё доступен в окне перекрытия, новый — тоже.
 	_, err = store.FindByToken(ctx, "token-old")
-	assert.ErrorIs(t, err, gorm.ErrRecordNotFound, "old token must be gone")
+	assert.NoError(t, err, "old token lives during the overlap window")
 
 	found, err := store.FindByToken(ctx, "token-new")
 	require.NoError(t, err)

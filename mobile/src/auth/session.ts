@@ -32,32 +32,81 @@ export function markSessionSignedOut(queryClient: QueryClient): void {
 	});
 }
 
+// Первый кадр после обновления приложения нередко опережает сеть: тогда
+// /auth/me падает не 401, а сетевой ошибкой, и AuthGate показывал «Ошибка».
+// Повторяем транзиентные сбои, прежде чем показать экран ошибки.
+const SESSION_RETRY_DELAYS_MS = [500, 1500, 3000];
+
+function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const onAbort = () => {
+			clearTimeout(timer);
+			reject(new Error("aborted"));
+		};
+		const timer = setTimeout(() => {
+			signal.removeEventListener("abort", onAbort);
+			resolve();
+		}, ms);
+		if (signal.aborted) {
+			onAbort();
+			return;
+		}
+		signal.addEventListener("abort", onAbort, { once: true });
+	});
+}
+
 async function fetchSession(signal: AbortSignal): Promise<AuthUser | null> {
 	const generation = currentSessionGeneration();
-	try {
-		return await fetchMe(signal);
-	} catch (error) {
-		// 401 — нет/протухла сессия; остальное (сеть, 5xx) — ошибка,
-		// чтобы UI показал retry, а не отправил на логин.
-		if (error instanceof ApiError && error.status === 401) {
-			// Сессия сменилась, пока шёл запрос: это ответ старого
-			// поколения. Логин к этому моменту уже удалил старые queries, а
-			// auth failure выставил null — возвращаем «не вошёл» вместо
-			// ошибки, иначе AuthGate покажет «сервер недоступен».
-			if (currentSessionGeneration() !== generation) {
-				return null;
-			}
-			// Refresh не удался: мёртвая пара не должна переживать рестарт.
-			try {
-				await secureStore.del(ACCESS_TOKEN_KEY);
-				await secureStore.del(REFRESH_TOKEN_KEY);
-			} catch {
-				// Хранилище недоступно — сессия всё равно null в памяти.
+	for (let attempt = 0; ; attempt += 1) {
+		try {
+			return await fetchMe(signal);
+		} catch (error) {
+			const retry = await handleSessionError(
+				error,
+				signal,
+				generation,
+				attempt,
+			);
+			if (retry) {
+				continue;
 			}
 			return null;
 		}
+	}
+}
+
+// true — повторить запрос; false — сессии нет (ответ старого поколения или
+// 401); прочие ошибки пробрасываются наружу после исчерпания попыток.
+async function handleSessionError(
+	error: unknown,
+	signal: AbortSignal,
+	generation: number,
+	attempt: number,
+): Promise<boolean> {
+	// 401 — нет/протухла сессия. Сессия сменилась, пока шёл запрос, — это
+	// ответ старого поколения: логин уже очистил queries, повтор не нужен.
+	if (error instanceof ApiError && error.status === 401) {
+		if (currentSessionGeneration() !== generation) {
+			return false;
+		}
+		// Refresh не удался: мёртвая пара не должна переживать рестарт.
+		try {
+			await secureStore.del(ACCESS_TOKEN_KEY);
+			await secureStore.del(REFRESH_TOKEN_KEY);
+		} catch {
+			// Хранилище недоступно — сессия всё равно null в памяти.
+		}
+		return false;
+	}
+	// Сеть/5xx: повторяем с паузой, прежде чем показать экран ошибки.
+	if (signal.aborted || attempt >= SESSION_RETRY_DELAYS_MS.length) {
 		throw error;
 	}
+	await sleepWithSignal(SESSION_RETRY_DELAYS_MS[attempt] ?? 0, signal);
+	if (currentSessionGeneration() !== generation) {
+		return false;
+	}
+	return true;
 }
 
 export function sessionQueryOptions() {

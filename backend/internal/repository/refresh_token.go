@@ -51,12 +51,18 @@ func (r *RefreshTokenStore) CreateSession(ctx context.Context, userID uint, rawT
 	return r.db.WithContext(ctx).Create(record).Error
 }
 
-// RotateToken атомарно заменяет старый токен новым: Delete старого
-// выполняется ПЕРВЫМ, до любого чтения, поэтому в WAL проигравший запрос
-// не получает SQLITE_BUSY_SNAPSHOT (снапшот не берётся). RowsAffected == 0
-// означает, что токен уже израсходован параллельным запросом (replay) —
-// возвращается gorm.ErrRecordNotFound, и новый токен не создаётся.
-// Возвращается НОВЫЙ токен (старый после удаления уже недоступен).
+// refreshRotationOverlap — сколько старый refresh-токен остаётся валидным
+// после ротации. Ответ с новым токеном может не дойти до клиента (убитое
+// приложение, обрыв сети, установка обновления): без окна клиент остался
+// бы со «сгоревшим» токеном и вынужденным повторным логином. За окно
+// повторный refresh тем же токеном разрешён и выдаёт свежую пару.
+const refreshRotationOverlap = 5 * time.Minute
+
+// RotateToken атомарно заменяет старый токен новым. Старый не удаляется
+// сразу, а живёт ещё refreshRotationOverlap: повторное использование в
+// этом окне — не кража, а потерянный ответ. По истечении окна токен
+// становится недействительным (его удаляет DeleteExpired).
+// Возвращается НОВЫЙ токен; старый действует только в пределах окна.
 func (r *RefreshTokenStore) RotateToken(ctx context.Context, oldRawToken string, userID uint, newRawToken string, expiresAt time.Time) (*models.RefreshToken, error) {
 	oldHash := HashRefreshToken(oldRawToken)
 	rt := &models.RefreshToken{
@@ -65,23 +71,29 @@ func (r *RefreshTokenStore) RotateToken(ctx context.Context, oldRawToken string,
 		ExpiresAt: expiresAt,
 	}
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		now := time.Now()
 		var old models.RefreshToken
-		if err := tx.Where("token = ? AND user_id = ?", oldHash, userID).First(&old).Error; err != nil {
+		// Истёкший/чужой токен — недействителен: окно перекрытия не
+		// продлевает жизнь протухшим записям.
+		if err := tx.Where("token = ? AND user_id = ? AND expires_at > ?", oldHash, userID, now).First(&old).Error; err != nil {
 			return err
 		}
 		rt.DeviceID = old.DeviceID
 		rt.DeviceName = old.DeviceName
 		rt.Platform = old.Platform
-		now := time.Now()
 		rt.LastUsedAt = &now
-		result := tx.Where("token = ? AND user_id = ?", oldHash, userID).Delete(&models.RefreshToken{})
-		if result.Error != nil {
-			return result.Error
+		if err := tx.Create(rt).Error; err != nil {
+			return err
 		}
-		if result.RowsAffected == 0 {
-			return gorm.ErrRecordNotFound
+		// Сокращаем жизнь старого токена до конца окна (но не продлеваем,
+		// если он и так истекает раньше).
+		overlapUntil := now.Add(refreshRotationOverlap)
+		if old.ExpiresAt.After(overlapUntil) {
+			return tx.Model(&models.RefreshToken{}).
+				Where("id = ?", old.ID).
+				Update("expires_at", overlapUntil).Error
 		}
-		return tx.Create(rt).Error
+		return nil
 	})
 	if err != nil {
 		return nil, err
