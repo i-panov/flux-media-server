@@ -28,6 +28,6 @@ func repoError(c *fiber.Ctx, err error, notFoundMsg, serverMsg string) error {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return response.Error(c, fiber.StatusNotFound, notFoundMsg)
 	}
-	log.Printf("%s: %v", notFoundMsg, err)
+	log.Printf("%s: %v", serverMsg, err)
 	return response.Error(c, fiber.StatusInternalServerError, serverMsg)
 }
