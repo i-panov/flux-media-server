@@ -33,6 +33,7 @@ Backend — слой, владеющий данными и отдающий API 
 - **Sweep не хоронит живое медиа:** перед `TrashMissing` проверяются publishing-пути и `os.Stat`, ошибки доступа пропажей не считаются.[^14]
 - **Пути к контенту абсолютные,** относительные строки переписаны миграцией v14 — см. [[dec-content-path-v14](pages/dec-content-path-v14.md)].[^15]
 - **Мутации под лимитером:** write-лимитер по пользователю с отдельными бюджетами у upload/extract/cover/clip — см. [[dec-write-limiter](pages/dec-write-limiter.md)].[^16]
+- **Статические проверки:** golangci-lint (bug/security), `govulncheck` с пином `toolchain go1.27.4`, CodeQL extended, локальный Semgrep и `deslop` — см. [[dec-static-analysis](pages/dec-static-analysis.md)].
 - **Инвариант авторизации проверяется тестом:** обход всех зарегистрированных `/api`-роутов требует 401 без токена, кроме health и публичного auth.[^17]
 
 ## Авторизация и устройства
