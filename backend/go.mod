@@ -2,6 +2,12 @@ module flux
 
 go 1.27.0
 
+// 1.27.4 закрывает stdlib-уязвимости 1.27.1 (net/http, crypto/x509,
+// crypto/tls, os, net/textproto; GO-2026-6603…6859). Docker-образ
+// golang:1.27-alpine и CI-джобы с go-version '1.27' и так берут
+// последний патч, а этот директив выравнивает локальные сборки.
+toolchain go1.27.4
+
 require (
 	github.com/corona10/goimagehash v1.1.0
 	github.com/dhowden/tag v0.0.0-20240417053706-3d75831295e8

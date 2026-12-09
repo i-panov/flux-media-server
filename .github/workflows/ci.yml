@@ -37,6 +37,9 @@ jobs:
       - name: Lint new code
         working-directory: ${{ github.workspace }}
         run: make backend-lint-new
+      - name: Vulnerability check (govulncheck)
+        working-directory: ${{ github.workspace }}
+        run: make backend-vulncheck
       - name: Build
         run: go build ./...
       - name: Test

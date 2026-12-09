@@ -26,6 +26,10 @@ linters:
     - errchkjson
     - exhaustive
     - durationcheck
+    # SQL-гигиена: непроверенный Rows.Err — тихая потеря данных,
+    # незакрытые Rows/Stmt — утечка соединений в пуле SQLite.
+    - rowserrcheck
+    - sqlclosecheck
 
   settings:
     errcheck:
