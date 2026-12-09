@@ -79,6 +79,21 @@ shared и mobile; архитектурный `deslop` — в CI с принят�
 на раннере они вносили бы сетевую хрупкость в каждый PR.
 Ручной триаж полных наборов — по необходимости через `make semgrep`.
 
+## Зависимости и advisories (2026-12-09)
+
+- **Go**: `backend/go.mod` закрепляет `toolchain go1.27.4`; `make backend-vulncheck`
+  (`govulncheck`) — в CI. На 1.27.1 было 11 достижимых stdlib-CVE, на 1.27.4 — ноль.
+- **npm**: production-аудит `web` — 0 уязвимостей. В `mobile` остались 3
+  `moderate`, все — dev-инструменты сборки (`minimatch` через `glob` и
+  `@expo/fingerprint`); в бандл устройства они не попадают.
+  Осознанно не форсим: исправление только в `minimatch@11`, а
+  eslint-экосистеме нужен `3.x` — npm-override ломает дерево
+  (`npm ls` показывает `invalid`). Закроется с апгрейдом Expo SDK.
+- `overrides.ws = ^8.23.1` в корневом `package.json` закрывает
+  memory-exhaustion DoS в `ws@8.22.0` (транзитивно через `@expo/cli`).
+- Advisories `cross-spawn` (Windows-only) и `terser` (утечка sourcemap при
+  сборке) на 2026-12-09 в дереве не воспроизводятся (`npm audit`: 0).
+
 ## Что происходит дальше
 
 Владелец подтверждает получение отчёта, оценивает влияние и согласует
