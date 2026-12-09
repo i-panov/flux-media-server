@@ -2,7 +2,7 @@
 title: Overview
 tags: [overview, synthesis]
 sources: [src-readme, src-agents, src-fixes-2026-11-25, src-device-code-auth]
-updated: 2026-11-30
+updated: 2026-12-09
 ---
 
 # Flux Media Server — Overview
@@ -11,7 +11,7 @@ updated: 2026-11-30
 
 ## Current Understanding
 
-Flux — self-hosted медиа-сервер из четырёх частей: Go-бэкенд, React web-клиент, Expo mobile-клиент и платформенно-нейтральный пакет `packages/shared`, который держит контракты для обоих клиентов. Legacy `frontend/` на Flutter не развивается и служит только справочником функций.
+Flux — self-hosted медиа-сервер из четырёх частей: Go-бэкенд, React web-клиент, Expo mobile-клиент и платформенно-нейтральный пакет `packages/shared`, который держит контракты для обоих клиентов. Legacy-клиент на Flutter удалён (2026-12-09) — его функции перенесены в web и mobile, а неперенесённые паритетные гэпы зафиксированы в `docs/frontend-legacy-parity-2026-12-09.md`.
 
 Система устроена вокруг одного принципа: **вся предметная логика и все API-контракты живут в shared, а клиенты отличаются только платформенными примитивами** — транспортом аутентификации (`AuthTransport`), хранилищем состояния (`KeyValueStore`), UI и файловой системой. Backend — единственный владелец данных: Fiber-хендлеры делегируют в сервисы, сервисы — в репозитории, схема эволюционирует ad-hoc миграциями с версией в `schema_migrations`, а фоновую работу выполняют очереди upload/transcode/extract, стартующие после валидации каталогов.
 

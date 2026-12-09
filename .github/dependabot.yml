@@ -1,6 +1,5 @@
 version: 2
 updates:
-  # Legacy frontend/ (Flutter) не развивается — обновления не запрашиваем.
   - package-ecosystem: gomod
     directory: /backend
     schedule:
