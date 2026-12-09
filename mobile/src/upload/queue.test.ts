@@ -4,6 +4,7 @@ import {
 	formatUploadProgress,
 	isActiveUploadStatus,
 	MAX_PARALLEL_UPLOADS,
+	uploadBatchStats,
 } from "./queue";
 
 function sleep(ms: number): Promise<void> {
@@ -108,5 +109,37 @@ describe("isActiveUploadStatus", () => {
 		expect(isActiveUploadStatus("done")).toBe(false);
 		expect(isActiveUploadStatus("error")).toBe(false);
 		expect(isActiveUploadStatus("cancelled")).toBe(false);
+	});
+});
+
+describe("uploadBatchStats", () => {
+	it("считает готовые и активные, средний прогресс только по активным", () => {
+		const stats = uploadBatchStats([
+			{ status: "done", progress: 100 },
+			{ status: "uploading", progress: 40 },
+			{ status: "processing", progress: 60 },
+			{ status: "queued", progress: null },
+		]);
+		expect(stats).toEqual({
+			total: 4,
+			done: 1,
+			active: 3,
+			percent: 50,
+		});
+	});
+
+	it("без известного прогресса percent = null", () => {
+		expect(
+			uploadBatchStats([{ status: "queued", progress: null }]).percent,
+		).toBeNull();
+	});
+
+	it("ошибка и отмена считаются завершёнными", () => {
+		const stats = uploadBatchStats([
+			{ status: "error", progress: null },
+			{ status: "cancelled", progress: null },
+		]);
+		expect(stats.done).toBe(2);
+		expect(stats.active).toBe(0);
 	});
 });

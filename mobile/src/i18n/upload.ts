@@ -64,6 +64,9 @@ export const uploadRu = {
 	"upload.link.status.error": "Ошибка",
 	"upload.link.status.cancelled": "Отменено",
 	"upload.progressLabel": "Прогресс загрузки",
+	"upload.notificationTitle": "Загрузка файлов",
+	"upload.notificationProgress": "{{done}} из {{total}} · {{percent}}%",
+	"upload.notificationWaiting": "{{done}} из {{total}} · загрузка…",
 } as const;
 
 export const uploadEn: Record<keyof typeof uploadRu, string> = {
@@ -129,4 +132,7 @@ export const uploadEn: Record<keyof typeof uploadRu, string> = {
 	"upload.link.status.error": "Error",
 	"upload.link.status.cancelled": "Cancelled",
 	"upload.progressLabel": "Upload progress",
+	"upload.notificationTitle": "Uploading files",
+	"upload.notificationProgress": "{{done}} of {{total}} · {{percent}}%",
+	"upload.notificationWaiting": "{{done}} of {{total}} · uploading…",
 };

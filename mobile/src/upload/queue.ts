@@ -89,3 +89,47 @@ export function formatUploadProgress(
 	const percent = Math.min(100, Math.max(0, Math.round(progress)));
 	return `${percent}%`;
 }
+
+export interface UploadBatchStats {
+	readonly total: number;
+	readonly done: number;
+	readonly active: number;
+	/** Средний прогресс активных файлов; null — сервер ещё не сообщает. */
+	readonly percent: number | null;
+}
+
+// Сводка пачки для системного уведомления: сколько всего, сколько готово,
+// сколько в работе и средний прогресс активных.
+export function uploadBatchStats(
+	items: readonly {
+		readonly status: UploadItemStatus;
+		readonly progress: number | null;
+	}[],
+): UploadBatchStats {
+	let done = 0;
+	let active = 0;
+	let progressSum = 0;
+	let progressKnown = 0;
+	for (const item of items) {
+		if (isActiveUploadStatus(item.status)) {
+			active += 1;
+			if (item.progress !== null && Number.isFinite(item.progress)) {
+				progressSum += Math.min(100, Math.max(0, item.progress));
+				progressKnown += 1;
+			}
+		} else if (
+			item.status === "done" ||
+			item.status === "error" ||
+			item.status === "cancelled"
+		) {
+			done += 1;
+		}
+	}
+	return {
+		total: items.length,
+		done,
+		active,
+		percent:
+			progressKnown === 0 ? null : Math.round(progressSum / progressKnown),
+	};
+}

@@ -19,7 +19,9 @@ import {
 	MAX_PARALLEL_UPLOADS,
 	type UploadItemStatus,
 	type UploadSemaphore,
+	uploadBatchStats,
 } from "./queue";
+import { clearUploadProgress, showUploadProgress } from "./uploadNotifications";
 
 export interface UploadQueueItem {
 	readonly key: string;
@@ -185,6 +187,23 @@ export function useUploadQueue(options?: {
 		onCompletedRef.current = options?.onCompleted;
 	});
 	const [items, setItems] = useState<UploadQueueItem[]>([]);
+	// Системное уведомление с прогрессом пачки: обновляется на каждый
+	// изменённый элемент, снимается, когда активных загрузок не осталось
+	// (или экран закрыт — очередь отменяет пачку).
+	useEffect(() => {
+		const stats = uploadBatchStats(items);
+		if (stats.total === 0 || stats.active === 0) {
+			void clearUploadProgress();
+			return;
+		}
+		void showUploadProgress(stats);
+	}, [items]);
+	useEffect(
+		() => () => {
+			void clearUploadProgress();
+		},
+		[],
+	);
 	const [completed, setCompleted] = useState<UploadCompleted | null>(null);
 	const itemsRef = useRef<UploadQueueItem[]>([]);
 	const cancelOnLeave = useRef<ReturnType<typeof setTimeout> | null>(null);

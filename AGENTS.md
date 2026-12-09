@@ -145,6 +145,9 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
   ставится профилем. Проверка сертификатов не отключается.
 - Offline-lyrics: `mobile/src/lyrics/lyricsCache*` кеширует текст и перевод;
   сеть — источник правды, кеш — fallback при ошибке запроса.
+- Upload-уведомление: `src/upload/uploadNotifications.ts` показывает
+  системный прогресс пачки (`expo-notifications`, разрешение
+  `POST_NOTIFICATIONS`); очередь остаётся привязанной к экрану.
 - **Кеш сборки не чистить.** `GRADLE_USER_HOME` — постоянный
   `mobile/.gradle-home` (gitignored). Запрещено: `gradlew clean`,
   `expo prebuild --clean`, смена `GRADLE_USER_HOME` на временный каталог,
