@@ -4,8 +4,9 @@
 
 Self-hosted media streaming server: Go backend (Fiber + GORM + SQLite),
 React web client и Expo mobile client. Общий код — `packages/shared`.
-Legacy `frontend/` на Flutter не развивается; он оставлен только как
-справочник функций.
+Легаси-клиент на Flutter удалён из репозитория (2026-12-09): его функции
+перенесены в web и mobile, неперенесённые паритетные гэпы зафиксированы
+в `docs/frontend-legacy-parity-2026-12-09.md`.
 
 ## Структура
 
@@ -15,7 +16,6 @@ web/                React 19 + TypeScript + Vite + Mantine + TanStack
 mobile/             Expo + expo-router + React Native
 packages/shared/    платформенно-нейтральный TS (api, media, query, storage)
 docs/               отчёты и решения; docs/superpowers — локальный архив
-frontend/           legacy Flutter, только reference
 ```
 
 ## Команды
@@ -238,8 +238,6 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
 - `packages/shared/`: `0.x.y`; patch на совместимые изменения, minor на
   ломающие транспорт/модели. При бампе обновить зависимости web/mobile и
   `package-lock.json`.
-- Legacy `frontend/`: если всё же трогаете, patch в `pubspec.yaml` и build
-  number после `+`.
 - Версия backend отдаётся `GET /api/health` (`version`) и видна в настройках.
 
 ## Конфиг и Docker

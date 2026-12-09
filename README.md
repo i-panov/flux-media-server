@@ -1,8 +1,7 @@
 # Flux Media Server
 
 Self-hosted медиа-сервер для стриминга видео и аудио: Go-бэкенд, web-клиент
-на React и mobile-клиент на Expo. Legacy `frontend/` на Flutter не
-развивается и оставлен только как справочник функций.
+на React и mobile-клиент на Expo.
 
 ## Что готово
 
