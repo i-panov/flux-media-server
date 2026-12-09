@@ -68,13 +68,17 @@ npm run size           # size-limit
 ```bash
 make backend-lint        # golangci-lint (bug/security профиль)
 make backend-lint-new    # только изменения от origin/master (CI)
+make backend-vulncheck   # govulncheck: достижимые CVE в stdlib/зависимостях
 make semgrep             # локальные правила + security/best-practice
 make semgrep-deep        # полные наборы Semgrep
 make codeql              # локальный CodeQL: Go + web/mobile/shared
 make analyze             # Semgrep + CodeQL
 ```
 
-- golangci-lint ставится `make backend-lint-install` (v2.14.0).
+- golangci-lint ставится `make backend-lint-install` (v2.14.0); профиль
+  включает `rowserrcheck`/`sqlclosecheck`, стилевые линтеры выключены.
+- `backend/go.mod` закрепляет `toolchain go1.27.4` — он закрывает сетевы́е
+  stdlib-CVE 1.27.1; локальные сборки и CI идут через него.
 - CodeQL CLI ищется в `~/Apps/codeql/codeql`; пакеты — `~/.cache/codeql-packs`
   или `CODEQL_PACKS`.
 - `.golangci.yml` намеренно не включает стилевой шум; стиль — gofmt/gci.

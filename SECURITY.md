@@ -26,7 +26,34 @@
 базы данных и персональные данные пользователей. Для демонстрации достаточно
 минимального примера с фиктивными значениями.
 
-## Статический анализ (решение Фазы 5.16)
+## Статический анализ
+
+**Go-линтеры.** `golangci-lint` v2.14.0 (`.golangci.yml`) в профиле
+«баги/безопасность»: `errcheck`, `govet`, `staticcheck`, `ineffassign`,
+`unused`, `misspell`, `bodyclose`, `noctx`, `nilerr`, `nilnil`,
+`errorlint`, `gosec`, `errchkjson`, `exhaustive`, `durationcheck`,
+`rowserrcheck`, `sqlclosecheck`. Стилевые линтеры (`revive`, `gocritic`,
+`gocyclo`, `funlen`) осознанно не включены: на существующем коде дают
+тысячи стилевых замечаний, стиль контролируют `gofmt`/`gci` и
+архитектурный `deslop`.
+
+**Зависимости и stdlib.** `make backend-vulncheck` (`govulncheck`) —
+шаг CI наравне с линтом; сообщает только о *достижимых* уязвимостях.
+Дополнительно `backend/go.mod` закрепляет `toolchain go1.27.4`: на
+`go1.27.1` находились 11 достижимых stdlib-CVE (`net/http`,
+`crypto/x509`, `crypto/tls`, `os`, `net/textproto`, GO-2026-6603…6859),
+после апгрейда — `No vulnerabilities found`.
+
+**TS/JS.** Biome + ESLint (`sonarjs`) + Knip (`lint:deadcode`) для web,
+shared и mobile; архитектурный `deslop` — в CI с принятым долгом в
+`.deslop-allow.*`.
+
+**Глубокий слой.** CodeQL `security-extended`
+(`.github/workflows/codeql.yml`: `go`, `javascript-typescript`).
+Поверх него в CI гоняются только 2 локальных правила Semgrep
+(`.semgrep/rules/flux.yml`: `flux-no-dynamic-code`,
+`flux-inline-http-client`) — быстро и без ложных срабатываний
+(на 2026-12-08: 0 находок).
 
 Глубокий слой — CodeQL `security-extended`
 (`.github/workflows/codeql.yml`: `go`, `javascript-typescript`).
