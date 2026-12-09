@@ -134,12 +134,20 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
   ещё не запускался; в push/PR не входит (`workflow_dispatch`).
   CI `shared-mobile` проверяет `expo install --check` и
   `expo config --type introspect`.
-- Dogfood-APK (arm64, ~30 МБ вместо ~92 МБ universal):
+- Dogfood-APK (arm64, ~41 МБ вместо ~92 МБ universal):
   `EXPO_PUBLIC_API_BASE=<url> ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a ./gradlew assembleRelease`
   из `mobile/android` (JDK 17 + `local.properties` с SDK/NDK локально).
   Release-подпись: `FLUX_KEYSTORE_PATH`, `FLUX_KEYSTORE_PASSWORD`,
   `FLUX_KEY_ALIAS`, `FLUX_KEY_PASSWORD` (без пути остаётся debug-подпись
   для dogfood).
+- **Кеш сборки не чистить.** `GRADLE_USER_HOME` — постоянный
+  `mobile/.gradle-home` (gitignored). Запрещено: `gradlew clean`,
+  `expo prebuild --clean`, смена `GRADLE_USER_HOME` на временный каталог,
+  удаление `.gradle-home`/`android/` без явной необходимости. Любая из
+  этих операций — час на пересборку; правило введено пользователем
+  2026-12-09. Правка сгенерированного `app/build.gradle` (например,
+  `versionCode`) тоже инвалидирует нативные задачи — по возможности
+  менять версию через `app.json` + `npm run version:sync`.
 
 ## Архитектура
 
