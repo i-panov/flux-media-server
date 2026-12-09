@@ -164,7 +164,18 @@ curl -s http://127.0.0.1:8080/api/health
      ```bash
      cd mobile/android && ORG_GRADLE_PROJECT_reactNativeArchitectures=x86_64 ./gradlew assembleDebug
      ```
-     Нужны JDK 17 + Android SDK/NDK локально. Каталог `mobile/android/`
+     Нужны JDK 17+ (проверено на JDK 21) + Android SDK/NDK локально.
+     Если `~/.gradle` read-only (как в песочнице), wrapper не сможет писать
+     lock-файл дистрибутива — запускать распакованный Gradle напрямую,
+     кеши в writable-каталог (лишние 120 МБ дистрибутива не качаются):
+     ```bash
+     GRADLE_USER_HOME=/tmp/gradle-home \
+       /home/ilya/.gradle/wrapper/dists/gradle-9.4.1-bin/*/gradle-9.4.1/bin/gradle \
+       -p mobile/android assembleDebug \
+       -PreactNativeArchitectures=x86_64
+     ```
+     Сборка с нуля тянет сотни МБ зависимостей и компилирует натив —
+     закладывать десятки минут; прерывание не портит `android/`. Каталог `mobile/android/`
      генерируется командой `npx expo prebuild --platform android` и в git
      не входит (проверено: `git ls-files mobile/android` пуст); если
      каталога нет — сначала выполнить prebuild из `mobile/`, затем сборку.
