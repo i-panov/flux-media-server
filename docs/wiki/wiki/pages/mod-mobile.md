@@ -5,7 +5,7 @@ summary: Mobile на Expo + expo-router: маршруты app/, SecureStore-се
 tags: [module, mobile, expo, react-native, secure-store]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-09
 ---
 
 # mod-mobile — Expo-клиент
@@ -23,6 +23,8 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 - **Вход — OTP по email плюс QR/device-code** для TV/веб с подтверждением через `/activate`.[^7]
 - **`@flux/shared` — единственный источник API/очереди/lyrics-логики;** fetch-контракты в mobile не дублируются.[^8]
 - **`android/` и `ios/` генерируются** через `expo prebuild` и в git не входят.[^9]
+- **Self-signed TLS:** Android доверяет user-CA через плагин `withSelfSignedTrust` (network-security-config, проверка сертификатов не отключается); на iOS сертификат ставится профилем.
+- **Offline-lyrics:** текст и перевод кешируются в AsyncStorage (`src/lyrics/lyricsCache*`); сеть — источник правды, кеш — fallback при ошибке запроса.
 - **Анализ:** biome (extends web) + `eslint-config-expo` + sonarjs.[^10]
 - **Dogfood-APK:** arm64-сборка ~30 МБ вместо ~92 МБ universal; подпись задаётся `FLUX_KEYSTORE_*`, без пути остаётся debug-подпись.[^11]
 

@@ -5,7 +5,7 @@ summary: Web-клиент на React 19 + Vite + Mantine + TanStack: features/ap
 tags: [module, web, react, vite, tanstack, pwa]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-09
 ---
 
 # mod-web — React-клиент
@@ -23,7 +23,7 @@ Web — основной и, по оценке README, production-ready клие
 - **API только same-origin** через `/api`; `VITE_API_BASE` не используется — продовый web и API живут на одном origin.[^5]
 - **Запросы только через `apiFetch`/`apiFetchBlob`;** сырой `fetch` в компонентах запрещён, исключение — сам транспорт.[^6]
 - **PWA service worker `src/sw.ts` обязан сохранять литерал `self.__WB_MANIFEST`** — иначе Workbox-инъекция манifest'а ломается.[^7]
-- **Offline и downloads отсутствуют осознанно**, как и скорость/PiP и пользовательское скачивание видео.[^8]
+- **Offline и downloads отсутствуют осознанно**, как и PiP и пользовательское скачивание видео.[^8] Скорость видео есть с 2026-12-09: селектор под плеером (`VideoSpeedSelect`), выбор запоминается в `localStorage` (`flux.video.rate`) — паритет с mobile.
 - **Доменная логика не дублируется** — она приходит из [[mod-shared](pages/mod-shared.md)] через `src/core/*`.[^9]
 
 ## Вход по коду и устройства

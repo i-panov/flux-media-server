@@ -27,7 +27,9 @@ import { MetaItem } from "../media/MetaItem";
 import { useMediaProgress } from "../media/useMediaProgress";
 import { clickNode, TVFocusScope, useTVFocusable } from "../tv/tvFocus";
 import { TVVideoControls } from "./TVVideoControls";
+import { useVideoRate } from "./useVideoRate";
 import { VideoCatalogContext } from "./VideoCatalogContext";
+import { VideoSpeedSelect } from "./VideoSpeedSelect";
 
 // Мета-строка деталей: свой компонент, чтобы страница оставалась
 // в лимите строк.
@@ -85,6 +87,7 @@ export function SubTrack({
 }
 
 // eslint-disable-next-line max-lines-per-function -- экран собран из секций, рефакторинг вне этапа.
+// eslint-disable-next-line max-lines-per-function -- экран собран из секций, рефакторинг вне этапа.
 export function VideoDetailPage() {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
@@ -114,6 +117,7 @@ export function VideoDetailPage() {
 		{ secondary: true },
 	);
 	const position = useSavedTime(videoRef);
+	const { rate, changeRate } = useVideoRate(videoRef, reload.nonce);
 	const played = useRef(false);
 	const videoProgress = useMediaProgress(mediaId, videoRef, valid);
 
@@ -274,6 +278,7 @@ export function VideoDetailPage() {
 						/>
 					)}
 				</div>
+				{!tvMode && <VideoSpeedSelect value={rate} onChange={changeRate} />}
 				{reload.failed && (
 					<Alert color="red" variant="light" title={t("video.loadError")}>
 						<Button variant="light" size="xs" mt="xs" onClick={handleRetry}>

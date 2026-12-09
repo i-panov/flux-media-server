@@ -5,6 +5,10 @@ import {
 	saveLyrics,
 } from "@flux/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	readCachedLyrics,
+	writeCachedLyrics,
+} from "../lyrics/lyricsCacheStorage";
 import { hasLyricsContent } from "../lyrics/lyricsView";
 
 // Тот же ключ, что у web: fetchLyrics возвращает null на 404, поэтому
@@ -19,10 +23,29 @@ function selectLyrics(lyrics: Lyrics | null): Lyrics | null {
 	return hasLyricsContent(lyrics) ? lyrics : null;
 }
 
+// Офлайн-паритет с Flutter: текст и перевод скачанного трека доступны без
+// сети. Сеть — источник правды; кеш подставляется только при ошибке
+// запроса (404 «текста нет» остаётся успешным ответом).
+async function fetchLyricsWithCache(mediaId: number): Promise<Lyrics | null> {
+	try {
+		const lyrics = await fetchLyrics(mediaId);
+		if (lyrics !== null) {
+			void writeCachedLyrics(mediaId, lyrics);
+		}
+		return lyrics;
+	} catch (error) {
+		const cached = await readCachedLyrics(mediaId);
+		if (cached !== null) {
+			return cached;
+		}
+		throw error;
+	}
+}
+
 export function useLyrics(mediaId: number, enabled = true) {
 	return useQuery({
 		queryKey: lyricsQueryKey(mediaId),
-		queryFn: () => fetchLyrics(mediaId),
+		queryFn: () => fetchLyricsWithCache(mediaId),
 		enabled: enabled && mediaId > 0,
 		retry: false,
 		refetchOnWindowFocus: false,
@@ -47,6 +70,7 @@ export function useSaveLyrics(mediaId: number) {
 			// (бэкенд может вернуть запись с пустыми полями).
 			if (isClearingInput(input)) {
 				queryClient.setQueryData<Lyrics | null>(lyricsQueryKey(mediaId), null);
+				void writeCachedLyrics(mediaId, null);
 			}
 			void queryClient.invalidateQueries({
 				queryKey: lyricsQueryKey(mediaId),

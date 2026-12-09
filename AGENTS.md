@@ -140,6 +140,11 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
   Release-подпись: `FLUX_KEYSTORE_PATH`, `FLUX_KEYSTORE_PASSWORD`,
   `FLUX_KEY_ALIAS`, `FLUX_KEY_PASSWORD` (без пути остаётся debug-подпись
   для dogfood).
+- Self-signed TLS: Android доверяет user-CA через плагин
+  `withSelfSignedTrust` (network-security-config); на iOS сертификат сервера
+  ставится профилем. Проверка сертификатов не отключается.
+- Offline-lyrics: `mobile/src/lyrics/lyricsCache*` кеширует текст и перевод;
+  сеть — источник правды, кеш — fallback при ошибке запроса.
 - **Кеш сборки не чистить.** `GRADLE_USER_HOME` — постоянный
   `mobile/.gradle-home` (gitignored). Запрещено: `gradlew clean`,
   `expo prebuild --clean`, смена `GRADLE_USER_HOME` на временный каталог,

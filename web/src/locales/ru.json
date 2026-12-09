@@ -592,5 +592,6 @@
 	"trash.purgeConfirm": "«{{title}}» будет стёрт без возможности восстановления.",
 	"upload.tooLarge": "Клиент не отправляет файлы больше {{size}} ГБ.",
 	"artists.title": "Исполнители",
-	"artists.empty": "Пока нет исполнителей"
+	"artists.empty": "Пока нет исполнителей",
+	"video.speed": "Скорость"
 }
