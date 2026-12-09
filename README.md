@@ -164,6 +164,8 @@ HTTP-движок буферизует тело загрузки в RAM. Одн�
 
 ```bash
 (cd backend && go test ./internal/... -count=1)
+make backend-lint                      # golangci-lint: баги/безопасность
+make backend-vulncheck                 # govulncheck: достижимые CVE в stdlib и зависимостях
 (cd web && npm run typecheck && npm run lint && npm run test && npm run lint:deadcode)
 npm run test -w @flux/shared
 npm run typecheck -w mobile && npm run lint -w mobile && npm run test -w mobile
