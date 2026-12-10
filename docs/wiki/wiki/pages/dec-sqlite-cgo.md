@@ -1,11 +1,11 @@
 ---
 title: dec-sqlite-cgo — SQLite через CGO-драйвер
 category: Decisions
-summary: Выбор SQLite (mattn/go-sqlite3) с CGO, WAL, busy_timeout=5000 и _txlock=immediate; ad-hoc миграции в db.go с версией в schema_migrations
+summary: Выбор SQLite (mattn/go-sqlite3) с CGO, WAL, busy_timeout=5000 и _txlock=immediate; ad-hoc миграции в repository/migrations/ с версией в schema_migrations
 tags: [decision, reconstructed, sqlite, cgo, storage, migrations]
 sources: [src-agents, src-readme]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-10
 ---
 
 # dec-sqlite-cgo — SQLite через CGO-драйвер
@@ -14,7 +14,7 @@ updated: 2026-11-30
 
 ## Решение
 
-Хранилище — SQLite через `mattn/go-sqlite3`, поэтому сборка требует CGO.[^1] Режим работы задан тремя параметрами: WAL, `busy_timeout=5000` и `_txlock=immediate`.[^2] Схема поддерживается ad-hoc миграциями в `repository/db.go` с версией в таблице `schema_migrations`, отдельного миграционного фреймворка нет.[^3] Go-модуль называется `flux` — короткое имя упрощает импорты внутри репозитория.[^4]
+Хранилище — SQLite через `mattn/go-sqlite3`, поэтому сборка требует CGO.[^1] Режим работы задан тремя параметрами: WAL, `busy_timeout=5000` и `_txlock=immediate`.[^2] Схема поддерживается ad-hoc миграциями в пакете `repository/migrations/` (после разбиения `db.go` там только bootstrap, `AutoMigrate`, триггеры и сиды) с версией в таблице `schema_migrations`, отдельного миграционного фреймворка нет.[^3] Go-модуль называется `flux` — короткое имя упрощает импорты внутри репозитория.[^4]
 
 ## Почему так
 

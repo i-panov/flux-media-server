@@ -5,7 +5,7 @@ summary: Поверхность входа по коду и управления
 tags: [api, auth, device-code, endpoints, rate-limit]
 sources: [src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-07
+updated: 2026-12-10
 ---
 
 # api-auth-device — эндпоинты device-code
@@ -23,8 +23,8 @@ updated: 2026-12-07
 | POST | `/api/auth/device/inspect` | access token | лимитер подтверждения |
 | POST | `/api/auth/device/approve` | access token | лимитер подтверждения |
 | GET | `/api/auth/devices` | access token | — |
-| DELETE | `/api/auth/devices/:device_id` | access token | — |
-| PATCH | `/api/auth/devices/:device_id` | access token | — |
+| DELETE | `/api/auth/devices/:device_id` | access token | write-лимитер (`api.Use`)[^5] |
+| PATCH | `/api/auth/devices/:device_id` | access token | write-лимитер (`api.Use`)[^5] |
 
 Первые шесть строк — из документа[^1]; седьмая (`PATCH`, переименование устройства) в таблице документа отсутствует, но зарегистрирована в коде рядом с остальными. Расхождение по имени параметра тоже есть: в документе `:id`, в коде `:device_id`.
 
@@ -50,4 +50,5 @@ updated: 2026-12-07
 [^1]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Endpoint'ы» L20-27 — таблица методов, путей и доступа
 [^2]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Endpoint'ы» L22-23 и §«Безопасность» L40-41 — "публично, auth rate limit", "публично, отдельный лимит 120/мин", "Poll имеет отдельный лимит 120/мин на IP"
 [^3]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Второй проход» L125-126 — "тест обходит все зарегистрированные `/api`-роуты и требует 401 без токена (кроме health и публичного auth)"
-[^4]: HMAC-SHA256 с серверным pepper — `backend/internal/repository/device_auth.go` (`HashDeviceCodeWithPepper`, `DeviceAuthStore.HashCode`); pepper из `auth.jwt_secret` или `auth.device_pepper` (`backend/internal/config/config.go`). Изначально — голый SHA-256: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Безопасность» L31-32.
+[^4]: HMAC-SHA256 с серверным pepper — `backend/internal/repository/device_auth.go` L34-44 (`HashDeviceCodeWithPepper`, `DeviceAuthStore.HashCode`); pepper из `auth.jwt_secret` или `auth.device_pepper` (`backend/internal/config/config.go` L60-62). Изначально — голый SHA-256: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Безопасность» L31-32.
+[^5]: write-лимитер — общий `api.Use` в `backend/internal/app/app.go` L855-866: все методы кроме GET/HEAD/OPTIONS, с исключениями upload/extract/cover/clip; см. [[dec-write-limiter](pages/dec-write-limiter.md)].

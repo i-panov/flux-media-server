@@ -31,7 +31,7 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 - **Анализ:** biome (extends web) + `eslint-config-expo` + sonarjs.[^10]
 - **Dogfood-APK:** arm64-сборка ~30 МБ вместо ~92 МБ universal; подпись задаётся `FLUX_KEYSTORE_*`, без пути остаётся debug-подпись.[^11]
 
-## Уточнения по отчёту 2026-11-25
+## Инварианты и уточнения
 
 - **Субтитры — свой overlay** с парсером WebVTT в shared, потому что внешние `.vtt` expo-video не поддерживает; дорожки переключаются по CC.[^12]
 - **Массовая разметка тегами** через мультивыбор в видео-вкладке и `/tags/bulk`.[^13]
@@ -76,5 +76,5 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 [^15]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Сессия и авторизация» L35 — "Mobile увеличивает поколение при выходе, смене сервера и входе."
 [^16]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«По замечаниям повторного ревью» L161-163 — "401 от старого `/auth/me` при смене поколения больше не даёт экран ошибки; `AuthGate` различает `undefined`/`null` и показывает «Повторить» при сетевой ошибке"
 [^17]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Клиенты» L73-75 — "Mobile: `/activate` — подтверждение по deep link/коду; в настройках «Активные устройства» и отзыв; на TV deep link подтверждения скрыт (read-only профиль)."
-[^18]: [[src-agents](pages/src-agents.md)] §«Mobile» L125-129 и [[src-readme](pages/src-readme.md)] §«Что готово» L19-23 — "Прогонов не было", "ещё не запускался; в push/PR не входит (`workflow_dispatch`)"
+[^18]: [[src-agents](pages/src-agents.md)] §«Mobile» L125-129 и [[src-readme](pages/src-readme.md)] §«Что готово» L19-23 — "Прогонов не было", "ещё не запускался; в push/PR не входит (`workflow_dispatch`)" (снимки до 2026-12-10; локальный прогон 18/18 — см. тело страницы)
 [^19]: [[src-readme](pages/src-readme.md)] §«Что готово» L21-22 — "Background audio, PiP и offline подтверждены только кодом и unit-тестами"

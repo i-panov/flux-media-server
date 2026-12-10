@@ -5,7 +5,7 @@ summary: packages/shared: apiFetch, apiFetchText и ApiError, auth-контра�
 tags: [module, shared, typescript, contracts, transport]
 sources: [src-agents, src-fixes-2026-11-25]
 created: 2026-11-30
-updated: 2026-12-08
+updated: 2026-12-10
 ---
 
 # mod-shared — платформенно-нейтральный пакет
@@ -26,7 +26,7 @@ updated: 2026-12-08
 
 > Verified ~2026-11: `packages/shared/package.json` → `0.1.17`; сборка и тесты пакета — `npm run typecheck|lint|test -w @flux/shared`.
 
-## Расширение контрактов (по отчёту 2026-11-25)
+## Расширение контрактов
 
 Курс «контракты в shared» не остался на четырёх модулях: в `packages/shared` переехали схемы и запросы для `tags`, `clip`, `mediaLoader`, `import`, `extract`, `catalog` и `admin`. Клиенты оставили только хуки, инвалидации и UX-политику, из-за чего `web/src/api` и `mobile/src/api` стали заметно тоньше.[^10]
 

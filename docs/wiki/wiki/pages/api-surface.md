@@ -5,7 +5,7 @@ summary: 126 маршрутов в app.go: порядок middleware, групп
 tags: [api, routes, middleware, rate-limit, fiber]
 sources: [src-agents, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-08
+updated: 2026-12-10
 ---
 
 # api-surface — поверхность API
@@ -64,7 +64,7 @@ updated: 2026-12-08
 - **Статические пути регистрируются раньше параметрических:** `media.Get("/bulk")` стоит до `media.Get("/:id")`, хотя Fiber отдаёт приоритет статике — явный порядок исключает сюрпризы при рефакторинге.
 - **Публичных маршрутов вне `/api/auth` нет:** инвариант проверяется тестом, который обходит все зарегистрированные `/api`-роуты и требует 401 без токена, кроме health и публичного auth.[^6]
 - **Мутации в защищённой группе проходят write-лимитер,** кроме upload/extract/cover/clip — у них свои бюджеты, и двойного списания токена не происходит.[^5]
-- **Тело JSON ограничено `maxAPIBodySize`,** а настоящий лимит загрузки (`MaxUploadSize`) применяется только к upload/cover — остаточный риск ограничен `Concurrency` и upload-лимитером.[^2]
+- **Тело JSON ограничено `maxAPIBodySize`,** а настоящий лимит загрузки (`MaxUploadSize`) применяется к upload-роутам; обложки имеют отдельный лимит 12 МБ (`maxCoverBodySize`), а не общий `max_upload_size` — остаточный риск ограничен `Concurrency` и upload-лимитером.[^2]
 
 ## Appearances in Sources
 

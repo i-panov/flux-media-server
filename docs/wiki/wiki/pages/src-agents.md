@@ -5,7 +5,7 @@ summary: Правила разработки: структура репозит�
 tags: [source, agents, conventions, architecture]
 sources: [src-agents]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-10
 ---
 
 # AGENTS.md — структура, команды и конвенции
@@ -71,7 +71,7 @@ AGENTS.md — самый плотный структурный документ 
 [^8]: raw/AGENTS.md §«Архитектура» L159-160 — "Очереди upload/transcode/extract стартуют после создания каталогов и валидации `contentDirs`; `Shutdown` ждёт скан и backfill dimensions."
 [^9]: raw/AGENTS.md §«Архитектура» L150-153 — "persisted-значение (`storage.auto_cleanup_originals`) перекрывает YAML, конфиг остаётся fallback'ом"
 [^10]: raw/AGENTS.md §«Web» L60-62 — "`src/routeTree.gen.ts` генерируется `tsr`; коммитится", "PWA service worker `src/sw.ts` обязан сохранять литерал `self.__WB_MANIFEST`"
-[^11]: raw/AGENTS.md §«Mobile» L120-121 и §«Web» L95 — "`@flux/shared` — единственный источник API/очереди/lyrics-логики", "Web-модули `src/core/*` — тонкие именованные реэкспорты shared"
+[^11]: raw/AGENTS.md §«Mobile» L120-121 и §«Shared» L95 — "`@flux/shared` — единственный источник API/очереди/lyrics-логики", "Web-модули `src/core/*` — тонкие именованные реэкспорты shared"
 [^12]: raw/AGENTS.md §«Mobile» L114-118 — "Сессия (access/refresh) — только SecureStore", "`AuthGate` защищает табы, публичная настройка сервера — `/server`"
 [^13]: raw/AGENTS.md §«Версионирование» L221-227 [synthesis] — четыре правила версионирования по пакетам и синхронизация mobile
 [^14]: raw/AGENTS.md §«Mobile» L122 — "текущий релиз 0.1.53"

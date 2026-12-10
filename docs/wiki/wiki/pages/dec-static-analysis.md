@@ -5,7 +5,7 @@ summary: Пять слоёв проверок: golangci-lint (bug/security пр�
 tags: [decision, static-analysis, lint, security, ci]
 sources: [src-agents, src-readme]
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # dec-static-analysis — стек статических анализаторов
@@ -48,9 +48,9 @@ updated: 2026-12-09
 - [[dec-sqlite-cgo](pages/dec-sqlite-cgo.md)] — SQLite-стек, ради которого включены SQL-линтеры
 - [[api-surface](pages/api-surface.md)] — маршруты и middleware, проверяемые мидлварами
 
-[^1]: `backend/.golangci.yml`, `backend/go.mod`, `.github/workflows/ci.yml`, `Makefile` (цели `backend-lint`, `backend-vulncheck`, `deslop`), `SECURITY.md` §«Статический анализ» — состояние на 2026-12-09.
-[^2]: `backend/.golangci.yml` — комментарий о намеренно узком bug/security-профиле и список включённых линтеров.
-[^3]: `Makefile:63-64` — цель `backend-vulncheck`; `.github/workflows/ci.yml` — шаг «Vulnerability check (govulncheck)».
-[^4]: `backend/go.mod` — `toolchain go1.27.4` с комментарием о CVE; прогон `govulncheck` на 1.27.1 дал 11 достижимых stdlib-уязвимостей, на 1.27.4 — «No vulnerabilities found».
-[^5]: `.github/workflows/codeql.yml` — `queries: security-extended`, языки `go` и `javascript-typescript`.
-[^6]: `SECURITY.md` §«Статический анализ» — решение по Semgrep с замером; `Makefile` цель `deslop` и `.deslop-allow.*`.
+[^1]: `backend/.golangci.yml` L7-11 (профиль), `backend/go.mod` L9 (toolchain), `.github/workflows/ci.yml` L40-42, `Makefile` L59-61/L66-67/L87-88, `SECURITY.md` L29-45 — состояние на 2026-12-09.
+[^2]: `backend/.golangci.yml` L7-11 — комментарий о намеренно узком bug/security-профиле; список включённых линтеров — L12-31.
+[^3]: `Makefile` L66-67 — цель `backend-vulncheck`; `.github/workflows/ci.yml` L40-42 — шаг «Vulnerability check (govulncheck)».
+[^4]: `backend/go.mod` L9-13 — `toolchain go1.27.4` с комментарием о CVE; прогон `govulncheck` на 1.27.1 дал 11 достижимых stdlib-уязвимостей, на 1.27.4 — «No vulnerabilities found».
+[^5]: `.github/workflows/codeql.yml` L38-41 — `queries: security-extended`, языки `go` и `javascript-typescript`.
+[^6]: `SECURITY.md` L29-45 — решение по Semgrep с замером; `Makefile` L87-88 — цель `deslop`; `.deslop-allow.*`.

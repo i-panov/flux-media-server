@@ -5,7 +5,7 @@ summary: Web-клиент на React 19 + Vite + Mantine + TanStack: features/ap
 tags: [module, web, react, vite, tanstack, pwa]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # mod-web — React-клиент
@@ -30,7 +30,7 @@ Web — основной и, по оценке README, production-ready клие
 
 Кроме OTP, web умеет вход по QR: `/login` даёт «Войти по QR-коду», `/activate` подтверждает устройство с показом его имени и платформы, а `/settings` показывает список активных устройств с возможностью отзыва.[^10] Детали потока — [[flow-device-code-auth](pages/flow-device-code-auth.md)], поверхность эндпоинтов — [[api-auth-device](pages/api-auth-device.md)].
 
-## Уточнения по отчёту 2026-11-25
+## Инварианты и уточнения
 
 - **Purge в корзине требует подтверждения:** безвозвратное удаление больше не срабатывает одним кликом.[^11]
 - **SW работает network-first:** на deep link в offline отдаётся precached `index.html`, статика определяется по расширениям, а не по точке в пути, и SW её не перехватывает.[^12] Это кеш оболочки — он не отменяет [[dec-web-no-offline](pages/dec-web-no-offline.md)].
@@ -61,7 +61,7 @@ Web — основной и, по оценке README, production-ready клие
 [^5]: [[src-agents](pages/src-agents.md)] §«Web» L63 — "API same-origin (`/api`), `VITE_API_BASE` не используется"
 [^6]: [[src-agents](pages/src-agents.md)] §«Ключевые паттерны» L208-209 — "Web-запросы — только через `apiFetch`/`apiFetchBlob`; сырой `fetch` в компонентах запрещён (кроме транспорта)"
 [^7]: [[src-agents](pages/src-agents.md)] §«Web» L61-62 — "PWA service worker `src/sw.ts` обязан сохранять литерал `self.__WB_MANIFEST`"
-[^8]: [[src-agents](pages/src-agents.md)] §«Web» L64 и [[src-readme](pages/src-readme.md)] §«Что готово» L15-16 — "Offline/downloads в web не поддерживаются осознанно", "Ограничения web: нет offline/downloads, скорости/PiP и пользовательского скачивания видео"
+[^8]: [[src-agents](pages/src-agents.md)] §«Web» L64 и [[src-readme](pages/src-readme.md)] §«Что готово» L15-16 — "Offline/downloads в web не поддерживаются осознанно", "Ограничения web: нет offline/downloads, скорости/PiP и пользовательского скачивания видео" (снимок до 2026-12-09; скорость видео с тех пор появилась — см. тело страницы)
 [^9]: [[src-agents](pages/src-agents.md)] §«Shared» L95 — "Web-модули `src/core/*` — тонкие именованные реэкспорты shared"
 [^10]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Клиенты» L67-68 — "Web: `/login` → «Войти по QR-коду»; `/activate` — подтверждение с показом имени/платформы; `/settings` — список устройств и отзыв."
 [^11]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Web» L83-84 — "Подтверждение безвозвратного purge в корзине (раньше удалялось одним кликом)."
