@@ -77,7 +77,7 @@ jobs:
         run: npm ci
 
       - name: Install backend build deps
-        run: sudo apt-get update && sudo apt-get install -y gcc libc6-dev
+        run: sudo apt-get update && sudo apt-get install -y gcc libc6-dev ffmpeg
 
       # CGO обязателен: SQLite-драйвер mattn/go-sqlite3.
       - name: Build backend binary
@@ -114,7 +114,7 @@ jobs:
               from: ""
               require_tls: false
           scanner:
-            enabled: false
+            enabled: true
             watch_enabled: false
           rate_limiter:
             max: 120
@@ -131,6 +131,29 @@ jobs:
             temp_dir: "$E2E_DIR/tmp"
           YAML
           echo "E2E_DIR=$E2E_DIR" >> "$GITHUB_ENV"
+
+      # Фикстуры как локально (.tools/ffmpeg + 150s): короткие файлы
+      # заканчиваются раньше, чем flow успевают взаимодействовать.
+      - name: Seed media fixtures
+        run: |
+          E2E_DIR="${{ env.E2E_DIR }}"
+          ffmpeg -hide_banner -loglevel error -y \
+            -f lavfi -i "testsrc2=size=640x360:rate=25:duration=150" \
+            -f lavfi -i "sine=frequency=440:duration=150" \
+            -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -shortest \
+            "$E2E_DIR/video/Maestro Test Video 2024.mp4"
+          ffmpeg -hide_banner -loglevel error -y \
+            -f lavfi -i "sine=frequency=440:duration=150" \
+            -c:a libmp3lame -q:a 6 \
+            -metadata artist="Maestro Artist" -metadata album="Maestro Album" \
+            -metadata title="First Track" \
+            "$E2E_DIR/audio/Maestro Artist - First Track.mp3"
+          ffmpeg -hide_banner -loglevel error -y \
+            -f lavfi -i "sine=frequency=660:duration=150" \
+            -c:a libmp3lame -q:a 6 \
+            -metadata artist="Maestro Artist" -metadata album="Maestro Album" \
+            -metadata title="Second Track" \
+            "$E2E_DIR/audio/Maestro Artist - Second Track.mp3"
 
       - name: Expo prebuild (Android)
         working-directory: mobile
@@ -172,7 +195,10 @@ jobs:
 
             # Debug-APK без JS-бандла: Metro обязан быть доступен.
             # --localhost + adb reverse = приложение видит 127.0.0.1:8081.
+            # EXPO_PUBLIC_API_BASE читается при бандлинге Metro: debug-APK
+            # стартует сконфигурированным и показывает /login, как ждут flow.
             setsid env CI=1 EXPO_NO_TELEMETRY=1 \
+              EXPO_PUBLIC_API_BASE=http://10.0.2.2:8080/api \
               bash -c 'cd mobile && exec npx expo start --localhost --port 8081' \
               > "$E2E_DIR/metro.log" 2>&1 &
             METRO_PID=$!
@@ -234,10 +260,16 @@ jobs:
             export PATH="$HOME/.maestro/bin:$PATH"
             maestro --version
 
-            # Эмулятор видит хост как 10.0.2.2. tabs.yaml использует этот
-            # адрес по умолчанию, явный -e фиксирует контракт.
-            maestro test -e SERVER_URL=http://10.0.2.2:8080/api .maestro/tabs.yaml
-            maestro test -e SERVER_URL=http://10.0.2.2:8080/api .maestro/theme.yaml
+            # Эмулятор видит хост как 10.0.2.2. SEED_COLLECTION_ID — сид
+            # коллекции для trash-flow (списка коллекций в UI нет).
+            SEED_COLLECTION_ID="$(python3 scripts/seed-e2e-collection.py)"
+            echo "SEED_COLLECTION_ID=$SEED_COLLECTION_ID"
+            for flow in .maestro/*.yaml; do
+              maestro test \
+                -e SERVER_URL=http://10.0.2.2:8080/api \
+                -e SEED_COLLECTION_ID="$SEED_COLLECTION_ID" \
+                "$flow"
+            done
 
       - name: Upload backend, Metro and Maestro artifacts
         if: always()
@@ -305,9 +337,33 @@ jobs:
             originals_dir: "$E2E_DIR/originals"
             temp_dir: "$E2E_DIR/tmp"
           YAML
-          # Медиа-фикстура для video-detail/video-player.
-          cp web/e2e/fixtures/video.mp4 "$E2E_DIR/video/Maestro Test Video.mp4"
           echo "E2E_DIR=$E2E_DIR" >> "$GITHUB_ENV"
+
+      # macOS-раннер без ffmpeg: ставим для генерации фикстур (150s —
+      # короткие файлы заканчиваются раньше, чем flow взаимодействуют).
+      - name: Install ffmpeg (fixtures)
+        run: brew install ffmpeg
+
+      - name: Seed media fixtures
+        run: |
+          E2E_DIR="${{ env.E2E_DIR }}"
+          ffmpeg -hide_banner -loglevel error -y \
+            -f lavfi -i "testsrc2=size=640x360:rate=25:duration=150" \
+            -f lavfi -i "sine=frequency=440:duration=150" \
+            -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -shortest \
+            "$E2E_DIR/video/Maestro Test Video 2024.mp4"
+          ffmpeg -hide_banner -loglevel error -y \
+            -f lavfi -i "sine=frequency=440:duration=150" \
+            -c:a libmp3lame -q:a 6 \
+            -metadata artist="Maestro Artist" -metadata album="Maestro Album" \
+            -metadata title="First Track" \
+            "$E2E_DIR/audio/Maestro Artist - First Track.mp3"
+          ffmpeg -hide_banner -loglevel error -y \
+            -f lavfi -i "sine=frequency=660:duration=150" \
+            -c:a libmp3lame -q:a 6 \
+            -metadata artist="Maestro Artist" -metadata album="Maestro Album" \
+            -metadata title="Second Track" \
+            "$E2E_DIR/audio/Maestro Artist - Second Track.mp3"
 
       - name: Expo prebuild (iOS)
         working-directory: mobile
@@ -365,9 +421,14 @@ jobs:
           APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/Flux.app"
           xcrun simctl install booted "$APP"
 
-          maestro test -p ios \
-            -e SERVER_URL=http://localhost:8080/api \
-            .maestro/tabs.yaml .maestro/theme.yaml
+          SEED_COLLECTION_ID="$(python3 scripts/seed-e2e-collection.py)"
+          echo "SEED_COLLECTION_ID=$SEED_COLLECTION_ID"
+          for flow in .maestro/*.yaml; do
+            maestro test -p ios \
+              -e SERVER_URL=http://localhost:8080/api \
+              -e SEED_COLLECTION_ID="$SEED_COLLECTION_ID" \
+              "$flow"
+          done
 
       - name: Upload Maestro artifacts
         if: always()

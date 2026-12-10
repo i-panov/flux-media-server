@@ -26,10 +26,10 @@ env:
     id: "tab-video"
 - extendedWaitUntil:
     visible:
-      id: "(video-card|audio-row)-.*"
+      id: "video-card-.*"
     timeout: 20000
 - tapOn:
-    id: "(video-card|audio-row)-.*"
+    id: "video-card-.*"
 - extendedWaitUntil:
     visible:
       id: "video-detail-title"
@@ -77,7 +77,7 @@ env:
     timeout: 20000
 - tapOn:
     id: "metadata-field-title"
-- eraseText: 120
+# Поле выделяет текст при фокусе (selectTextOnFocus): ввод заменяет целиком.
 - inputText: ${output.metadataTitle}
 - hideKeyboard
 - tapOn:

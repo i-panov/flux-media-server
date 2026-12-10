@@ -51,3 +51,6 @@ mobile/.artifacts/
 
 # Maestro CLI (домашний каталог с зависимостями, перенаправлен из read-only ~)
 .maestro-home/
+
+# Локальные инструменты E2E (статический ffmpeg)
+.tools/

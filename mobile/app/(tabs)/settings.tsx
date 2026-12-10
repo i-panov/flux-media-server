@@ -282,7 +282,7 @@ export default function SettingsScreen() {
 					]}
 				>
 					<Link href="/downloads" asChild>
-						<Pressable style={styles.linkButton}>
+						<Pressable style={styles.linkButton} testID="settings-downloads">
 							<Text style={[styles.link, { color: colors.accent }]}>
 								{t("downloads.title")}
 							</Text>
@@ -290,7 +290,7 @@ export default function SettingsScreen() {
 					</Link>
 					{!isTV && session.data?.is_admin === true && (
 						<Link href="/trash" asChild>
-							<Pressable style={styles.linkButton}>
+							<Pressable style={styles.linkButton} testID="settings-trash">
 								<Text style={[styles.link, { color: colors.accent }]}>
 									{t("trash.title")}
 								</Text>

@@ -135,8 +135,12 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
   `scripts/maestro-e2e.sh` выставляет `MAESTRO_OPTS=-Duser.home=<repo>/.maestro-home`
   (в `~` бывает read-only). APK для flow собирается с
   `EXPO_PUBLIC_API_BASE=http://10.0.2.2:8080/api`, иначе после clearState
-  открывается пустой `/server`. Локально проверены на Android: `tabs`,
-  `theme`, `video-detail`, `video-player` (2026-12-10). Flow платформонезависимы; для iOS-симулятора
+  открывается пустой `/server`. 2026-12-10 все 18 flow прогнаны локально
+  на Android-эмуляторе (базовый прогон дал 6/18 — flow писались под удалённый
+  экран «Библиотеки»; после чинок 18/18). Для медиа-flow нужен сид библиотеки
+  (`scripts/seed-e2e-media.sh` + `scripts/seed-e2e-collection.py` с
+  `SEED_COLLECTION_ID`), для trash — диплинк `flux://collections/<id>`.
+  Flow платформонезависимы; для iOS-симулятора
   `PLATFORM=ios` и `SERVER_URL=http://localhost:8080/api`.
   CI `.github/workflows/mobile-e2e.yml` — ручные job'ы: `maestro-android`
   (эмулятор+Metro) и `maestro-ios` (experimental, macOS, input `ios`; на
@@ -216,7 +220,7 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
 - `src/theme/` — токены и `ThemeProvider`; `src/i18n/` — ru/en.
 - `src/components/` — общие экраны, карточки, диалоги, состояния.
 - `.maestro/` — 18 UI-flow (корень репозитория); запуск `make mobile-maestro`
-  (локально прогнаны tabs/theme/video-detail/video-player),
+  (2026-12-10 все 18 прогнаны локально на эмуляторе),
   `.github/workflows/mobile-e2e.yml` — ручные Android- и iOS-прогоны в CI.
 
 ### Shared (`packages/shared/src/`)

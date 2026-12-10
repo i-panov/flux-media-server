@@ -323,6 +323,10 @@ function MetadataForm({ media }: { media: Media }) {
 					editable={!saving}
 					required
 					error={titleError}
+					// Название меняют целиком: тап выделяет текущее,
+					// ввод заменяет его (иначе eraseText во flow зависит
+					// от позиции курсора).
+					selectTextOnFocus
 				/>
 				<MetadataArtistsEditor
 					artists={draft.artists}

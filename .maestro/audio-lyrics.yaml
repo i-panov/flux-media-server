@@ -31,10 +31,10 @@ env:
     id: "tab-audio"
 - extendedWaitUntil:
     visible:
-      id: "(video-card|audio-row)-.*"
+      id: "media-row-.*-title"
     timeout: 20000
 - tapOn:
-    id: "(video-card|audio-row)-.*"
+    id: "media-row-.*-title"
 - extendedWaitUntil:
     visible:
       id: "audio-bar"

@@ -31,7 +31,7 @@ env:
 
 # Снова открываем первое видео: после video-player.yaml мы на списке.
 - tapOn:
-    id: "(video-card|audio-row)-.*"
+    id: "video-card-.*"
 - extendedWaitUntil:
     visible:
       id: "video-detail-title"
@@ -58,7 +58,20 @@ env:
 # возвращает на экран деталей с нашими контролами.
 - tapOn:
     id: "video-player-fullscreen"
+# При первом входе Android показывает системную подсказку «Got it» —
+# закрываем её условно (текст системный, локаль эмуляторов английская).
+- runFlow:
+    when:
+      visible: "Got it"
+    commands:
+      - tapOn: "Got it"
 - back
+- extendedWaitUntil:
+    visible:
+      id: "video-detail-title"
+    timeout: 20000
+- tapOn:
+    id: "video-player"
 - extendedWaitUntil:
     visible:
       id: "video-player-toggle"

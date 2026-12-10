@@ -60,10 +60,10 @@ env:
 # Ссылка на артиста из полного плеера.
 - extendedWaitUntil:
     visible:
-      id: "(video-card|audio-row)-.*"
+      id: "media-row-.*-title"
     timeout: 20000
 - tapOn:
-    id: "(video-card|audio-row)-.*"
+    id: "media-row-.*-title"
 - extendedWaitUntil:
     visible:
       id: "audio-bar"
@@ -90,11 +90,12 @@ env:
     id: "artist-detail-cover"
 - extendedWaitUntil:
     visible:
-      id: "((video-card|audio-row)-.*|artist-tracks-empty)"
+      id: "(media-row-.*-title|artist-tracks-empty)"
     timeout: 20000
 
-# Избранное артиста: состояние заранее неизвестно, поэтому проверяем
-# переключение условными блоками и возвращаем сердечко в «выкл».
+# Избранное артиста: ArtistFavoriteButton добавляет суффикс состояния
+# (-on/-off/-disabled), поэтому проверяем переключение условными блоками
+# и возвращаем сердечко в «выкл».
 - extendedWaitUntil:
     visible:
       id: "artist-detail-favorite-(on|off)"
@@ -160,13 +161,16 @@ env:
 - assertNotVisible:
     id: "audio-bar"
 
-# Вход в список из библиотеки и переход к артисту.
+# Второй вход — снова через шапку аудио-таба (экрана «Библиотеки» нет
+# с 3f73959: коллекции/артисты/загрузка живут в своих разделах).
 - tapOn:
-    id: "tab-video"
-- assertVisible:
-    id: "video-grid"
+    id: "tab-audio"
+- extendedWaitUntil:
+    visible:
+      id: "audio-open-artists"
+    timeout: 20000
 - tapOn:
-    id: "library-artists"
+    id: "audio-open-artists"
 - extendedWaitUntil:
     visible:
       id: "artists-screen"
@@ -185,18 +189,18 @@ env:
 # Треки артиста: если они есть, тап запускает очередь этих треков.
 - extendedWaitUntil:
     visible:
-      id: "((video-card|audio-row)-.*|artist-tracks-empty)"
+      id: "(media-row-.*-title|artist-tracks-empty)"
     timeout: 20000
 - runFlow:
     when:
       visible:
-        id: "(video-card|audio-row)-.*"
+        id: "media-row-.*-title"
     commands:
       - tapOn:
-          id: "(video-card|audio-row)-.*"
+          id: "media-row-.*-title"
 
 # Мини-бар и таб-бар живут в (tabs), а не на стековом экране артиста:
-# сначала возвращаемся в библиотеку и только там проверяем очередь.
+# возвращаемся на аудио-таб (вход был оттуда) и только там проверяем очередь.
 - tapOn:
     id: "artist-back"
 - extendedWaitUntil:
@@ -207,8 +211,10 @@ env:
     id: "artists-back"
 - extendedWaitUntil:
     visible:
-      id: "video-grid"
+      id: "tab-audio"
     timeout: 10000
+- assertVisible:
+    id: "audio-search-input"
 
 - runFlow:
     when:

@@ -1,32 +1,29 @@
-# Корзина: детерминированный сценарий create → delete → restore.
+# Корзина: детерминированный сценарий delete -> restore коллекции.
 #
-# Каждый прогон создаёт коллекцию с уникальным именем, удаляет её (уходит
-# в корзину), открывает корзину и восстанавливает строку. Проверяем оба
-# конца операции: строка исчезла из корзины и коллекция снова видна в
-# библиотеке. В конце коллекция удаляется и вычищается из корзины через
-# purge — тест не копит живые данные.
+# Коллекция сидируется ДО прогона (списка коллекций в UI нет, создать её
+# тапами негде — экран «Библиотеки» удалён в 3f73959):
+#   SEED_COLLECTION_ID=$(python3 scripts/seed-e2e-collection.py)
+# Скрипт идемпотентен: сносит одноимённую живую коллекцию прошлого прогона
+# и создаёт свежую «Maestro Trash». Её id пробрасывается в flow:
+#   SEED_COLLECTION_ID=5 scripts/maestro-e2e.sh .maestro/trash.yaml
 #
-# Восстановление медиа здесь не проверяется: у не-админа эти кнопки
-# скрыты, а детерминированно выбрать «своё» медиа нельзя. Это отдельное
-# admin-покрытие, а не acceptance этого flow.
+# Открываем коллекцию диплинком (expo-router, scheme flux), удаляем штатным
+# delete flow, восстанавливаем строковой кнопкой в корзине и проверяем оба
+# конца: строка исчезла из корзины, коллекция снова открывается диплинком.
+# Чистить purge не нужно: сид следующего прогона сносит остаток сам.
 #
-# Сервер сортирует корзину по deleted_at DESC, поэтому только что
-# удалённая коллекция — первая строка; после восстановления проверяем
-# исчезновение именно её уникального имени.
-#
-# Предусловия те же, что у tabs.yaml:
-#   * backend запущен с debug: true и allow_unknown_email: true;
-#   * приложение собрано/установлено (appId app.lib.flux);
-#   * SERVER_URL доступен с устройства (10.0.2.2 для Android-эмулятора).
+# Предусловия те же, что у tabs.yaml + SEED_COLLECTION_ID из сида.
 #
 # Запуск:
-#   maestro test .maestro/trash.yaml
-#   maestro test -e SERVER_URL=http://10.0.2.2:8080/api .maestro/trash.yaml
+#   SEED_COLLECTION_ID=$(python3 scripts/seed-e2e-collection.py) \
+#     scripts/maestro-e2e.sh .maestro/trash.yaml
 appId: app.lib.flux
-name: "Trash: create, delete, restore, purge"
+name: "Trash: delete, restore via deep link"
 env:
   SERVER_URL: http://10.0.2.2:8080/api
   SENTINEL_URL: http://127.0.0.1:1/flux-sentinel/api
+  # SEED_COLLECTION_ID — только через CLI: scripts/maestro-e2e.sh
+  # пробрасывает -e SEED_COLLECTION_ID (дефолт здесь затёр бы CLI).
 ---
 - runFlow:
     file: tabs.yaml
@@ -34,139 +31,75 @@ env:
       SERVER_URL: ${SERVER_URL}
       SENTINEL_URL: ${SENTINEL_URL}
 
-- evalScript: ${output.trashCollection = "Trash " + Date.now()}
-
-- tapOn:
-    id: "tab-video"
+# Открываем сидированную коллекцию диплинком.
+- openLink: flux://collections/${SEED_COLLECTION_ID}
 - extendedWaitUntil:
     visible:
-      id: "video-grid"
+      id: "collection-screen"
     timeout: 20000
-
-# 1. Уникальная коллекция — единственный элемент, который мы контролируем.
-- tapOn:
-    id: "library-create-collection"
 - assertVisible:
-    id: "collection-create-modal"
+    text: "Maestro Trash"
+
+# Удаляем штатным delete flow коллекции.
 - tapOn:
-    id: "collection-create-name"
-- inputText: ${output.trashCollection}
-- hideKeyboard
+    id: "collection-action-delete"
+- extendedWaitUntil:
+    visible:
+      id: "delete-collection-modal"
+    timeout: 10000
 - tapOn:
-    id: "collection-create-submit"
+    id: "delete-collection-confirm"
 - extendedWaitUntil:
     notVisible:
-      id: "collection-create-modal"
+      id: "delete-collection-modal"
+    timeout: 10000
+
+# Back-stack после удаления с диплинка не детерминирован: перезапускаемся
+# без clearState (сессия в SecureStore жива) и идём в корзину из настроек.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "tab-video"
+    timeout: 20000
+- tapOn:
+    id: "tab-settings"
+- extendedWaitUntil:
+    visible:
+      id: "settings-screen"
     timeout: 10000
 - scrollUntilVisible:
     element:
-      text: ${output.trashCollection}
+      id: "settings-trash"
     direction: DOWN
     timeout: 10000
+- tapOn:
+    id: "settings-trash"
+- extendedWaitUntil:
+    visible:
+      id: "trash-screen"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      text: "Maestro Trash"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    text: "Maestro Trash"
 
-# 2. Удаляем её штатным delete collection flow — коллекция уходит в корзину.
-- tapOn: ${output.trashCollection}
+# Restore строковой кнопкой: строка уходит из корзины.
+- tapOn:
+    id: "trash-collection-${SEED_COLLECTION_ID}-restore"
+- extendedWaitUntil:
+    notVisible:
+      text: "Maestro Trash"
+    timeout: 20000
+
+# Второй конец: восстановленная коллекция снова открывается диплинком.
+- openLink: flux://collections/${SEED_COLLECTION_ID}
 - extendedWaitUntil:
     visible:
       id: "collection-screen"
     timeout: 20000
-- tapOn:
-    id: "collection-action-delete"
-- extendedWaitUntil:
-    visible:
-      id: "delete-collection-modal"
-    timeout: 10000
-- tapOn:
-    id: "delete-collection-confirm"
-- extendedWaitUntil:
-    visible:
-      id: "video-grid"
-    timeout: 20000
-
-# 3. Открываем корзину из библиотеки и находим свою строку.
-- scrollUntilVisible:
-    element:
-      id: "library-trash"
-    direction: UP
-    timeout: 10000
-- tapOn:
-    id: "library-trash"
-- extendedWaitUntil:
-    visible:
-      id: "trash-screen"
-    timeout: 20000
-- scrollUntilVisible:
-    element:
-      text: ${output.trashCollection}
-    direction: DOWN
-    timeout: 10000
-
-# 4. Restore без подтверждения. Первая collection-строка — наша
-# (сортировка deleted_at DESC); после неё проверяем именно имя.
-- tapOn:
-    id: "trash-collection-.*-restore"
-- extendedWaitUntil:
-    notVisible: ${output.trashCollection}
-    timeout: 20000
-
-# 5. Возвращаемся в библиотеку: коллекция должна появиться снова.
-- tapOn:
-    id: "trash-back"
-- extendedWaitUntil:
-    visible:
-      id: "video-grid"
-    timeout: 20000
-- scrollUntilVisible:
-    element:
-      text: ${output.trashCollection}
-    direction: DOWN
-    timeout: 20000
-- assertVisible: ${output.trashCollection}
-
-# 6. Чистим за собой: удаляем снова и purge-им строку из корзины.
-- tapOn: ${output.trashCollection}
-- extendedWaitUntil:
-    visible:
-      id: "collection-screen"
-    timeout: 20000
-- tapOn:
-    id: "collection-action-delete"
-- extendedWaitUntil:
-    visible:
-      id: "delete-collection-modal"
-    timeout: 10000
-- tapOn:
-    id: "delete-collection-confirm"
-- extendedWaitUntil:
-    visible:
-      id: "video-grid"
-    timeout: 20000
-- scrollUntilVisible:
-    element:
-      id: "library-trash"
-    direction: UP
-    timeout: 10000
-- tapOn:
-    id: "library-trash"
-- extendedWaitUntil:
-    visible:
-      id: "trash-screen"
-    timeout: 20000
-- scrollUntilVisible:
-    element:
-      text: ${output.trashCollection}
-    direction: DOWN
-    timeout: 10000
-- tapOn:
-    id: "trash-collection-.*-purge"
-- extendedWaitUntil:
-    visible:
-      id: "trash-confirm-modal"
-    timeout: 10000
-- tapOn:
-    id: "trash-confirm-submit"
-- extendedWaitUntil:
-    notVisible: ${output.trashCollection}
-    timeout: 20000
-- tapOn:
-    id: "trash-back"
+- assertVisible:
+    text: "Maestro Trash"

@@ -31,10 +31,10 @@ env:
     id: "tab-video"
 - extendedWaitUntil:
     visible:
-      id: "(video-card|audio-row)-.*"
+      id: "video-card-.*"
     timeout: 20000
 - tapOn:
-    id: "(video-card|audio-row)-.*"
+    id: "video-card-.*"
 - extendedWaitUntil:
     visible:
       id: "video-detail-title"
@@ -72,12 +72,12 @@ env:
     id: "video-detail-back"
 - extendedWaitUntil:
     visible:
-      id: "(video-card|audio-row)-.*"
+      id: "video-card-.*"
     timeout: 20000
 
 # Повторно открываем то же видео и ждём применения серверной позиции.
 - tapOn:
-    id: "(video-card|audio-row)-.*"
+    id: "video-card-.*"
 - extendedWaitUntil:
     visible:
       id: "video-detail-title"
@@ -124,12 +124,12 @@ env:
     id: "video-detail-back"
 - extendedWaitUntil:
     visible:
-      id: "(video-card|audio-row)-.*"
+      id: "video-card-.*"
     timeout: 20000
 
 # После restart записи нет: повторное открытие не должно показать resume.
 - tapOn:
-    id: "(video-card|audio-row)-.*"
+    id: "video-card-.*"
 - extendedWaitUntil:
     visible:
       id: "video-detail-title"
@@ -149,7 +149,7 @@ env:
     id: "video-detail-back"
 - extendedWaitUntil:
     visible:
-      id: "(video-card|audio-row)-.*"
+      id: "video-card-.*"
     timeout: 20000
 - assertVisible:
     id: "tab-video"

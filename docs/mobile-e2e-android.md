@@ -26,9 +26,19 @@ SERVER_URL=http://10.0.2.2:8080/api ./scripts/maestro-e2e.sh .maestro/tabs.yaml
   показывало `/login` (иначе открывается пустой `/server`);
 - медиа-зависимые flow требуют подготовленной библиотеки: `scripts/seed-e2e-media.sh`
   копирует фикстуру в каталог видео, затем backend перезапускается со
-  `scanner.enabled: true` (скан на старте).
+  `scanner.enabled: true` (скан на старте);
+- trash-flow требуют сидированной коллекции (списка коллекций в UI нет):
+  `SEED_COLLECTION_ID=$(python3 scripts/seed-e2e-collection.py)` — скрипт
+  идемпотентен (сносит одноимённый остаток прошлого прогона) и печатает id;
+  `maestro-e2e.sh` пробрасывает его в flow через `-e SEED_COLLECTION_ID`.
+  Коллекция открывается диплинком `flux://collections/<id>` (expo-router,
+  scheme `flux`); навигация в корзину — через настройки (`settings-trash`),
+  в загрузки — через `settings-downloads`. Экрана «Библиотеки» в приложении
+  нет (удалён в 3f73959), flow на его id (`library-*`) переписаны.
 
-Статус: локально проверены `tabs.yaml` (2026-12-10) на `emulator-5556`;
+Статус: 2026-12-10 все 18 flow прогнаны локально на `emulator-5556`
+(два захода: базовый 6/18 выявил stale-селекторы под удалённый экран
+«Библиотеки», повторный после чинок — 18/18);
 CI-workflow `.github/workflows/mobile-e2e.yml` остаётся ручным
 (`workflow_dispatch`, нужен KVM/эмулятор).
 

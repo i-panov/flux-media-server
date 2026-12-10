@@ -7,7 +7,7 @@
 #   * после завершения запись видна на экране /downloads;
 #   * у завершённой записи есть кнопка «Экспорт» (сам системный share
 #     sheet не автоматизируется — см. ниже);
-#   * экран доступен из библиотеки (library-downloads) и переживает
+#   * экран доступен из настроек (settings-downloads) и переживает
 #     повторный запуск сценария (если файл уже скачан, шаг скачивания
 #     пропускается по условию).
 #
@@ -60,11 +60,11 @@ env:
     id: "tab-video"
 - extendedWaitUntil:
     visible:
-      id: "(video-card|audio-row)-.*"
+      id: "video-card-.*"
     timeout: 20000
 
 - tapOn:
-    id: "(video-card|audio-row)-.*"
+    id: "video-card-.*"
 - extendedWaitUntil:
     visible:
       id: "video-detail-title"
@@ -98,29 +98,30 @@ env:
     id: "video-detail-back"
 - extendedWaitUntil:
     visible:
-      id: "(video-card|audio-row)-.*"
+      id: "video-card-.*"
     timeout: 20000
 # Индикатор в строке списка: media-row-<id>-download-downloaded.
 - extendedWaitUntil:
     visible:
-      id: "(video-card|audio-row)-.*-download-downloaded"
+      id: "video-card-.*-download-downloaded"
     timeout: 10000
 - assertVisible:
-    id: "(video-card|audio-row)-.*-download-downloaded"
+    id: "video-card-.*-download-downloaded"
 
+# Раздел открывается из настроек (экрана «Библиотеки» нет с 3f73959).
 - tapOn:
-    id: "tab-video"
+    id: "tab-settings"
 - extendedWaitUntil:
     visible:
-      id: "video-grid"
+      id: "settings-screen"
     timeout: 10000
 - scrollUntilVisible:
     element:
-      id: "library-downloads"
+      id: "settings-downloads"
     direction: DOWN
     timeout: 10000
 - tapOn:
-    id: "library-downloads"
+    id: "settings-downloads"
 
 - extendedWaitUntil:
     visible:

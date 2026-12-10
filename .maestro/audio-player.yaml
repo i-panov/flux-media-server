@@ -28,10 +28,10 @@ env:
     id: "tab-audio"
 - extendedWaitUntil:
     visible:
-      id: "(video-card|audio-row)-.*"
+      id: "media-row-.*-title"
     timeout: 20000
 - tapOn:
-    id: "(video-card|audio-row)-.*"
+    id: "media-row-.*-title"
 - extendedWaitUntil:
     visible:
       id: "audio-bar"
@@ -128,16 +128,14 @@ env:
 - assertVisible:
     id: "audio-player-title"
 
-# Возврат в табы: бар остаётся, очередь не сбрасывается.
+# Возврат в табы: бар остаётся, очередь не сбрасывается. Индекс уже
+# проверен в полном плеере выше — в мини-баре его нет.
 - tapOn:
     id: "audio-player-close"
 - extendedWaitUntil:
     visible:
       id: "audio-bar"
     timeout: 10000
-- assertVisible:
-    id: "audio-bar-index"
-    text: "2/.*"
 
 # Чистим очередь, чтобы не влиять на следующие прогоны.
 - tapOn:

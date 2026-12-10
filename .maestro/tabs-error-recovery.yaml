@@ -1,25 +1,21 @@
-# Recovery smoke: недоступный дефолтный адрес -> AuthGate error ->
+# Recovery smoke: недостижимый адрес -> AuthGate error ->
 # публичный /server -> смена URL -> OTP-вход -> табы.
 #
-# Предусловия:
-#   * backend запущен с debug: true и allow_unknown_email: true;
-#   * приложение собрано без рабочего EXPO_PUBLIC_API_BASE и запускается на
-#     Android-эмуляторе БЕЗ `adb reverse tcp:8080 tcp:8080` (дефолтный
-#     http://localhost:8080/api с эмулятора недоступен) — иначе AuthGate
-#     сразу покажет /login и сценарий ошибки не воспроизведётся;
-#   * SERVER_URL доступен с устройства: http://10.0.2.2:8080/api для
-#     Android-эмулятора, LAN-адрес для физического устройства.
+# APK для flow собирается с EXPO_PUBLIC_API_BASE (см. maestro-e2e.sh):
+# после clearState приложение сконфигурировано и показывает /login.
+# Недостижимость симулируем сохранением sentinel-адреса: запрос сессии
+# падает, и AuthGate показывает error-ветку с публичным CTA на /server.
+# Оттуда сохраняем реальный адрес и входим как обычно.
 #
-# Сохранение детерминированное: сначала SENTINEL_URL (заведомо отличается от
-# дефолта), затем реальный SERVER_URL. Оба save — changed, после каждого
-# обязательно появляется /login; conditional-ветки нет.
+# Поля ввода выделяют текст при фокусе (selectTextOnFocus), поэтому
+# ввод заменяет значение целиком без eraseText.
 #
 # Запуск:
 #   maestro test .maestro/tabs-error-recovery.yaml
 #   maestro test -e SERVER_URL=http://10.0.2.2:8080/api \
 #     .maestro/tabs-error-recovery.yaml
 appId: app.lib.flux
-name: "Tabs error recovery: unreachable default -> /server -> login -> tabs"
+name: "Tabs error recovery: unreachable -> /server -> login -> tabs"
 env:
   SERVER_URL: http://10.0.2.2:8080/api
   SENTINEL_URL: http://127.0.0.1:1/flux-sentinel/api
@@ -27,21 +23,23 @@ env:
 - launchApp:
     clearState: true
 
-# 1. Сессия не получена из-за сети — AuthGate показывает error-ветку
-#    с публичным CTA на /server.
+# 1. Запечённый адрес даёт /login сразу после clearState.
 - extendedWaitUntil:
     visible:
-      id: "auth-open-server"
+      id: "login-email"
     timeout: 20000
+
+# 2. Сохраняем недостижимый sentinel. Экран остаётся на /login (он вне
+#    AuthGate): error-ветка видна только под табами, поэтому делаем
+#    холодный старт с сохранённым мёртвым адресом — без clearState,
+#    иначе сотрём и сам адрес. auth-entry НЕ подходит для ожидания:
+#    он же висит на экране логина.
 - tapOn:
-    id: "auth-open-server"
+    id: "login-open-server"
 - assertVisible:
     id: "server-screen"
-
-# 2. Первый save: заведомо changed sentinel. Уводит на /login.
 - tapOn:
     id: "server-url"
-- eraseText: 100
 - inputText: ${SENTINEL_URL}
 - hideKeyboard
 - tapOn:
@@ -50,15 +48,20 @@ env:
     visible:
       id: "login-email"
     timeout: 20000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "auth-open-server"
+    timeout: 30000
 
-# 3. Второй save: реальный адрес, changed относительно sentinel.
+# 3. Через публичный CTA возвращаемся на /server, сохраняем реальный адрес.
 - tapOn:
-    id: "login-open-server"
+    id: "auth-open-server"
 - assertVisible:
     id: "server-screen"
 - tapOn:
     id: "server-url"
-- eraseText: 100
 - inputText: ${SERVER_URL}
 - hideKeyboard
 - tapOn:

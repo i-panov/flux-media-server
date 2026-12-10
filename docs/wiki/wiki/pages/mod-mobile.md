@@ -1,7 +1,7 @@
 ---
 title: mod-mobile — Expo-клиент
 category: Modules
-summary: Mobile на Expo + expo-router: маршруты app/, SecureStore-сессия, AuthGate, offline-скачивания, плеер и очередь, 18 Maestro-flow (tabs и theme прогнаны локально)
+summary: Mobile на Expo + expo-router: маршруты app/, SecureStore-сессия, AuthGate, offline-скачивания, плеер и очередь, 18 Maestro-flow (все прогнаны локально 2026-12-10)
 tags: [module, mobile, expo, react-native, secure-store]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
@@ -43,7 +43,7 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 
 ## Не проверено (важно)
 
-18 Maestro-flow лежат в корневом `.maestro/`; локально на эмуляторе прогнаны `tabs.yaml` и `theme.yaml` (2026-12-10, `make mobile-maestro`), медиа-зависимые flow требуют подготовленной библиотеки. Ручной Android e2e-workflow `.github/workflows/mobile-e2e.yml` в push/PR не входит (`workflow_dispatch`).[^18] Background audio, PiP и offline подтверждены только кодом и unit-тестами — не устройством.[^19]
+18 Maestro-flow лежат в корневом `.maestro/`; 2026-12-10 все 18 прогнаны локально на эмуляторе (`make mobile-maestro` + сид библиотеки и коллекции). Базовый прогон дал 6/18: flow писались под удалённый в 3f73959 экран «Библиотеки» — чинены селекторы (`media-row-*-title`, `settings-downloads/trash`, `upload-video`, диплинк коллекций). Ручной Android e2e-workflow `.github/workflows/mobile-e2e.yml` в push/PR не входит (`workflow_dispatch`).[^18] Background audio, PiP и offline подтверждены только кодом и unit-тестами — не устройством.[^19]
 
 ## Appearances in Sources
 

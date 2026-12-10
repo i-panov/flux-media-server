@@ -30,11 +30,11 @@ env:
     id: "tab-video"
 - extendedWaitUntil:
     visible:
-      id: "(video-card|audio-row)-.*"
+      id: "video-card-.*"
     timeout: 20000
 
 - tapOn:
-    id: "(video-card|audio-row)-.*"
+    id: "video-card-.*"
 - extendedWaitUntil:
     visible:
       id: "video-detail-title"
@@ -137,7 +137,7 @@ env:
     id: "video-detail-back"
 - extendedWaitUntil:
     visible:
-      id: "(video-card|audio-row)-.*"
+      id: "video-card-.*"
     timeout: 20000
 - assertVisible:
     id: "tab-video"

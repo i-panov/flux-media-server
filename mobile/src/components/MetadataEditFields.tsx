@@ -94,6 +94,8 @@ interface MetadataFieldProps {
 	keyboardType?: TextInputProps["keyboardType"];
 	autoCapitalize?: TextInputProps["autoCapitalize"];
 	autoCorrect?: boolean;
+	/** Тап выделяет значение целиком: замену вводят вместо, а не в конец. */
+	selectTextOnFocus?: boolean;
 }
 
 export function MetadataField({
@@ -110,6 +112,7 @@ export function MetadataField({
 	keyboardType,
 	autoCapitalize,
 	autoCorrect,
+	selectTextOnFocus = false,
 }: MetadataFieldProps) {
 	const { colors, radii, spacing } = useTheme();
 	return (
@@ -130,6 +133,7 @@ export function MetadataField({
 				autoCapitalize={autoCapitalize}
 				autoCorrect={autoCorrect}
 				textAlignVertical={multiline ? "top" : "center"}
+				selectTextOnFocus={selectTextOnFocus}
 				testID={testID}
 				style={[
 					styles.input,

@@ -1,20 +1,18 @@
-# Админская очистка корзины (отдельный flow: у не-админа кнопки нет).
+# Админская очистка корзины: сидированная коллекция удаляется, корзина
+# вычищается целиком кнопкой trash-empty с модалкой подтверждения.
 #
-# Setup уникален: создаём коллекцию, удаляем её и открываем корзину. Перед
-# очисткой assert trash-empty подтверждает, что вошедший пользователь —
-# администратор. После DELETE /trash проверяем исчезновение кнопки и своей
-# строки, но НЕ полагаемся на trash-empty-state: в корзине могут быть
-# чужие/старые записи, и пустое состояние — не контракт empty-операции.
+# Сид и диплинк — как в trash.yaml:
+#   SEED_COLLECTION_ID=$(python3 scripts/seed-e2e-collection.py)
+#   SEED_COLLECTION_ID=5 scripts/maestro-e2e.sh .maestro/trash-admin.yaml
 #
-# Предусловия те же, что у tabs.yaml, плюс пользователь должен быть админом.
-#
-# Запуск:
-#   maestro test .maestro/trash-admin.yaml
+# Предусловия те же, что у tabs.yaml + SEED_COLLECTION_ID из сида.
 appId: app.lib.flux
-name: "Trash: admin empty"
+name: "Trash admin: delete, empty trash"
 env:
   SERVER_URL: http://10.0.2.2:8080/api
   SENTINEL_URL: http://127.0.0.1:1/flux-sentinel/api
+  # SEED_COLLECTION_ID — только через CLI: scripts/maestro-e2e.sh
+  # пробрасывает -e SEED_COLLECTION_ID (дефолт здесь затёр бы CLI).
 ---
 - runFlow:
     file: tabs.yaml
@@ -22,39 +20,14 @@ env:
       SERVER_URL: ${SERVER_URL}
       SENTINEL_URL: ${SENTINEL_URL}
 
-- evalScript: ${output.trashAdminCollection = "Trash admin " + Date.now()}
-
-- tapOn:
-    id: "tab-video"
-- extendedWaitUntil:
-    visible:
-      id: "video-grid"
-    timeout: 20000
-
-- tapOn:
-    id: "library-create-collection"
-- assertVisible:
-    id: "collection-create-modal"
-- tapOn:
-    id: "collection-create-name"
-- inputText: ${output.trashAdminCollection}
-- hideKeyboard
-- tapOn:
-    id: "collection-create-submit"
-- extendedWaitUntil:
-    notVisible:
-      id: "collection-create-modal"
-    timeout: 10000
-- scrollUntilVisible:
-    element:
-      text: ${output.trashAdminCollection}
-    direction: DOWN
-    timeout: 10000
-- tapOn: ${output.trashAdminCollection}
+# Открываем сидированную коллекцию диплинком и удаляем.
+- openLink: flux://collections/${SEED_COLLECTION_ID}
 - extendedWaitUntil:
     visible:
       id: "collection-screen"
     timeout: 20000
+- assertVisible:
+    text: "Maestro Trash"
 - tapOn:
     id: "collection-action-delete"
 - extendedWaitUntil:
@@ -64,28 +37,42 @@ env:
 - tapOn:
     id: "delete-collection-confirm"
 - extendedWaitUntil:
-    visible:
-      id: "video-grid"
-    timeout: 20000
+    notVisible:
+      id: "delete-collection-modal"
+    timeout: 10000
 
+# В корзину — из настроек (back-stack после диплинка не детерминирован,
+# поэтому перезапускаемся без clearState: сессия жива).
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "tab-video"
+    timeout: 20000
+- tapOn:
+    id: "tab-settings"
+- extendedWaitUntil:
+    visible:
+      id: "settings-screen"
+    timeout: 10000
 - scrollUntilVisible:
     element:
-      id: "library-trash"
-    direction: UP
+      id: "settings-trash"
+    direction: DOWN
     timeout: 10000
 - tapOn:
-    id: "library-trash"
+    id: "settings-trash"
 - extendedWaitUntil:
     visible:
       id: "trash-screen"
-    timeout: 20000
+    timeout: 10000
 - scrollUntilVisible:
     element:
-      text: ${output.trashAdminCollection}
+      text: "Maestro Trash"
     direction: DOWN
     timeout: 10000
 
-# Только админ видит кнопку; для остальных flow должен упасть здесь.
+# Только админ видит кнопку очистки; для остальных flow падает здесь.
 - assertVisible:
     id: "trash-empty"
 - tapOn:
@@ -98,10 +85,11 @@ env:
     id: "trash-confirm-submit"
 - extendedWaitUntil:
     notVisible:
-      id: "trash-empty"
+      id: "trash-confirm-modal"
     timeout: 20000
 - extendedWaitUntil:
-    notVisible: ${output.trashAdminCollection}
+    notVisible:
+      text: "Maestro Trash"
     timeout: 20000
 - assertVisible:
     id: "trash-screen"
