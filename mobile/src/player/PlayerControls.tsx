@@ -14,6 +14,7 @@ import {
 import { t, useLanguage } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
 import { tvFocusStyle } from "../tv/focus";
+import { isTV } from "../tv/profile";
 import {
 	clampSeek,
 	formatTime,
@@ -37,6 +38,8 @@ interface ControlButtonProps {
 	onPress: () => void;
 	primary?: boolean;
 	accessibilityValue?: AccessibilityValue;
+	/** ТВ: стартовый фокус на кнопке (иначе после появления OSD он не определён). */
+	hasTVPreferredFocus?: boolean;
 }
 
 function ControlButton({
@@ -46,6 +49,7 @@ function ControlButton({
 	onPress,
 	primary = false,
 	accessibilityValue,
+	hasTVPreferredFocus = false,
 }: ControlButtonProps) {
 	const { colors, radii } = useTheme();
 	return (
@@ -53,6 +57,7 @@ function ControlButton({
 			accessibilityRole="button"
 			accessibilityLabel={label}
 			accessibilityValue={accessibilityValue}
+			hasTVPreferredFocus={hasTVPreferredFocus}
 			onPress={onPress}
 			testID={testID}
 			hitSlop={4}
@@ -190,6 +195,7 @@ export function PlayerControls({
 				</ControlButton>
 				<ControlButton
 					primary
+					hasTVPreferredFocus={isTV}
 					label={isPlaying ? t("video.player.pause") : t("video.player.play")}
 					testID="video-player-toggle"
 					onPress={onTogglePlayback}

@@ -7,11 +7,12 @@
 #     (проверяем факт изменения позиции, а не конкретное значение);
 #   * `back` возвращает в TV-список.
 #
-# Что НЕ проверяется: аппаратная кнопка `MEDIA_PLAY_PAUSE`. На android-tv
-# эмуляторе она не доставляется приложению (`adb input keyevent
-# KEYCODE_MEDIA_PLAY_PAUSE` не меняет состояние, позиция продолжает расти),
-# поэтому play/pause здесь — тап по OSD-кнопке. Это ограничение среды
-# эмулятора, а не теста: на реальном пульте кнопка уходит в MediaSession.
+# Что НЕ проверяется здесь: аппаратные медиа-клавиши. Одиночная
+# `KEYCODE_MEDIA_PLAY_PAUSE` на эмуляторе не доходит до приложения (её
+# забирает MediaSession), а раздельные `MEDIA_PLAY`/`MEDIA_PAUSE` Maestro
+# отправлять не умеет. Их маппинг покрыт юнит-тестом
+# `mobile/src/player/useTVVideoRemote.test.ts`, а доставка проверена вручную
+# через `adb shell input keyevent` (pause и play меняют состояние).
 #
 # Предусловия: см. tv-login.yaml (backend, TV AVD, APK с API base).
 appId: app.lib.flux

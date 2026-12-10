@@ -159,14 +159,18 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
   `PLATFORM=ios` и `SERVER_URL=http://localhost:8080/api`.
   Android TV: 4 flow (`tv-login`, `tv-list`, `tv-video`, `tv-favorites`) на
   AVD из `scripts/create-tv-avd.sh`; вход через QR→OTP (`tv-qr-otp`),
-  навигация — `pressKey: Remote Dpad …`. Аппаратная `MEDIA_PLAY_PAUSE` в
-  эмуляторе не доставляется, поэтому play/pause в flow — тап по OSD.
+  навигация — `pressKey: Remote Dpad …`. Одиночная `MEDIA_PLAY_PAUSE` в
+  эмуляторе не доходит (MediaSession), раздельные `MEDIA_PLAY`/`MEDIA_PAUSE`
+  доходят и обрабатываются (`play`/`pause` в `useTVVideoRemote`); в flow
+  play/pause — тап, т.к. Maestro раздельные клавиши не умеет.
   Web TV (`?tv=1`) покрыт Playwright: `tv-login`, `tv-video`, `tv-artist`,
   `tv-speed`; для e2e порт 8080 должен быть свободен (иначе незастабленные
   запросы получают реальный 401 и клиент разлогинивается).
   CI `.github/workflows/mobile-e2e.yml` — ручные job'ы: `maestro-android`
-  (эмулятор+Metro) и `maestro-ios` (experimental, macOS, input `ios`; на
-  раннере не проверялся). В push/PR не входят. CI `shared-mobile` проверяет
+  (эмулятор+Metro), `maestro-android-tv` (input `tv`; android-tv AVD через
+  `reactivecircus/android-emulator-runner`, release-APK, сид двух видео) и
+  `maestro-ios` (input `ios`, macOS). TV- и iOS-job'ы на раннере ещё не
+  проверялись. В push/PR не входят. CI `shared-mobile` проверяет
   `expo install --check` и `expo config --type introspect`.
 - Dogfood-APK (arm64, ~41 МБ вместо ~92 МБ universal):
   `EXPO_PUBLIC_API_BASE=<url> ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a ./gradlew assembleRelease`

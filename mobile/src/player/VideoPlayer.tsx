@@ -300,7 +300,14 @@ export function VideoPlayer({
 		});
 	};
 
-	useTVVideoRemote({ position, seek: seekTo, toggle: togglePlayback });
+	useTVVideoRemote({
+		position,
+		playing: player.playing,
+		seek: seekTo,
+		play: startPlayback,
+		pause: () => player.pause(),
+		toggle: togglePlayback,
+	});
 	return (
 		<View
 			testID="video-player"

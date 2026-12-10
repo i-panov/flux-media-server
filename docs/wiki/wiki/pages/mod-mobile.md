@@ -43,7 +43,7 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 
 ## Не проверено (важно)
 
-22 Maestro-flow лежат в корневом `.maestro/` (18 телефонных + 4 TV); 2026-12-10 все 18 телефонных и 4 TV прогнаны локально на эмуляторах (`make mobile-maestro` + сид библиотеки и коллекции). Базовый прогон дал 6/18: flow писались под удалённый в 3f73959 экран «Библиотеки» — чинены селекторы (`media-row-*-title`, `settings-downloads/trash`, `upload-video`, диплинк коллекций). Ручной Android e2e-workflow `.github/workflows/mobile-e2e.yml` в push/PR не входит (`workflow_dispatch`).[^18] Background audio, PiP и offline подтверждены только кодом и unit-тестами — не устройством.[^19]
+22 Maestro-flow лежат в корневом `.maestro/` (18 телефонных + 4 TV); 2026-12-10 все 18 телефонных и 4 TV прогнаны локально на эмуляторах (`make mobile-maestro` + сид библиотеки и коллекции). Базовый прогон дал 6/18: flow писались под удалённый в 3f73959 экран «Библиотеки» — чинены селекторы (`media-row-*-title`, `settings-downloads/trash`, `upload-video`, диплинк коллекций). TV-флоу проверяют пультовую навигацию (`pressKey: Remote Dpad`): preferred focus в списке и OSD, seek ±10 c. По итогам прогонов исправлены два ТВ-дефекта: `useTVVideoRemote` понимал только `playPause`, поэтому раздельные `MEDIA_PLAY`/`MEDIA_PAUSE` (их tvos отдаёт как `play`/`pause`) игнорировались, и у play/pause в OSD не было `hasTVPreferredFocus`. Ручной Android e2e-workflow `.github/workflows/mobile-e2e.yml` в push/PR не входит (`workflow_dispatch`), TV-job — по input `tv`.[^18] Background audio, PiP и offline подтверждены только кодом и unit-тестами — не устройством.[^19]
 
 ## Appearances in Sources
 

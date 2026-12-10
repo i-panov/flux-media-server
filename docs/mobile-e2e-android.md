@@ -66,14 +66,18 @@ ANDROID_SERIAL=emulator-5554 PLATFORM=android ./scripts/maestro-e2e.sh .maestro/
 
 Ограничения среды (проверено на android-tv эмуляторе):
 
-- **аппаратная `MEDIA_PLAY_PAUSE` не доставляется приложению** —
-  `adb shell input keyevent KEYCODE_MEDIA_PLAY_PAUSE` не меняет состояние,
-  позиция продолжает расти. Поэтому play/pause в `tv-video.yaml` — тап по
-  OSD; D-pad Left/Right (seek) доходят и проверяются. На реальном пульте
-  кнопка уходит в MediaSession — это стоит перепроверить на устройстве;
-- D-pad Center нажимает то, что в фокусе: если фокус ушёл на OSD-кнопку
-  (например, «Restart»), сработает она. Поэтому фокус в списке проверяем
-  селектором `focused: true`, а контролы жмём тапом.
+- **медиа-клавиши:** одиночная `KEYCODE_MEDIA_PLAY_PAUSE` до приложения не
+  доходит (её забирает MediaSession), а раздельные `KEYCODE_MEDIA_PLAY` и
+  `KEYCODE_MEDIA_PAUSE` доходят. Раньше `useTVVideoRemote` понимал только
+  `playPause`, поэтому на пультах с раздельными кнопками медиа-клавиши
+  молчали — исправлено (`play`/`pause`/`longPlayPause`), маппинг покрыт
+  `useTVVideoRemote.test.ts`, доставка проверена `adb shell input keyevent`.
+  Maestro не умеет раздельные клавиши, поэтому в `tv-video.yaml` play/pause —
+  тап по OSD, а seek — D-pad (он доходит и проверяется);
+- D-pad Center нажимает то, что в фокусе. В OSD фокус теперь явно задан:
+  у play/pause стоит `hasTVPreferredFocus`, иначе после исчезновения
+  play-оверлея фокус не был определён и Center мог попасть в «Restart».
+  В списке фокус проверяем селектором `focused: true`.
 
 ## Кросс-платформенность и CI
 
