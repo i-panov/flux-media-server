@@ -93,6 +93,17 @@ shared и mobile; архитектурный `deslop` — в CI с принят�
   memory-exhaustion DoS в `ws@8.22.0` (транзитивно через `@expo/cli`).
 - Advisories `cross-spawn` (Windows-only) и `terser` (утечка sourcemap при
   сборке) на 2026-12-09 в дереве не воспроизводятся (`npm audit`: 0).
+- **Корневой `npm audit` (2026-12-10): 21 advisory (14 high, 7 moderate),
+  все — dev-транзитивные.** Источники: `@size-limit/preset-app` →
+  `estimo` → `puppeteer-core`/`chromium-bidi`/`basic-ftp`/`zod`/`nanoid` и
+  `vite-plugin-pwa` → `workbox-build` → `glob`, плюс `minimatch` в
+  `@expo/fingerprint`. В рантайм и бандл устройства не попадают:
+  `npm audit --omit=dev` по `web` — 0, по `mobile` — 3 moderate (см. выше).
+  `npm audit fix` предлагает **даунгрейды** (`@size-limit/preset-app@11`
+  при установленном 14.3, `vite-plugin-pwa@1.1` при 2.0,
+  `@react-native-tvos/config-tv@0.1.5` при 0.1.7, `expo@52` при 58) —
+  поэтому не применяем; ждём обновления транзитивных зависимостей у
+  `estimo`/`chromium-bidi`/`workbox`.
 
 ## Что происходит дальше
 
