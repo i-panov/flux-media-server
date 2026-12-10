@@ -54,3 +54,7 @@ mobile/.artifacts/
 
 # Локальные инструменты E2E (статический ffmpeg)
 .tools/
+
+# Локальные логи прогонов анализаторов
+.codeql-scan.log
+.codeql-extended-go.log
