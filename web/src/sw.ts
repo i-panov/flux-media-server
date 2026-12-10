@@ -65,10 +65,15 @@ self.addEventListener("fetch", (event) => {
 	self as unknown as {
 		addEventListener(
 			type: "message",
-			listener: (event: { data?: { type?: string } }) => void,
+			listener: (event: { origin: string; data?: { type?: string } }) => void,
 		): void;
 	}
 ).addEventListener("message", (event) => {
+	// CodeQL js/missing-origin-check: SKIP_WAITING применяем только от
+	// своего origin, чужие сообщения игнорируем.
+	if (event.origin !== self.location.origin) {
+		return;
+	}
 	if (event.data?.type === "SKIP_WAITING") {
 		void self.skipWaiting();
 	}

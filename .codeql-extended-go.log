@@ -1,0 +1,48 @@
+Running queries.
+Resolving data extensions.
+Finished resolving data extensions.
+Loading data extensions.
+Finished loading data extensions.
+[1/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-1004/CookieWithoutHttpOnly.ql.
+[2/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-352/ConstantOauth2State.ql.
+[3/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-326/InsufficientKeySize.ql.
+[4/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-209/StackTraceExposure.ql.
+[5/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-601/BadRedirectCheck.ql.
+[6/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-614/CookieWithoutSecure.ql.
+[7/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-601/OpenUrlRedirect.ql.
+[8/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-022/TaintedPath.ql.
+[9/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-022/UnsafeUnzipSymlink.ql.
+[10/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-079/HtmlTemplateEscapingBypassXss.ql.
+[11/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-327/InsecureTLS.ql.
+[12/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-681/IncorrectIntegerConversionQuery.ql.
+[13/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-327/WeakSensitiveDataHashing.ql.
+[14/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-327/BrokenCryptoAlgorithm.ql.
+[15/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-312/CleartextLogging.ql.
+[16/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-770/UncontrolledAllocationSize.ql.
+[17/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-089/SqlInjection.ql.
+[18/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-322/InsecureHostKeyCallback.ql.
+[19/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-089/StringBreak.ql.
+[20/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-078/CommandInjection.ql.
+[21/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-338/InsecureRandomness.ql.
+[22/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-918/RequestForgery.ql.
+[23/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-190/AllocationSizeOverflow.ql.
+[24/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Diagnostics/SuccessfullyExtractedFiles.ql.
+[25/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Diagnostics/ExtractionErrors.ql.
+[26/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Summary/LinesOfCode.ql.
+[27/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-347/MissingJwtSignatureCheck.ql.
+[28/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-643/XPathInjection.ql.
+[29/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-640/EmailInjection.ql.
+[30/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-022/ZipSlip.ql.
+[31/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-079/ReflectedXss.ql.
+[32/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-020/IncompleteUrlSchemeCheck.ql.
+[33/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-295/DisabledCertificateCheck.ql.
+[34/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-020/MissingRegexpAnchor.ql.
+[35/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-020/IncompleteHostnameRegexp.ql.
+[36/37] No need to rerun /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-020/SuspiciousCharacterInRegexp.ql.
+[37/37] Loaded /home/ilya/.cache/codeql-packs/go-queries/1.6.9/Security/CWE-117/LogInjection.qlx.
+Starting evaluation of codeql/go-queries/Security/CWE-117/LogInjection.ql.
+[1/1 eval 4s] Evaluation done; writing results to codeql/go-queries/Security/CWE-117/LogInjection.bqrs.
+Shutting down query evaluator.
+Interpreting results.
+CodeQL scanned 102 out of 189 Go files in this invocation. Typically CodeQL is configured to analyze a single CodeQL language per invocation, so check other invocations to determine overall coverage information.
+EXIT:0
