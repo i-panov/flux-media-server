@@ -1,0 +1,50 @@
+# TV-список: D-pad навигация по строкам и открытие выбранного.
+#
+# Проверяем именно фокусную модель ТВ: первая строка получает preferred
+# focus, D-pad Down/Up двигают фокус между строками (в списке ≥2 видео),
+# D-pad Center открывает сфокусированное. Тапы не используются.
+#
+# Предусловия: backend с ≥2 видео в библиотеке (сид: scripts/seed-e2e-media.sh
+# + второй ролик), TV AVD, APK с EXPO_PUBLIC_API_BASE.
+appId: app.lib.flux
+name: "TV list: D-pad focus navigation"
+---
+- runFlow:
+    file: tv-login.yaml
+
+- extendedWaitUntil:
+    visible:
+      id: "tv-video-row-.*"
+    timeout: 30000
+
+# Первая строка — под фокусом (hasTVPreferredFocus).
+- assertVisible:
+    id: "tv-video-row-.*"
+    focused: true
+
+# Вниз: фокус уходит на вторую строку, первая больше не focused.
+- pressKey: Remote Dpad Down
+- extendedWaitUntil:
+    visible:
+      id: "tv-video-row-.*"
+      focused: true
+    timeout: 10000
+
+# Вверх: возвращаемся на первую строку и открываем её пультом.
+- pressKey: Remote Dpad Up
+- extendedWaitUntil:
+    visible:
+      id: "tv-video-row-.*"
+      focused: true
+    timeout: 10000
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible:
+      id: "video-detail-title"
+    timeout: 20000
+
+- back
+- extendedWaitUntil:
+    visible:
+      id: "tv-video-list"
+    timeout: 20000

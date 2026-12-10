@@ -1,0 +1,65 @@
+# TV-детали: избранное с пульта/тапом, состояние сердечка на ТВ.
+#
+# На ТВ часть действий скрыта (upload/trash/collections/download), но
+# избранное доступно — проверяем переключение `video-detail-favorite-*`
+# и возврат в TV-список.
+#
+# Предусловия: см. tv-login.yaml.
+appId: app.lib.flux
+name: "TV detail: favorite toggle"
+---
+- runFlow:
+    file: tv-login.yaml
+
+- extendedWaitUntil:
+    visible:
+      id: "tv-video-row-.*"
+    timeout: 30000
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible:
+      id: "video-detail-title"
+    timeout: 20000
+
+# Кнопка избранного — ниже плеера, до неё доскроллим (на ТВ экран длиннее).
+- scrollUntilVisible:
+    element:
+      id: "video-detail-favorite-.*"
+    direction: DOWN
+    timeout: 10000
+
+# Состояние могло остаться от прошлых прогонов — переключаем условно.
+- runFlow:
+    when:
+      visible:
+        id: "video-detail-favorite-off"
+    commands:
+      - tapOn:
+          id: "video-detail-favorite-off"
+      - extendedWaitUntil:
+          visible:
+            id: "video-detail-favorite-on"
+          timeout: 10000
+      - tapOn:
+          id: "video-detail-favorite-on"
+      - extendedWaitUntil:
+          visible:
+            id: "video-detail-favorite-off"
+          timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: "video-detail-favorite-on"
+    commands:
+      - tapOn:
+          id: "video-detail-favorite-on"
+      - extendedWaitUntil:
+          visible:
+            id: "video-detail-favorite-off"
+          timeout: 10000
+
+- back
+- extendedWaitUntil:
+    visible:
+      id: "tv-video-list"
+    timeout: 20000

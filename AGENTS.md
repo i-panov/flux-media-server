@@ -142,7 +142,7 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
 - Поиск и сортировка списков видео/аудио реализованы в mobile 0.1.31, текущий релиз 0.1.53:
   `useVideoList(q, sort)`/`useAudioList(q, sort)`, debounce 300 мс,
   переключатель asc/desc и отдельные пустые состояния.
-- Maestro: 18 flow в корневом `.maestro/` (tabs, theme, video, audio, lyrics,
+- Maestro: 22 flow в корневом `.maestro/` (tabs, theme, video, audio, lyrics,
   artists, favorites, search, trash, upload, metadata, downloads и др.).
   Запуск — `make mobile-maestro` (tabs+theme) или
   `make mobile-maestro FLOWS=".maestro/search.yaml"`; нужны поднятый backend
@@ -157,6 +157,13 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
   `SEED_COLLECTION_ID`), для trash — диплинк `flux://collections/<id>`.
   Flow платформонезависимы; для iOS-симулятора
   `PLATFORM=ios` и `SERVER_URL=http://localhost:8080/api`.
+  Android TV: 4 flow (`tv-login`, `tv-list`, `tv-video`, `tv-favorites`) на
+  AVD из `scripts/create-tv-avd.sh`; вход через QR→OTP (`tv-qr-otp`),
+  навигация — `pressKey: Remote Dpad …`. Аппаратная `MEDIA_PLAY_PAUSE` в
+  эмуляторе не доставляется, поэтому play/pause в flow — тап по OSD.
+  Web TV (`?tv=1`) покрыт Playwright: `tv-login`, `tv-video`, `tv-artist`,
+  `tv-speed`; для e2e порт 8080 должен быть свободен (иначе незастабленные
+  запросы получают реальный 401 и клиент разлогинивается).
   CI `.github/workflows/mobile-e2e.yml` — ручные job'ы: `maestro-android`
   (эмулятор+Metro) и `maestro-ios` (experimental, macOS, input `ios`; на
   раннере не проверялся). В push/PR не входят. CI `shared-mobile` проверяет
@@ -234,8 +241,9 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
   доменная логика и чистые хелперы.
 - `src/theme/` — токены и `ThemeProvider`; `src/i18n/` — ru/en.
 - `src/components/` — общие экраны, карточки, диалоги, состояния.
-- `.maestro/` — 18 UI-flow (корень репозитория); запуск `make mobile-maestro`
-  (2026-12-10 все 18 прогнаны локально на эмуляторе),
+- `.maestro/` — 22 UI-flow (18 телефонных + 4 TV, корень репозитория);
+  запуск `make mobile-maestro` (2026-12-10 прогнаны локально: 18 телефона
+  на bot34 и 4 TV на tv36),
   `.github/workflows/mobile-e2e.yml` — ручные Android- и iOS-прогоны в CI.
 
 ### Shared (`packages/shared/src/`)
@@ -312,8 +320,8 @@ npm run typecheck -w mobile && npm run lint -w mobile && npm run test -w mobile
 ```
 
 E2E и production build — перед крупными изменениями web. Mobile E2E —
-ручной workflow `mobile-e2e.yml`; 18 Maestro-flow лежат в `.maestro/`, но
-требуют эмулятора/устройства и в обычный CI не входят.
+ручной workflow `mobile-e2e.yml`; 22 Maestro-flow (включая 4 TV) лежат в
+`.maestro/`, но требуют эмулятора/устройства и в обычный CI не входят.
 
 ## Документация
 

@@ -1,0 +1,54 @@
+# TV: вход через OTP (переключатель с QR) -> TV-список видео.
+#
+# ТВ-приложение использует react-native-tvos: `Platform.isTV === true`,
+# поэтому вход идёт через device-code/QR, а OTP доступен кнопкой
+# «Sign in with email» (testID `tv-qr-otp`). Дальше — TV-список
+# (`tv-video-list` / `tv-video-row-*`) без обычных табов.
+#
+# Предусловия: backend с debug-OTP, APK собран с
+# EXPO_PUBLIC_API_BASE=http://10.0.2.2:8080/api, AVD android-tv.
+#
+# Запуск:
+#   PLATFORM=android ./scripts/maestro-e2e.sh .maestro/tv-login.yaml
+appId: app.lib.flux
+name: "TV login: QR -> OTP -> TV video list"
+---
+- launchApp:
+    clearState: true
+
+# QR-экран: кнопка перехода на OTP.
+- extendedWaitUntil:
+    visible:
+      id: "tv-qr-otp"
+    timeout: 30000
+- tapOn:
+    id: "tv-qr-otp"
+- extendedWaitUntil:
+    visible:
+      id: "login-email"
+    timeout: 20000
+
+# OTP-вход (тот же контракт, что у телефона).
+- tapOn:
+    id: "login-email"
+- inputText: "maestro@example.com"
+- hideKeyboard
+- tapOn:
+    id: "login-request-code"
+- copyTextFrom:
+    id: "login-debug-code"
+- evalScript: ${output.otp = maestro.copiedText.replace(/[^0-9]/g, '')}
+- tapOn:
+    id: "login-code"
+- inputText: ${output.otp}
+- hideKeyboard
+- tapOn:
+    id: "login-sign-in"
+
+# TV-список: либо строки, либо пустое состояние.
+- extendedWaitUntil:
+    visible:
+      id: "(tv-video-row-.*|tv-video-empty)"
+    timeout: 30000
+- assertVisible:
+    id: "tv-video-list"

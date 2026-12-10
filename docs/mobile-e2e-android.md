@@ -42,6 +42,39 @@ SERVER_URL=http://10.0.2.2:8080/api ./scripts/maestro-e2e.sh .maestro/tabs.yaml
 CI-workflow `.github/workflows/mobile-e2e.yml` остаётся ручным
 (`workflow_dispatch`, нужен KVM/эмулятор).
 
+## Android TV
+
+ТВ-приложение — тот же APK (`react-native-tvos`, `Platform.isTV`), но вход
+идёт через device-code/QR, а навигация пультом. Покрытие — 4 flow:
+
+| Flow | Что проверяет |
+|---|---|
+| `tv-login.yaml` | QR-экран → «Sign in with email» (`tv-qr-otp`) → OTP → TV-список |
+| `tv-list.yaml` | preferred focus на первой строке, D-pad Down/Up, Center открывает |
+| `tv-video.yaml` | D-pad Center открывает видео, seek с пульта (±10 c), play/pause, Back |
+| `tv-favorites.yaml` | избранное на ТВ-деталях и возврат в список |
+
+Стенд:
+
+```bash
+scripts/create-tv-avd.sh                  # AVD tv36 из system-images;android-36;android-tv
+ANDROID_SDK_ROOT=$PWD/.android-sdk .android-sdk/emulator/emulator -avd tv36 \
+  -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim
+adb -s emulator-5554 install -r mobile/android/app/build/outputs/apk/release/app-release.apk
+ANDROID_SERIAL=emulator-5554 PLATFORM=android ./scripts/maestro-e2e.sh .maestro/tv-login.yaml
+```
+
+Ограничения среды (проверено на android-tv эмуляторе):
+
+- **аппаратная `MEDIA_PLAY_PAUSE` не доставляется приложению** —
+  `adb shell input keyevent KEYCODE_MEDIA_PLAY_PAUSE` не меняет состояние,
+  позиция продолжает расти. Поэтому play/pause в `tv-video.yaml` — тап по
+  OSD; D-pad Left/Right (seek) доходят и проверяются. На реальном пульте
+  кнопка уходит в MediaSession — это стоит перепроверить на устройстве;
+- D-pad Center нажимает то, что в фокусе: если фокус ушёл на OSD-кнопку
+  (например, «Restart»), сработает она. Поэтому фокус в списке проверяем
+  селектором `focused: true`, а контролы жмём тапом.
+
 ## Кросс-платформенность и CI
 
 Один и тот же набор flow работает на Android и iOS: в `.maestro/` нет

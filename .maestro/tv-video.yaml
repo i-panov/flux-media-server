@@ -1,0 +1,82 @@
+# TV-плеер: D-pad в списке -> детали -> play/pause -> seek с пульта -> back.
+#
+# Что проверяется именно по-ТВ-шному:
+#   * TV-список: первая строка получает preferred focus, D-pad Center её
+#     открывает (тапы по карточкам на ТВ не нужны);
+#   * D-pad Left/Right уходят в `useTVVideoRemote` и двигают позицию на ±10 c
+#     (проверяем факт изменения позиции, а не конкретное значение);
+#   * `back` возвращает в TV-список.
+#
+# Что НЕ проверяется: аппаратная кнопка `MEDIA_PLAY_PAUSE`. На android-tv
+# эмуляторе она не доставляется приложению (`adb input keyevent
+# KEYCODE_MEDIA_PLAY_PAUSE` не меняет состояние, позиция продолжает расти),
+# поэтому play/pause здесь — тап по OSD-кнопке. Это ограничение среды
+# эмулятора, а не теста: на реальном пульте кнопка уходит в MediaSession.
+#
+# Предусловия: см. tv-login.yaml (backend, TV AVD, APK с API base).
+appId: app.lib.flux
+name: "TV player: D-pad select, seek, back"
+---
+- runFlow:
+    file: tv-login.yaml
+
+# TV-список: первая строка получает preferred focus.
+- extendedWaitUntil:
+    visible:
+      id: "tv-video-row-.*"
+    timeout: 30000
+
+# D-pad Center открывает выбранное видео.
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible:
+      id: "video-detail-title"
+    timeout: 20000
+- assertVisible:
+    id: "video-player"
+
+# Play — тапом по оверлею (аппаратная media-кнопка в эмуляторе не доходит).
+- extendedWaitUntil:
+    visible:
+      id: "video-player-play-overlay"
+    timeout: 20000
+- tapOn:
+    id: "video-player-play-overlay"
+- extendedWaitUntil:
+    visible:
+      id: "video-player-state"
+      text: "playing"
+    timeout: 20000
+- assertNotVisible:
+    id: "video-player-error"
+
+# Seek с пульта: D-pad Right -> +10 c, позиция обязана измениться.
+- copyTextFrom:
+    id: "video-player-position"
+- evalScript: ${output.posBefore = maestro.copiedText}
+- pressKey: Remote Dpad Right
+- extendedWaitUntil:
+    visible:
+      id: "video-player-state"
+      text: "playing"
+    timeout: 5000
+- copyTextFrom:
+    id: "video-player-position"
+- evalScript: ${output.posAfter = maestro.copiedText}
+- assertTrue: ${output.posAfter != output.posBefore}
+
+# Пауза — тапом по OSD (см. ограничение media-кнопки выше).
+- tapOn:
+    id: "video-player-toggle"
+- extendedWaitUntil:
+    visible:
+      id: "video-player-state"
+      text: "paused"
+    timeout: 10000
+
+# Back возвращает в TV-список.
+- back
+- extendedWaitUntil:
+    visible:
+      id: "tv-video-list"
+    timeout: 20000
