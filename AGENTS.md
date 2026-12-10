@@ -29,6 +29,21 @@ npm ci                  # один раз из корня; hoist в корнев
 Требуется Node `>=22`. TypeScript закреплён на v6, пока typescript-eslint
 не поддерживает v7.
 
+Апгрейды, заблокированные upstream (проверено 2026-12-10; не повторять
+расследование без новых релизов):
+
+- **TypeScript 7** — typescript-eslint 8.75.0 (latest) требует
+  `typescript >=4.8.4 <6.1.0`; canary 8.75.1-alpha.12 — тот же диапазон.
+  Ставить TS 7 с обходом peer-проверки нельзя: lint работал бы на
+  неподдерживаемом API. Ждём typescript-eslint с `>=6.1`/`^7`.
+- **ESLint 10** — typescript-eslint, sonarjs и eslint-config-expo уже
+  допускают `^10`, но `eslint-plugin-react` 7.37.5 (latest) объявляет
+  `eslint ^3–^9.7` и падает на 10 с
+  `contextOrFilename.getFilename is not a function` (проверено
+  `--legacy-peer-deps` на web). Ждём релиз плагина с поддержкой 10.
+  Canary/next и `--legacy-peer-deps` в постоянной конфигурации не
+  используем.
+
 ### Backend (`backend/`)
 
 ```bash
