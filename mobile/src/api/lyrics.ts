@@ -5,11 +5,11 @@ import {
 	saveLyrics,
 } from "@flux/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { hasLyricsContent } from "../lyrics/lyricsView";
 import {
 	readCachedLyrics,
 	writeCachedLyrics,
-} from "../lyrics/lyricsCacheStorage";
-import { hasLyricsContent } from "../lyrics/lyricsView";
+} from "../storage/lyricsCache/lyricsCacheStorage";
 
 // Тот же ключ, что у web: fetchLyrics возвращает null на 404, поэтому
 // «текста нет» — это успешный кэш, а не ошибка.

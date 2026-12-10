@@ -26,10 +26,10 @@ import { MediaAdminActions } from "../media/MediaAdminActions";
 import { MetaItem } from "../media/MetaItem";
 import { useMediaProgress } from "../media/useMediaProgress";
 import { clickNode, TVFocusScope, useTVFocusable } from "../tv/tvFocus";
+import { useVideoRate } from "./speed/useVideoRate";
+import { VideoSpeedSelect } from "./speed/VideoSpeedSelect";
 import { TVVideoControls } from "./TVVideoControls";
-import { useVideoRate } from "./useVideoRate";
 import { VideoCatalogContext } from "./VideoCatalogContext";
-import { VideoSpeedSelect } from "./VideoSpeedSelect";
 
 // Мета-строка деталей: свой компонент, чтобы страница оставалась
 // в лимите строк.

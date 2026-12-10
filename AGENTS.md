@@ -143,7 +143,7 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
 - Self-signed TLS: Android доверяет user-CA через плагин
   `withSelfSignedTrust` (network-security-config); на iOS сертификат сервера
   ставится профилем. Проверка сертификатов не отключается.
-- Offline-lyrics: `mobile/src/lyrics/lyricsCache*` кеширует текст и перевод;
+- Offline-lyrics: `mobile/src/storage/lyricsCache/*` кеширует текст и перевод;
   сеть — источник правды, кеш — fallback при ошибке запроса.
 - Upload-уведомление: `src/upload/uploadNotifications.ts` показывает
   системный прогресс пачки (`expo-notifications`, разрешение

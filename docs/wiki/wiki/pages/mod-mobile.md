@@ -27,7 +27,7 @@ Mobile — Expo-приложение на expo-router с паритетом ос
   `expo-notifications` показывает прогресс пачки («N из M · %»), снимается
   по завершении; уход с экрана по-прежнему отменяет загрузки.
 - **Self-signed TLS:** Android доверяет user-CA через плагин `withSelfSignedTrust` (network-security-config, проверка сертификатов не отключается); на iOS сертификат ставится профилем.
-- **Offline-lyrics:** текст и перевод кешируются в AsyncStorage (`src/lyrics/lyricsCache*`); сеть — источник правды, кеш — fallback при ошибке запроса.
+- **Offline-lyrics:** текст и перевод кешируются в AsyncStorage (`src/storage/lyricsCache/*`); сеть — источник правды, кеш — fallback при ошибке запроса.
 - **Анализ:** biome (extends web) + `eslint-config-expo` + sonarjs.[^10]
 - **Dogfood-APK:** arm64-сборка ~30 МБ вместо ~92 МБ universal; подпись задаётся `FLUX_KEYSTORE_*`, без пути остаётся debug-подпись.[^11]
 
