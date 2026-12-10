@@ -1,8 +1,13 @@
 # Ручной e2e-прогон mobile на Android-эмуляторе.
 #
-# Maestro-харнес: локально проверен (tabs.yaml, 2026-12-10) на
-# emulator-5556; запуск — `make mobile-maestro` при поднятом backend и
-# установленном APK (см. docs/mobile-e2e-android.md).
+# Maestro-харнес: локально проверены tabs/theme/video-detail/video-player
+# (2026-12-10, emulator-5556); запуск — `make mobile-maestro` при поднятом
+# backend и установленном APK (см. docs/mobile-e2e-android.md).
+#
+# iOS-job (experimental, macOS-раннер) проверяет тот же набор flow на
+# симуляторе: flow платформонезависимы, отличается только SERVER_URL
+# (10.0.2.2 для Android-эмулятора, localhost для iOS-симулятора).
+# На macOS-раннере job НЕ проверялся — возможны правки имён схемы/симулятора.
 #
 # В CI не входит в push/PR (нужен KVM + эмулятор) и запускается только
 # вручную через workflow_dispatch.
@@ -27,6 +32,11 @@ on:
         description: 'Maestro CLI version (empty = installer default)'
         required: false
         default: ''
+      ios:
+        description: 'Run the experimental iOS simulator job (macOS runner)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -235,4 +245,134 @@ jobs:
         with:
           name: mobile-e2e-artifacts
           path: ${{ runner.temp }}/flux-e2e/
+          if-no-files-found: ignore
+
+  maestro-ios:
+    name: iOS simulator + Maestro (experimental)
+    runs-on: macos-15
+    timeout-minutes: 60
+    # macOS-минуты бесплатны для публичных репозиториев GitHub.
+    if: ${{ inputs.ios }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+          cache: true
+          cache-dependency-path: backend/go.sum
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build backend binary
+        working-directory: backend
+        run: CGO_ENABLED=1 go build -o flux-server ./cmd/server
+
+      - name: Prepare backend config
+        run: |
+          E2E_DIR="$RUNNER_TEMP/flux-e2e-ios"
+          mkdir -p "$E2E_DIR/video" "$E2E_DIR/audio" "$E2E_DIR/images" \
+            "$E2E_DIR/thumbnails" "$E2E_DIR/originals" "$E2E_DIR/tmp"
+          cat > "$E2E_DIR/config.yaml" <<YAML
+          server:
+            host: "0.0.0.0"
+            port: 8080
+            env: "dev"
+            debug: true
+            cors_origins: ""
+          database:
+            path: "$E2E_DIR/flux.db"
+          auth:
+            jwt_secret: "e2e-only-jwt-secret-0123456789-abcdefghij"
+            allow_unknown_email: true
+            allowed_emails: []
+          scanner:
+            enabled: true
+            watch_enabled: false
+          media:
+            thumbnail_path: "$E2E_DIR/thumbnails"
+            video_path: "$E2E_DIR/video"
+            audio_path: "$E2E_DIR/audio"
+            image_path: "$E2E_DIR/images"
+          storage:
+            originals_dir: "$E2E_DIR/originals"
+            temp_dir: "$E2E_DIR/tmp"
+          YAML
+          # Медиа-фикстура для video-detail/video-player.
+          cp web/e2e/fixtures/video.mp4 "$E2E_DIR/video/Maestro Test Video.mp4"
+          echo "E2E_DIR=$E2E_DIR" >> "$GITHUB_ENV"
+
+      - name: Expo prebuild (iOS)
+        working-directory: mobile
+        env:
+          CI: '1'
+          EXPO_NO_TELEMETRY: '1'
+        run: npx expo prebuild --platform ios --no-install --clean
+
+      - name: Install CocoaPods dependencies
+        working-directory: mobile/ios
+        run: pod install --repo-update
+
+      - name: Build iOS app for simulator
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_API_BASE: http://localhost:8080/api
+        run: |
+          set -euo pipefail
+          WORKSPACE="$(ls -d ios/*.xcworkspace | head -1)"
+          SCHEME="$(basename "$WORKSPACE" .xcworkspace)"
+          echo "workspace=$WORKSPACE scheme=$SCHEME"
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Install Maestro CLI
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Run backend and Maestro on iOS simulator
+        run: |
+          set -euo pipefail
+
+          nohup ./backend/flux-server -config "$E2E_DIR/config.yaml" \
+            > "$E2E_DIR/server.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/api/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/api/health
+
+          xcrun simctl boot "iPhone 16" 2>/dev/null || true
+          xcrun simctl bootstatus "iPhone 16" -b
+          APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/Flux.app"
+          xcrun simctl install booted "$APP"
+
+          maestro test -p ios \
+            -e SERVER_URL=http://localhost:8080/api \
+            .maestro/tabs.yaml .maestro/theme.yaml
+
+      - name: Upload Maestro artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-ios-artifacts
+          path: ${{ env.HOME }}/.maestro/tests
           if-no-files-found: ignore

@@ -24,12 +24,47 @@ SERVER_URL=http://10.0.2.2:8080/api ./scripts/maestro-e2e.sh .maestro/tabs.yaml
 - APK для flow собирается с `EXPO_PUBLIC_API_BASE=http://10.0.2.2:8080/api`,
   чтобы после `clearState` приложение стартовало сконфигурированным и
   показывало `/login` (иначе открывается пустой `/server`);
-- медиа-зависимые flow требуют подготовленной библиотеки: сканер выключен,
-  файлы кладутся в каталоги `media.*_path` до старта backend.
+- медиа-зависимые flow требуют подготовленной библиотеки: `scripts/seed-e2e-media.sh`
+  копирует фикстуру в каталог видео, затем backend перезапускается со
+  `scanner.enabled: true` (скан на старте).
 
 Статус: локально проверены `tabs.yaml` (2026-12-10) на `emulator-5556`;
 CI-workflow `.github/workflows/mobile-e2e.yml` остаётся ручным
 (`workflow_dispatch`, нужен KVM/эмулятор).
+
+## Кросс-платформенность и CI
+
+Один и тот же набор flow работает на Android и iOS: в `.maestro/` нет
+платформенных команд (`pressKey`, `back`, `addMedia`), только id/текст и
+тапы. Отличается лишь адрес стенда, который передаётся через `-e`:
+
+| Платформа | SERVER_URL | Запуск |
+|---|---|---|
+| Android-эмулятор | `http://10.0.2.2:8080/api` | `make mobile-maestro` |
+| iOS-симулятор | `http://localhost:8080/api` | `PLATFORM=ios ./scripts/maestro-e2e.sh .maestro/tabs.yaml` |
+| Физическое устройство | LAN-адрес сервера | как выше, без `PLATFORM` |
+
+CI `.github/workflows/mobile-e2e.yml` содержит два ручных job:
+
+- **`maestro-android`** — эмулятор + debug APK + Metro, flow `tabs`/`theme`;
+- **`maestro-ios`** (experimental, `workflow_dispatch` + input `ios`) —
+  `macos-15`, `expo prebuild -p ios`, `pod install`, `xcodebuild -sdk
+  iphonesimulator`, boot симулятора, тот же Maestro-набор. macOS-минуты
+  бесплатны для публичных репозиториев. **На раннере не проверялся**:
+  имена схемы/симулятора (`Flux`, `iPhone 16`) могут потребовать правки.
+
+Что ещё умеет Maestro и куда это ложится:
+
+- **Android TV** — `pressKey: Remote Dpad Up/Down/Left/Right/Center`, то есть
+  TV-режим можно гонять на TV-AVD отдельным flow (не сделано);
+- **Web** — Maestro умеет браузеры (`-p web`, `--headless`, `--screen-size`),
+  но для web уже есть Playwright (252 unit + e2e), дублировать не планируем;
+- **Условия по платформе** (`runFlow: when: platform: iOS`) позволяют держать
+  различия в одном flow, когда они появятся (системные диалоги, back).
+
+Локально проверены на Android: `tabs`, `theme`, `video-detail`,
+`video-player` (2026-12-10). Остальные flow требуют подготовленных данных
+(аудио, коллекции, загрузка, корзина).
 
 ## Ручной харнес через `android_*` (fallback)
 

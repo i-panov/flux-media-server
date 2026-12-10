@@ -135,9 +135,12 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
   `scripts/maestro-e2e.sh` выставляет `MAESTRO_OPTS=-Duser.home=<repo>/.maestro-home`
   (в `~` бывает read-only). APK для flow собирается с
   `EXPO_PUBLIC_API_BASE=http://10.0.2.2:8080/api`, иначе после clearState
-  открывается пустой `/server`. Локально проверен `tabs.yaml` (2026-12-10).
-  CI `.github/workflows/mobile-e2e.yml` — ручной (`workflow_dispatch`, KVM
-  + эмулятор), в push/PR не входит. CI `shared-mobile` проверяет
+  открывается пустой `/server`. Локально проверены на Android: `tabs`,
+  `theme`, `video-detail`, `video-player` (2026-12-10). Flow платформонезависимы; для iOS-симулятора
+  `PLATFORM=ios` и `SERVER_URL=http://localhost:8080/api`.
+  CI `.github/workflows/mobile-e2e.yml` — ручные job'ы: `maestro-android`
+  (эмулятор+Metro) и `maestro-ios` (experimental, macOS, input `ios`; на
+  раннере не проверялся). В push/PR не входят. CI `shared-mobile` проверяет
   `expo install --check` и `expo config --type introspect`.
 - Dogfood-APK (arm64, ~41 МБ вместо ~92 МБ universal):
   `EXPO_PUBLIC_API_BASE=<url> ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a ./gradlew assembleRelease`
@@ -213,8 +216,8 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
 - `src/theme/` — токены и `ThemeProvider`; `src/i18n/` — ru/en.
 - `src/components/` — общие экраны, карточки, диалоги, состояния.
 - `.maestro/` — 18 UI-flow (корень репозитория); запуск `make mobile-maestro`
-  (локально прогнан `tabs.yaml`), `.github/workflows/mobile-e2e.yml` —
-  ручной Android-прогон в CI.
+  (локально прогнаны tabs/theme/video-detail/video-player),
+  `.github/workflows/mobile-e2e.yml` — ручные Android- и iOS-прогоны в CI.
 
 ### Shared (`packages/shared/src/`)
 

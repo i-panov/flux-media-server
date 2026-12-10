@@ -18,6 +18,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVER_URL="${SERVER_URL:-http://10.0.2.2:8080/api}"
 MAESTRO="${MAESTRO:-maestro}"
+# Пусто — автоопределение по подключённому устройству; ios/android — явно.
+PLATFORM="${PLATFORM:-}"
 
 # ~/.maestro в песочнице/на CI может быть read-only: зависимости CLI живут
 # в workspace-каталоге (gitignored) и переживают запуски.
@@ -38,4 +40,8 @@ fi
 
 echo "SERVER_URL=$SERVER_URL"
 echo "flows: ${FLOWS[*]}"
-"$MAESTRO" test -e SERVER_URL="$SERVER_URL" "${FLOWS[@]}"
+if [ -n "$PLATFORM" ]; then
+	"$MAESTRO" test -p "$PLATFORM" -e SERVER_URL="$SERVER_URL" "${FLOWS[@]}"
+else
+	"$MAESTRO" test -e SERVER_URL="$SERVER_URL" "${FLOWS[@]}"
+fi
