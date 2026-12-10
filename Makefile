@@ -1,4 +1,4 @@
-.PHONY: help backend-lint backend-lint-install backend-vulncheck deslop deslop-install semgrep semgrep-deep analyze codeql codeql-analyze backend-build backend-run backend-test web-dev web-build web-lint web-test mobile-check mobile-export docker-build docker-up
+.PHONY: help backend-lint backend-lint-install backend-vulncheck deslop deslop-install semgrep semgrep-deep analyze codeql codeql-analyze backend-build backend-run backend-test web-dev web-build web-lint web-test mobile-check mobile-export mobile-maestro docker-build docker-up
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -36,6 +36,9 @@ mobile-check: ## Typecheck and lint mobile
 
 mobile-export: ## Smoke-build Android JS bundle
 	cd mobile && npx expo export --platform android --output-dir dist
+
+mobile-maestro: ## Run Maestro E2E flows (FLOWS=".maestro/x.yaml ..."; backend+APK required)
+	./scripts/maestro-e2e.sh $(FLOWS)
 
 docker-build: ## Build Docker image
 	cd $(BACKEND_DIR) && docker compose build

@@ -59,7 +59,6 @@ env:
 #    на /login, потому что токены старого origin удаляются.
 - tapOn:
     id: "server-url"
-- eraseText: 100
 - inputText: ${SENTINEL_URL}
 - hideKeyboard
 - tapOn:
@@ -70,13 +69,22 @@ env:
     timeout: 20000
 
 # 3. Второй save: реальный адрес, changed относительно sentinel.
+#    Вместо eraseText — перезапуск с clearState: eraseText чистит только
+#    влево от курсора, и остаток старого адреса склеивался с новым
+#    («.../apintinel/api»). После clearState поле пустое, ENV-адрес снова
+#    даёт /login, а сохранённый sentinel стёрт.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "login-email"
+    timeout: 20000
 - tapOn:
     id: "login-open-server"
 - assertVisible:
     id: "server-screen"
 - tapOn:
     id: "server-url"
-- eraseText: 100
 - inputText: ${SERVER_URL}
 - hideKeyboard
 - tapOn:

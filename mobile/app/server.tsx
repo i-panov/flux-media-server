@@ -212,6 +212,10 @@ export default function ServerScreen() {
 			</Text>
 			<TextInput
 				testID="server-url"
+				// Адрес меняют целиком, а не посимвольно: тап выделяет
+				// текущее значение, чтобы ввод заменял его (и Maestro-флоу
+				// не зависел от позиции курсора).
+				selectTextOnFocus
 				style={[
 					styles.input,
 					{

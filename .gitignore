@@ -48,3 +48,6 @@ mobile/.artifacts/
 # AGENTS.md игнорируется глобально (~/.gitignore), но в этом проекте должен версионироваться.
 # Глобальный файл не трогаем: negation в репозиторном .gitignore перекрывает core.excludesFile.
 !AGENTS.md
+
+# Maestro CLI (домашний каталог с зависимостями, перенаправлен из read-only ~)
+.maestro-home/

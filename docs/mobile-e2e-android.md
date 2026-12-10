@@ -1,17 +1,37 @@
-# Mobile E2E (Android) — чек-лист smoke и харнес через android_*-инструменты
+# Mobile E2E на Android
 
-Ветка: `feat/phase-5-hygiene`. Backend: `1.0.40` (`GET /api/health`).
-Дата прогона: 2026-12-08. Эмулятор: `emulator-5556`
-(`sdk_gphone64_x86_64`, Android API уровня эмулятора по умолчанию).
-План харнеса: `docs/plans/2026-12-07-phase-5-hygiene.md`, раздел Task 5.17.
+## Maestro (основной путь)
 
-> Статус прогона 2026-12-08: **DONE_WITH_CONCERNS**.
-> Backend-часть харнеса — зелёная. Device-часть — **BLOCKED**:
-> установленный APK собран только под `arm64-v8a`, на x86_64-эмуляторе
-> приложение падает в `onCreate` (SoLoader: `couldn't find DSO to load:
-> libreactnative.so`). Причина — несовместимость ABI (в APK отсутствует
-> `lib/x86_64`), зафиксирована логом краша, а не предположением
-> (подробности и путь разблокировки — §4).
+Maestro CLI — основной инструмент UI-регрессий: 18 flow в `.maestro/`
+(`tabs`, `theme`, `video-player`, `audio-queue`, `search`, `trash`,
+`upload`, `downloads` и др.).
+
+```bash
+# 1. Backend стенда: debug OTP, порт 8080, доступен с эмулятора.
+# 2. APK установлен (для эмулятора — x86_64 release/debug).
+# 3. Запуск:
+make mobile-maestro                 # tabs + theme
+make mobile-maestro FLOWS=.maestro/search.yaml   # отдельный flow
+# либо напрямую:
+SERVER_URL=http://10.0.2.2:8080/api ./scripts/maestro-e2e.sh .maestro/tabs.yaml
+```
+
+Особенности окружения:
+
+- `~/.maestro` может быть read-only — скрипт выставляет
+  `MAESTRO_OPTS=-Duser.home=<repo>/.maestro-home` (каталог gitignored), иначе
+  CLI падает на распаковке зависимостей;
+- APK для flow собирается с `EXPO_PUBLIC_API_BASE=http://10.0.2.2:8080/api`,
+  чтобы после `clearState` приложение стартовало сконфигурированным и
+  показывало `/login` (иначе открывается пустой `/server`);
+- медиа-зависимые flow требуют подготовленной библиотеки: сканер выключен,
+  файлы кладутся в каталоги `media.*_path` до старта backend.
+
+Статус: локально проверены `tabs.yaml` (2026-12-10) на `emulator-5556`;
+CI-workflow `.github/workflows/mobile-e2e.yml` остаётся ручным
+(`workflow_dispatch`, нужен KVM/эмулятор).
+
+## Ручной харнес через `android_*` (fallback)
 
 ## 1. Подготовка стенда
 

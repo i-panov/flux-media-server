@@ -1,11 +1,11 @@
 ---
 title: mod-mobile — Expo-клиент
 category: Modules
-summary: Mobile на Expo + expo-router: маршруты app/, SecureStore-сессия, AuthGate, offline-скачивания, плеер и очередь, 18 Maestro-flow без прогонов
+summary: Mobile на Expo + expo-router: маршруты app/, SecureStore-сессия, AuthGate, offline-скачивания, плеер и очередь, 18 Maestro-flow (tabs и theme прогнаны локально)
 tags: [module, mobile, expo, react-native, secure-store]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # mod-mobile — Expo-клиент
@@ -43,7 +43,7 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 
 ## Не проверено (важно)
 
-18 Maestro-flow лежат в корневом `.maestro/`, но **ни разу не прогонялись**; ручной Android e2e-workflow `.github/workflows/mobile-e2e.yml` тоже не запускался и доступен только через `workflow_dispatch`, в push/PR не входит.[^18] Background audio, PiP и offline подтверждены только кодом и unit-тестами — не устройством.[^19]
+18 Maestro-flow лежат в корневом `.maestro/`; локально на эмуляторе прогнаны `tabs.yaml` и `theme.yaml` (2026-12-10, `make mobile-maestro`), медиа-зависимые flow требуют подготовленной библиотеки. Ручной Android e2e-workflow `.github/workflows/mobile-e2e.yml` в push/PR не входит (`workflow_dispatch`).[^18] Background audio, PiP и offline подтверждены только кодом и unit-тестами — не устройством.[^19]
 
 ## Appearances in Sources
 

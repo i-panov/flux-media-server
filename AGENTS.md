@@ -129,11 +129,16 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
   переключатель asc/desc и отдельные пустые состояния.
 - Maestro: 18 flow в корневом `.maestro/` (tabs, theme, video, audio, lyrics,
   artists, favorites, search, trash, upload, metadata, downloads и др.).
-  Прогонов не было: ручной workflow `.github/workflows/mobile-e2e.yml`
-  поднимает Android emulator и backend, но, по комментарию внутри файла,
-  ещё не запускался; в push/PR не входит (`workflow_dispatch`).
-  CI `shared-mobile` проверяет `expo install --check` и
-  `expo config --type introspect`.
+  Запуск — `make mobile-maestro` (tabs+theme) или
+  `make mobile-maestro FLOWS=".maestro/search.yaml"`; нужны поднятый backend
+  с debug OTP, установленный APK и включённый эмулятор/устройство. Скрипт
+  `scripts/maestro-e2e.sh` выставляет `MAESTRO_OPTS=-Duser.home=<repo>/.maestro-home`
+  (в `~` бывает read-only). APK для flow собирается с
+  `EXPO_PUBLIC_API_BASE=http://10.0.2.2:8080/api`, иначе после clearState
+  открывается пустой `/server`. Локально проверен `tabs.yaml` (2026-12-10).
+  CI `.github/workflows/mobile-e2e.yml` — ручной (`workflow_dispatch`, KVM
+  + эмулятор), в push/PR не входит. CI `shared-mobile` проверяет
+  `expo install --check` и `expo config --type introspect`.
 - Dogfood-APK (arm64, ~41 МБ вместо ~92 МБ universal):
   `EXPO_PUBLIC_API_BASE=<url> ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a ./gradlew assembleRelease`
   из `mobile/android` (JDK 17 + `local.properties` с SDK/NDK локально).
@@ -207,8 +212,9 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
   доменная логика и чистые хелперы.
 - `src/theme/` — токены и `ThemeProvider`; `src/i18n/` — ru/en.
 - `src/components/` — общие экраны, карточки, диалоги, состояния.
-- `.maestro/` — 18 UI-flow (корень репозитория), прогонов ещё не было;
-  `.github/workflows/mobile-e2e.yml` — ручной Android-прогон.
+- `.maestro/` — 18 UI-flow (корень репозитория); запуск `make mobile-maestro`
+  (локально прогнан `tabs.yaml`), `.github/workflows/mobile-e2e.yml` —
+  ручной Android-прогон в CI.
 
 ### Shared (`packages/shared/src/`)
 
