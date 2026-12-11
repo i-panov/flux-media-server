@@ -29,11 +29,11 @@ function sameOrigin(req) {
 }
 
 function parseCookies(req) {
-	const result = {};
+	const result = new Map();
 	for (const part of String(req.headers.cookie ?? "").split(";")) {
 		const index = part.indexOf("=");
 		if (index > 0) {
-			result[part.slice(0, index).trim()] = part.slice(index + 1).trim();
+			result.set(part.slice(0, index).trim(), part.slice(index + 1).trim());
 		}
 	}
 	return result;
@@ -41,7 +41,7 @@ function parseCookies(req) {
 
 function isAuthed(req) {
 	const cookies = parseCookies(req);
-	return issuedAccess.has(cookies.flux_access ?? "");
+	return issuedAccess.has(cookies.get("flux_access") ?? "");
 }
 
 function readBody(req) {
@@ -122,7 +122,7 @@ const server = createServer(async (req, res) => {
 
 	if (req.method === "GET" && url.pathname === "/api/auth/me") {
 		const cookies = parseCookies(req);
-		if (!issuedAccess.has(cookies.flux_access ?? "")) {
+		if (!issuedAccess.has(cookies.get("flux_access") ?? "")) {
 			json(res, 401, { error: "Unauthorized" });
 			return;
 		}
@@ -136,7 +136,7 @@ const server = createServer(async (req, res) => {
 			return;
 		}
 		const cookies = parseCookies(req);
-		const oldRefresh = cookies.flux_refresh ?? "";
+		const oldRefresh = cookies.get("flux_refresh") ?? "";
 		if (!issuedRefresh.has(oldRefresh)) {
 			json(res, 401, { error: "Invalid or expired refresh token" });
 			return;

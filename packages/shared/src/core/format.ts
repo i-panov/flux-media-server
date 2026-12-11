@@ -39,15 +39,28 @@ export function formatFileSize(bytes: number): string {
 	return `${rounded} ${units[unit]}`;
 }
 
-const SUB_LANG_SUFFIX_PATTERN = /\d+$/;
 const BCP47_TAG_PATTERN = /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$/;
+
+// /(\d+)$/ на длинном числовом хвосте даёт квадратичный бэктрекинг, а lang
+// приходит из метаданных файла — срезаем цифры вручную.
+function stripNumericSuffix(value: string): string {
+	let end = value.length;
+	while (end > 0) {
+		const code = value.charCodeAt(end - 1);
+		if (code < 48 /* "0" */ || code > 57 /* "9" */) {
+			break;
+		}
+		end -= 1;
+	}
+	return value.slice(0, end);
+}
 
 // Бэкенд дедуплицирует языки цифровым суффиксом (rus2, es-4192), а srclang —
 // BCP47-тег. Суффикс срезаем, только если остаток похож на тег: числовые
 // подтеги регионов и вариантов (es-419, en-001, de-1996) трогать нельзя,
 // иначе получится невалидный тег вроде "es-".
 export function splitSubLang(lang: string): { base: string; label: string } {
-	const base = lang.replace(SUB_LANG_SUFFIX_PATTERN, "");
+	const base = stripNumericSuffix(lang);
 	if (base === "" || base === lang || !BCP47_TAG_PATTERN.test(base)) {
 		return { base: lang, label: lang };
 	}
