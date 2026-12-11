@@ -1,48 +1,48 @@
 {
-  "private": true,
-  "name": "flux-media-server",
-  "version": "0.0.0",
-  "engines": {
-    "node": ">=22"
-  },
-  "scripts": {
-    "test": "npm run test -w @flux/shared && npm run test -w web && npm run test -w mobile",
-    "typecheck": "npm run typecheck -w @flux/shared && npm run typecheck -w web && npm run typecheck -w mobile",
-    "lint": "npm run lint -w @flux/shared && npm run lint -w web && npm run lint -w mobile"
-  },
-  "workspaces": [
-    "web",
-    "mobile",
-    "packages/shared"
-  ],
-  "devDependencies": {
-    "knip": "^6.55.0",
-    "react-native-gesture-handler": "3.3.0",
-    "react-native-reanimated": "4.7.1",
-    "react-native-worklets": "0.13.0"
-  },
-  "overrides": {
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "react-native": "npm:react-native-tvos@0.88.1-0",
-    "react-native-gesture-handler": "3.3.0",
-    "react-native-worklets": "0.13.0",
-    "react-native-reanimated": "4.7.1",
-    "ws": "^8.23.1",
-    "workbox-build": {
-      "glob": "14.0.6"
-    },
-    "@react-native-tvos/config-tv": {
-      "glob": "14.0.6"
-    },
-    "@expo/fingerprint": {
-      "minimatch": "11.0.12"
-    },
-    "get-uri": {
-      "basic-ftp": "6.2.6"
-    },
-    "estimo": {
-      "nanoid": "5.1.16"
-    }
-  }
+	"private": true,
+	"name": "flux-media-server",
+	"version": "0.0.0",
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"test": "npm run test -w @flux/shared && npm run test -w web && npm run test -w mobile",
+		"typecheck": "npm run typecheck -w @flux/shared && npm run typecheck -w web && npm run typecheck -w mobile",
+		"lint": "npm run lint -w @flux/shared && npm run lint -w web && npm run lint -w mobile"
+	},
+	"workspaces": [
+		"web",
+		"mobile",
+		"packages/shared"
+	],
+	"devDependencies": {
+		"knip": "^6.55.0",
+		"react-native-gesture-handler": "3.3.0",
+		"react-native-reanimated": "4.7.1",
+		"react-native-worklets": "0.13.0"
+	},
+	"overrides": {
+		"react": "19.3.0",
+		"react-dom": "19.3.0",
+		"react-native": "npm:react-native-tvos@0.88.1-0",
+		"react-native-gesture-handler": "3.3.0",
+		"react-native-worklets": "0.13.0",
+		"react-native-reanimated": "4.7.1",
+		"ws": "^8.23.1",
+		"estimo": {
+			"nanoid": "5.1.16"
+		},
+		"workbox-build": {
+			"glob": "14.0.6"
+		},
+		"@react-native-tvos/config-tv": {
+			"glob": "14.0.6"
+		},
+		"@expo/fingerprint": {
+			"minimatch": "11.0.12"
+		},
+		"get-uri": {
+			"basic-ftp": "6.2.6"
+		}
+	}
 }
