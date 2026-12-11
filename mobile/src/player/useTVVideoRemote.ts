@@ -2,8 +2,6 @@ import { useTVEventHandler } from "react-native";
 import { isTV } from "../tv/profile";
 import { tvRemoteAction } from "./tvRemoteAction";
 
-export type { TVRemoteAction } from "./tvRemoteAction";
-
 // D-pad/медиа-клавиши телевизора: play/pause и seek без фокуса на кнопках.
 export function useTVVideoRemote({
 	position,
