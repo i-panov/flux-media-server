@@ -115,7 +115,6 @@ jobs:
               host: ""
               port: 0
               username: ""
-              password: ""
               from: ""
               require_tls: false
           scanner:

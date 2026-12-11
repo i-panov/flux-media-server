@@ -8,16 +8,25 @@ export interface AuthSource {
 	headers: Record<string, string>;
 }
 
-const TRAILING_SLASHES = /\/+$/;
 const API_SUFFIX = /\/api\/?$/i;
 const HTTP_URL_START = /^https?:\/\//i;
 const LEADING_SLASHES = /^\/+/;
+
+// /\/+$/ уязвим к полиномиальному бэктрекингу на строке из слэшей, а baseUrl —
+// пользовательская настройка сервера; режем хвост вручную.
+function stripTrailingSlashes(value: string): string {
+	let end = value.length;
+	while (end > 0 && value.charCodeAt(end - 1) === 47 /* "/" */) {
+		end -= 1;
+	}
+	return value.slice(0, end);
+}
 
 // baseUrl приходит из настроек сервера и может быть с хвостовым слэшем,
 // а путь — без ведущего. Склеиваем ровно одним слэшем, чтобы не получить
 // `//media` (некоторые серверы и CDN трактуют такой путь иначе).
 function joinUrl(baseUrl: string, path: string): string {
-	const base = baseUrl.replace(TRAILING_SLASHES, "");
+	const base = stripTrailingSlashes(baseUrl);
 	const suffix = path.replace(LEADING_SLASHES, "");
 	return `${base}/${suffix}`;
 }

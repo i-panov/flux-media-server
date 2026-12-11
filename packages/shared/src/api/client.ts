@@ -49,14 +49,24 @@ const AUTH_PUBLIC_PATHS = [
 ];
 
 const PATH_QUERY_SPLIT = /[?#]/;
-const TRAILING_SLASHES = /\/+$/;
+
+// Регэксп /\/+$/ даёт полиномиальный бэктрекинг на строках из множества
+// слэшей, а path приходит из запроса — режем хвост вручную.
+function stripTrailingSlashes(value: string): string {
+	let end = value.length;
+	while (end > 0 && value.charCodeAt(end - 1) === 47 /* "/" */) {
+		end -= 1;
+	}
+	return value.slice(0, end);
+}
 
 // Путь с query/fragment или хвостовым слэшем — всё тот же эндпоинт:
 // сравниваем нормализованный pathname, иначе публичный вызов начнёт
 // пытаться обновить сессию.
 function isPublicAuthPath(path: string): boolean {
-	const pathname =
-		path.split(PATH_QUERY_SPLIT, 1)[0]?.replace(TRAILING_SLASHES, "") ?? "";
+	const pathname = stripTrailingSlashes(
+		path.split(PATH_QUERY_SPLIT, 1)[0] ?? "",
+	);
 	return AUTH_PUBLIC_PATHS.includes(pathname);
 }
 
