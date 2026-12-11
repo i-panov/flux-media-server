@@ -70,6 +70,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27'
+          check-latest: true
           cache: true
           cache-dependency-path: backend/go.sum
 
@@ -302,6 +303,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27'
+          check-latest: true
           cache: true
           cache-dependency-path: backend/go.sum
 
@@ -451,6 +453,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27'
+          check-latest: true
           cache: true
           cache-dependency-path: backend/go.sum
 
