@@ -28,6 +28,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27'
+          check-latest: true
           cache: true
           cache-dependency-path: backend/go.sum
       - name: Install system deps
@@ -145,6 +146,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27'
+          check-latest: true
           cache: true
           cache-dependency-path: backend/go.sum
       - uses: actions/setup-node@v7
