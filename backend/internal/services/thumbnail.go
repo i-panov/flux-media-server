@@ -296,7 +296,27 @@ func (s *ThumbnailService) extractEmbeddedArt(ctx context.Context, mediaID uint,
 	return final
 }
 
-// detectImageFormat определяет формат изображения по сигнатуре файла.
+// ImageExtBySignature определяет формат изображения по началу файла:
+// ".jpg", ".png", ".webp", ".gif" или "" для неизвестного/обрезанного
+// заголовка. Единственный определитель формата: им пользуются и загрузка
+// обложек в хендлере, и выбор расширения для файла превью.
+func ImageExtBySignature(head []byte) string {
+	switch {
+	case len(head) >= 3 && head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF:
+		return ".jpg"
+	case len(head) >= 8 && string(head[:8]) == "\x89PNG\r\n\x1a\n":
+		return ".png"
+	case len(head) >= 12 && string(head[:4]) == "RIFF" && string(head[8:12]) == "WEBP":
+		return ".webp"
+	case len(head) >= 6 && string(head[:3]) == "GIF" && head[3] == '8':
+		return ".gif"
+	default:
+		return ""
+	}
+}
+
+// detectImageFormat определяет формат файла превью по сигнатуре.
+// Неизвестное считается JPEG: это формат, в котором их генерирует ffmpeg.
 func detectImageFormat(path string) string {
 	// #nosec G304 -- путь превью строится из mediaID, не из запроса.
 	f, err := os.Open(path)
@@ -307,20 +327,10 @@ func detectImageFormat(path string) string {
 
 	head := make([]byte, 12)
 	n, _ := f.Read(head)
-	head = head[:n]
-
-	switch {
-	case len(head) >= 3 && head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF:
-		return ".jpg"
-	case len(head) >= 8 && string(head[0:8]) == "\x89PNG\r\n\x1a\n":
-		return ".png"
-	case len(head) >= 12 && string(head[0:4]) == "RIFF" && string(head[8:12]) == "WEBP":
-		return ".webp"
-	case len(head) >= 6 && string(head[0:3]) == "GIF" && (head[3] == '8'):
-		return ".gif"
-	default:
-		return ".jpg"
+	if ext := ImageExtBySignature(head[:n]); ext != "" {
+		return ext
 	}
+	return ".jpg"
 }
 
 // GenerateCoverFromFrame делает обложку из кадра видео: генерирует

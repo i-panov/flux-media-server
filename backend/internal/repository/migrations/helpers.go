@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"time"
+
+	"flux/internal/models"
 
 	"gorm.io/gorm"
 )
@@ -133,4 +136,31 @@ func dropUniqueIndexesOnColumn(db *gorm.DB, table, column string) error {
 		}
 	}
 	return nil
+}
+
+// runVersion выполняет body, если версия ещё не записана в schema_migrations,
+// и фиксирует её. Одна транзакция: обрыв внутри версии откатывается целиком,
+// повторный вызов — no-op. body возвращает nil и в том случае, когда делать
+// нечего (например, на свежей базе нет таблиц) — версия всё равно фиксируется.
+func runVersion(db *gorm.DB, version uint, body func(tx *gorm.DB) error) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.AutoMigrate(&models.SchemaMigration{}); err != nil {
+			return fmt.Errorf("create schema_migrations: %w", err)
+		}
+		var applied int64
+		if err := tx.Model(&models.SchemaMigration{}).
+			Where("version = ?", version).Count(&applied).Error; err != nil {
+			return fmt.Errorf("check schema version %d: %w", version, err)
+		}
+		if applied > 0 {
+			return nil
+		}
+		if err := body(tx); err != nil {
+			return err
+		}
+		return tx.Create(&models.SchemaMigration{
+			Version:   version,
+			AppliedAt: time.Now().UTC(),
+		}).Error
+	})
 }

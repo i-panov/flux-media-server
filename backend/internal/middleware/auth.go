@@ -1,10 +1,14 @@
 package middleware
 
 import (
+	"errors"
+	"log"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
+	"gorm.io/gorm"
 
+	"flux/internal/repository"
 	"flux/internal/response"
 	"flux/internal/services"
 )
@@ -36,21 +40,42 @@ func GetUserEmail(c *fiber.Ctx) (string, bool) {
 	return email, ok
 }
 
-func AuthMiddleware(jwtService services.JWTService) fiber.Handler {
+// TokenFromHeaders извлекает access-токен из заголовка Authorization
+// (схема Bearer) или из куки flux_access; заголовок в приоритете.
+// Единая точка разбора для AuthMiddleware и HeaderReceived в app — там
+// ещё нет fiber.Ctx, только сырые заголовки fasthttp.
+func TokenFromHeaders(authorization, cookieHeader string) (string, error) {
+	if authorization != "" {
+		parts := strings.SplitN(authorization, " ", 2)
+		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+			return "", errAuthorizationFormat
+		}
+		return parts[1], nil
+	}
+	// Заголовка нет — веб-клиент присылает access-токен в httpOnly-куке.
+	for _, part := range strings.Split(cookieHeader, ";") {
+		key, value, found := strings.Cut(strings.TrimSpace(part), "=")
+		if found && key == CookieAccessToken && value != "" {
+			return value, nil
+		}
+	}
+	return "", errTokenMissing
+}
+
+var (
+	errAuthorizationFormat = errors.New("invalid authorization header format")
+	errTokenMissing        = errors.New("missing authorization header")
+)
+
+// AuthMiddleware проверяет access-токен и что его владелец всё ещё
+// существует. Токен невозможно отозвать до истечения срока (дефолт —
+// час), поэтому без проверки владельца сессия удалённого пользователя
+// продолжала бы работать на всех маршрутах, кроме админских.
+func AuthMiddleware(jwtService services.JWTService, users repository.UserRepository) fiber.Handler {
 	return func(c *fiber.Ctx) error {
-		token := ""
-		if authHeader := c.Get("Authorization"); authHeader != "" {
-			parts := strings.SplitN(authHeader, " ", 2)
-			if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-				return response.Error(c, fiber.StatusUnauthorized, "Invalid authorization header format")
-			}
-			token = parts[1]
-		} else {
-			// Заголовка нет — веб-клиент присылает access-токен в httpOnly-куке.
-			token = c.Cookies(CookieAccessToken)
-			if token == "" {
-				return response.Error(c, fiber.StatusUnauthorized, "Missing authorization header")
-			}
+		token, err := TokenFromHeaders(c.Get("Authorization"), string(c.Request().Header.Peek(fiber.HeaderCookie)))
+		if err != nil {
+			return response.Error(c, fiber.StatusUnauthorized, err.Error())
 		}
 
 		claims, err := jwtService.ValidateToken(token)
@@ -58,8 +83,17 @@ func AuthMiddleware(jwtService services.JWTService) fiber.Handler {
 			return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired token")
 		}
 
-		c.Locals(LocalsUserID, claims.UserID)
-		c.Locals(LocalsUserEmail, claims.Email)
+		user, err := users.FindByID(c.UserContext(), claims.UserID)
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return response.Error(c, fiber.StatusUnauthorized, "Session is no longer valid")
+			}
+			log.Printf("Auth: find user %d: %v", claims.UserID, err)
+			return response.Error(c, fiber.StatusInternalServerError, "Internal server error")
+		}
+
+		c.Locals(LocalsUserID, user.ID)
+		c.Locals(LocalsUserEmail, user.Email)
 
 		return c.Next()
 	}

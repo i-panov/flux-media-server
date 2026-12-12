@@ -11,33 +11,45 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
+// watcherFlushMaxWait — предельный срок обработки пачки событий от
+// первого её события.
+const watcherFlushMaxWait = 10 * time.Second
+
 // WatcherService monitors library directories for new files using fsnotify.
 //
 // События обрабатываются инкрементально: watcher накапливает события за
-// debounce-окно в map (путь → последняя операция) и по истечении окна
-// передаёт пачку сканеру через HandleFSEvents. Полный ScanAll вызывается
-// только вручную (первичный скан при старте, консольный режим).
+// debounce-окно в map (путь → последняя операция) и передаёт пачку сканеру
+// через HandleFSEvents. Полный ScanAll вызывается только вручную
+// (первичный скан при старте, консольный режим).
 type WatcherService struct {
-	scanner     ScannerInterface
-	watcher     *fsnotify.Watcher
-	debounce    *time.Timer
-	debounceDur time.Duration
-	mu          sync.Mutex
-	pending     map[string]fsnotify.Op
-	ctx         context.Context
-	cancel      context.CancelFunc
-	isRunning   bool
+	scanner ScannerInterface
+	watcher *fsnotify.Watcher
+	// debounce срабатывает через debounceDur после ПОСЛЕДНЕГО события,
+	// flushBy — через debounceMaxWait после первого события пачки. Без
+	// второго таймера непрерывный поток событий (копирование большого
+	// каталога) всё время сдвигал debounce, и файлы не обрабатывались,
+	// пока поток не прервётся.
+	debounce        *time.Timer
+	flushBy         *time.Timer
+	debounceDur     time.Duration
+	debounceMaxWait time.Duration
+	mu              sync.Mutex
+	pending         map[string]fsnotify.Op
+	ctx             context.Context
+	cancel          context.CancelFunc
+	isRunning       bool
 }
 
 // NewWatcherService creates a new WatcherService.
 func NewWatcherService(scanner ScannerInterface) *WatcherService {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &WatcherService{
-		scanner:     scanner,
-		debounceDur: 2 * time.Second,
-		pending:     make(map[string]fsnotify.Op),
-		ctx:         ctx,
-		cancel:      cancel,
+		scanner:         scanner,
+		debounceDur:     2 * time.Second,
+		debounceMaxWait: watcherFlushMaxWait,
+		pending:         make(map[string]fsnotify.Op),
+		ctx:             ctx,
+		cancel:          cancel,
 	}
 }
 
@@ -49,10 +61,7 @@ func (w *WatcherService) StartWithPaths(paths []string) error {
 	w.mu.Lock()
 	if w.isRunning {
 		w.cancel()
-		if w.debounce != nil {
-			w.debounce.Stop()
-			w.debounce = nil
-		}
+		w.stopTimersLocked()
 		if w.watcher != nil {
 			if err := w.watcher.Close(); err != nil {
 				log.Printf("watcher: close: %v", err)
@@ -101,8 +110,11 @@ func (w *WatcherService) AddPath(root string) {
 			return err
 		}
 		if info.IsDir() {
-			_ = watcher.Add(path) // ignore errors for already-watched dirs
-			log.Printf("watcher: watching %s", path)
+			// Лимит inotify (ENOSPC) и отвалившийся каталог не должны
+			// выглядеть в логе как успешное наблюдение.
+			if addErr := watcher.Add(path); addErr != nil {
+				log.Printf("watcher: add %s: %v", path, addErr)
+			}
 		}
 		return nil
 	})
@@ -133,10 +145,7 @@ func (w *WatcherService) Stop() {
 	}
 	w.isRunning = false
 	w.cancel()
-	if w.debounce != nil {
-		w.debounce.Stop()
-		w.debounce = nil
-	}
+	w.stopTimersLocked()
 	watcher := w.watcher
 	w.mu.Unlock()
 	if watcher != nil {
@@ -192,31 +201,55 @@ func (w *WatcherService) handleEvent(ctx context.Context, watcher *fsnotify.Watc
 	w.scheduleFlush(ctx)
 }
 
-// scheduleFlush сбрасывает debounce-таймер: пачка событий уходит сканеру
-// через debounceDur после ПОСЛЕДНЕГО события (burst копирования файла
-// шлёт десятки Write — все сворачиваются в одну обработку).
+// scheduleFlush взводит таймеры обработки пачки: debounce — через
+// debounceDur после ПОСЛЕДНЕГО события (burst копирования файла шлёт
+// десятки Write — все сворачиваются в одну обработку), flushBy — не позже
+// debounceMaxWait после первого события пачки.
 func (w *WatcherService) scheduleFlush(ctx context.Context) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
+	if w.flushBy == nil {
+		w.flushBy = time.AfterFunc(w.debounceMaxWait, func() { w.flush(ctx) })
+	}
 	if w.debounce != nil {
 		w.debounce.Stop()
 	}
-
-	w.debounce = time.AfterFunc(w.debounceDur, func() {
-		events := w.takePending()
-		if len(events) == 0 {
-			return
-		}
-		w.scanner.HandleFSEvents(ctx, events)
-	})
+	w.debounce = time.AfterFunc(w.debounceDur, func() { w.flush(ctx) })
 }
 
-// takePending снимает снапшот накопленных событий и очищивает буфер.
-func (w *WatcherService) takePending() []FSEvent {
+// flush передаёт накопленные события сканеру. Общий обработчик обоих
+// таймеров: сработавший один останавливает второй.
+func (w *WatcherService) flush(ctx context.Context) {
+	// Таймер прошлого запуска мог сработать уже после рестарта: события
+	// нового запуска с отменённым контекстом не забираем.
+	if ctx.Err() != nil {
+		return
+	}
 	w.mu.Lock()
-	defer w.mu.Unlock()
+	w.stopTimersLocked()
+	events := w.takePendingLocked()
+	w.mu.Unlock()
+	if len(events) == 0 {
+		return
+	}
+	w.scanner.HandleFSEvents(ctx, events)
+}
 
+// stopTimersLocked останавливает оба таймера. Вызывается под w.mu.
+func (w *WatcherService) stopTimersLocked() {
+	for _, timer := range []*time.Timer{w.debounce, w.flushBy} {
+		if timer != nil {
+			timer.Stop()
+		}
+	}
+	w.debounce = nil
+	w.flushBy = nil
+}
+
+// takePendingLocked снимает снапшот накопленных событий и очищивает буфер.
+// Вызывается под w.mu.
+func (w *WatcherService) takePendingLocked() []FSEvent {
 	events := make([]FSEvent, 0, len(w.pending))
 	for path, op := range w.pending {
 		events = append(events, FSEvent{Path: path, Op: op})

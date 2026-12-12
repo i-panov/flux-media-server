@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"flux/internal/models"
 
@@ -22,19 +21,7 @@ import (
 // а createNewMedia считает файл новым и упирается в дедуп по хэшу.
 // Миграция идемпотентна: абсолютные пути не трогаем.
 func RunV14(db *gorm.DB, contentRoots []string) error {
-	const schemaVersion = 14
-	return db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.AutoMigrate(&models.SchemaMigration{}); err != nil {
-			return fmt.Errorf("create schema_migrations: %w", err)
-		}
-		var applied int64
-		if err := tx.Model(&models.SchemaMigration{}).
-			Where("version = ?", schemaVersion).Count(&applied).Error; err != nil {
-			return fmt.Errorf("check schema version 14: %w", err)
-		}
-		if applied > 0 {
-			return nil
-		}
+	return runVersion(db, 14, func(tx *gorm.DB) error {
 		targets := []struct {
 			table  string
 			column string
@@ -50,10 +37,7 @@ func RunV14(db *gorm.DB, contentRoots []string) error {
 				return fmt.Errorf("normalize %s.%s: %w", target.table, target.column, err)
 			}
 		}
-		return tx.Create(&models.SchemaMigration{
-			Version:   schemaVersion,
-			AppliedAt: time.Now().UTC(),
-		}).Error
+		return nil
 	})
 }
 

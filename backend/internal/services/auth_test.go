@@ -92,6 +92,17 @@ func TestOTPStoreOverwriteSameAddress(t *testing.T) {
 	assert.Len(t, code, 6)
 }
 
+// Пустой код — некорректный запрос, а не попытка подбора: действующий код
+// не должен сгорать, иначе любой отменял чужой вход, зная только email.
+func TestOTPStoreVerifyEmptyCodeKeepsPendingCode(t *testing.T) {
+	store := newTestOTPStore(t, 5*time.Minute, 6, 10000)
+	code, err := store.Generate("test@example.com")
+	assert.NoError(t, err)
+
+	assert.False(t, store.Verify("test@example.com", ""))
+	assert.True(t, store.Verify("test@example.com", code), "действующий код должен остаться")
+}
+
 func TestOTPStoreRemove(t *testing.T) {
 	store := newTestOTPStore(t, 5*time.Minute, 6, 10000)
 	code, err := store.Generate("test@example.com")

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"testing"
 	"time"
 
@@ -60,6 +61,41 @@ func TestDeviceAuthRejectsExpiredAndPendingConsume(t *testing.T) {
 	require.ErrorIs(t, err, ErrDeviceCodeInvalid)
 	_, err = store.Consume(ctx, store.HashCode("expired-device"))
 	require.ErrorIs(t, err, ErrDeviceCodeConsumed)
+}
+
+// Список устройств строится по refresh_tokens, поэтому consumed/denied
+// записи после истечения срока никому не нужны. Раньше удалялись только
+// pending/approved: таблица росла с каждым входом через TV/QR.
+func TestDeviceAuthDeleteExpiredRemovesFinishedRecords(t *testing.T) {
+	db := setupCatalogDB(t)
+	store := NewDeviceAuthRepository(db, testPepper)
+	ctx := context.Background()
+	past, future := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
+	records := []struct {
+		status  string
+		expires time.Time
+	}{
+		{models.DeviceAuthPending, past},
+		{models.DeviceAuthApproved, past},
+		{models.DeviceAuthConsumed, past},
+		{models.DeviceAuthDenied, past},
+		{models.DeviceAuthPending, future},
+		{models.DeviceAuthConsumed, future},
+	}
+	for i, record := range records {
+		created, err := store.Create(ctx, fmt.Sprintf("device-%d", i), fmt.Sprintf("user-%d", i),
+			"tv", "TV", "tv", record.expires, 3)
+		require.NoError(t, err)
+		require.NoError(t, db.Model(created).Update("status", record.status).Error)
+	}
+
+	require.NoError(t, store.DeleteExpired(ctx))
+
+	var remaining []models.DeviceAuth
+	require.NoError(t, db.Order("id").Find(&remaining).Error)
+	require.Len(t, remaining, 2, "должны остаться только неистёкшие записи")
+	require.Equal(t, models.DeviceAuthPending, remaining[0].Status)
+	require.Equal(t, models.DeviceAuthConsumed, remaining[1].Status)
 }
 
 func TestHashDeviceCodeWithPepper(t *testing.T) {

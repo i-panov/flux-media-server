@@ -2,6 +2,7 @@ package response
 
 import (
 	"encoding/json"
+	"io"
 	"net/http/httptest"
 	"testing"
 
@@ -76,6 +77,36 @@ func TestClampPage(t *testing.T) {
 	limit, offset = ClampPage(1000, 10, 20)
 	assert.Equal(t, MaxPageSize, limit)
 	assert.Equal(t, 10, offset)
+}
+
+// ClampPageMax — ClampPage со своим потолком: список корзины отдаёт страницы
+// больше MaxPageSize, остальные списки остаются на общем потолке.
+func TestClampPageMax(t *testing.T) {
+	limit, offset := ClampPageMax(0, -3, 1000, 1000)
+	assert.Equal(t, 1000, limit)
+	assert.Equal(t, 0, offset)
+
+	limit, _ = ClampPageMax(5000, 0, 50, 1000)
+	assert.Equal(t, 1000, limit)
+
+	limit, _ = ClampPageMax(10, 0, 50, 1000)
+	assert.Equal(t, 10, limit)
+}
+
+// Пустая выборка из БД приходит nil-срезом: клиентские схемы ждут массив,
+// а не null.
+func TestPaginatedNilItemsIsEmptyArray(t *testing.T) {
+	app := fiber.New()
+	app.Get("/test", func(c *fiber.Ctx) error {
+		return Paginated(c, []int(nil), 0, 50, 0)
+	})
+
+	resp, err := app.Test(httptest.NewRequest("GET", "/test", nil))
+	require.NoError(t, err)
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	resp.Body.Close()
+	assert.Contains(t, string(body), `"items":[]`)
 }
 
 func TestPaginated(t *testing.T) {

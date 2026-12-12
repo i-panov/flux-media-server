@@ -43,9 +43,18 @@ func NewTrashHandler(
 	}
 }
 
+// trashListMaxLimit — потолок одной страницы корзины и размер страницы
+// по умолчанию. Раньше список отдавался целиком: после массового удаления
+// один запрос возвращал всю корзину.
+const trashListMaxLimit = 1000
+
 type TrashListResponse struct {
 	Collections []models.Collection `json:"collections"`
 	Media       []models.Media      `json:"media"`
+	// Счётчики — по всей корзине, а не по странице: клиенту они нужны,
+	// чтобы понять, что список обрезан.
+	MediaTotal       int64 `json:"media_total"`
+	CollectionsTotal int64 `json:"collections_total"`
 }
 
 // List отдаёт корзину плоским списком (вложенности внутри нет).
@@ -55,8 +64,14 @@ func (h *TrashHandler) List(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnauthorized, "Unauthorized")
 	}
 
+	// limit/offset — как в остальных списках; некорректные значения дают
+	// страницу по умолчанию (последние trashListMaxLimit удалений).
+	limit, offset := response.ClampPageMax(
+		c.QueryInt("limit", trashListMaxLimit), c.QueryInt("offset", 0),
+		trashListMaxLimit, trashListMaxLimit)
+
 	ctx := c.UserContext()
-	cols, err := h.colRepo.TrashedCollections(ctx, userID, 0, 0)
+	cols, err := h.colRepo.TrashedCollections(ctx, userID, limit, offset)
 	if err != nil {
 		log.Printf("Trash list collections: %v", err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch trash")
@@ -64,7 +79,7 @@ func (h *TrashHandler) List(c *fiber.Ctx) error {
 	if cols == nil {
 		cols = []models.Collection{}
 	}
-	media, err := h.mediaRepo.TrashedMedia(ctx, 0, 0)
+	media, err := h.mediaRepo.TrashedMedia(ctx, limit, offset)
 	if err != nil {
 		log.Printf("Trash list media: %v", err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch trash")
@@ -72,8 +87,23 @@ func (h *TrashHandler) List(c *fiber.Ctx) error {
 	if media == nil {
 		media = []models.Media{}
 	}
+	// Счётчики — по всей корзине: по ним клиент видит, что страница
+	// обрезана, и строит пагинацию.
+	mediaTotal, err := h.mediaRepo.CountTrashed(ctx)
+	if err != nil {
+		log.Printf("Trash list media total: %v", err)
+		return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch trash")
+	}
+	collectionsTotal, err := h.colRepo.CountTrashed(ctx, userID)
+	if err != nil {
+		log.Printf("Trash list collections total: %v", err)
+		return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch trash")
+	}
 
-	return response.OK(c, TrashListResponse{Collections: cols, Media: media})
+	return response.OK(c, TrashListResponse{
+		Collections: cols, Media: media,
+		MediaTotal: mediaTotal, CollectionsTotal: collectionsTotal,
+	})
 }
 
 // RestoreMedia возвращает медиа из корзины. Файл всё время лежал

@@ -3,11 +3,13 @@ package handlers
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/stretchr/testify/assert"
@@ -59,6 +61,67 @@ func setupTrashTestApp(t *testing.T) (*fiber.App, string, *gorm.DB) {
 	app.Delete("/api/trash/collections/:id", trash.PurgeCollection)
 
 	return app, libraryPath, db
+}
+
+// Список корзины отдавался целиком: после массового удаления один запрос
+// возвращал всю корзину. Теперь — страницами, со счётчиками по всей корзине.
+func TestTrash_ListPaginatedWithTotals(t *testing.T) {
+	app, libraryPath, db := setupTrashTestApp(t)
+	mediaRepo := repository.NewMediaRepository(db)
+	ctx := context.Background()
+	for i := 1; i <= 5; i++ {
+		require.NoError(t, mediaRepo.Create(ctx, &models.Media{
+			Title:    fmt.Sprintf("Film %d", i),
+			Type:     models.MediaTypeVideo,
+			FilePath: filepath.Join(libraryPath, fmt.Sprintf("film-%d.mkv", i)),
+		}))
+		require.NoError(t, mediaRepo.Delete(ctx, uint(i)))
+	}
+
+	list := func(query string) TrashListResponse {
+		resp, err := app.Test(httptest.NewRequest("GET", "/api/trash"+query, nil))
+		require.NoError(t, err)
+		require.Equal(t, fiber.StatusOK, resp.StatusCode)
+		var trash TrashListResponse
+		decodeDataResp(t, resp, &trash)
+		return trash
+	}
+
+	page := list("?limit=2&offset=1")
+	assert.Len(t, page.Media, 2)
+	assert.Equal(t, int64(5), page.MediaTotal, "счётчик — по всей корзине, а не по странице")
+	assert.Equal(t, int64(0), page.CollectionsTotal)
+
+	// limit выше потолка обрезается, а не снимает ограничение.
+	assert.LessOrEqual(t, len(list("?limit=100000").Media), trashListMaxLimit)
+
+	// Некорректные limit/offset — не ошибка, а страница по умолчанию: так же,
+	// как в остальных списках (response.ClampPage).
+	fallback := list("?limit=abc&offset=-1")
+	assert.Len(t, fallback.Media, 5)
+}
+
+// Без limit клиент без пагинации получает не всю корзину, а не больше
+// потолка последних удалений.
+func TestTrash_ListDefaultIsCapped(t *testing.T) {
+	app, _, db := setupTrashTestApp(t)
+	rows := make([]models.Media, 0, trashListMaxLimit+5)
+	deleted := gorm.DeletedAt{Time: time.Now().UTC(), Valid: true}
+	for i := 0; i < trashListMaxLimit+5; i++ {
+		rows = append(rows, models.Media{
+			Title: "Track", Type: models.MediaTypeAudio,
+			FilePath: fmt.Sprintf("/lib/%d.mp3", i), DeletedAt: deleted,
+		})
+	}
+	require.NoError(t, db.CreateInBatches(rows, 200).Error)
+
+	resp, err := app.Test(httptest.NewRequest("GET", "/api/trash", nil))
+	require.NoError(t, err)
+	require.Equal(t, fiber.StatusOK, resp.StatusCode)
+	var trash TrashListResponse
+	decodeDataResp(t, resp, &trash)
+	assert.Len(t, trash.Media, trashListMaxLimit)
+	assert.Equal(t, int64(trashListMaxLimit+5), trash.MediaTotal)
 }
 
 func TestTrash_FullCycle(t *testing.T) {

@@ -17,37 +17,8 @@ func NewStreamerService(cfg *config.Config) *StreamerService {
 }
 
 func (s *StreamerService) IsPathAllowed(ctx context.Context, filePath string) (bool, error) {
-	absPath, err := filepath.Abs(filePath)
-	if err != nil {
-		return false, err
-	}
-
-	// Resolve symlinks to prevent traversal via symlinks
-	resolvedPath, err := filepath.EvalSymlinks(absPath)
-	if err != nil {
-		// File might not exist yet; fall back to abs path
-		resolvedPath = absPath
-	}
-
-	for _, mp := range s.mediaPaths {
-		if mp.Path == "" {
-			continue
-		}
-		absLibPath, err := filepath.Abs(mp.Path)
-		if err != nil {
-			continue
-		}
-		// Also resolve symlinks for media path
-		resolvedLibPath, err := filepath.EvalSymlinks(absLibPath)
-		if err != nil {
-			resolvedLibPath = absLibPath
-		}
-		if strings.HasPrefix(resolvedPath, resolvedLibPath+string(filepath.Separator)) || resolvedPath == resolvedLibPath {
-			return true, nil
-		}
-	}
-
-	return false, nil
+	allowed, _, err := s.resolveAllowedPath(ctx, filePath)
+	return allowed, err
 }
 
 // ResolveStreamPath проверяет filePath на принадлежность зарегистрированным

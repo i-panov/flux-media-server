@@ -37,6 +37,12 @@ type ImportService struct {
 
 	mu      sync.Mutex
 	running map[uint]context.CancelFunc
+	// stopped защищает от Start после Stop: wg.Add параллельно с wg.Wait
+	// недопустим. Читается и пишется под mu.
+	stopped bool
+	// wg дожидается горутин заданий: Shutdown не должен закрывать БД, пока
+	// run пишет статусы серий.
+	wg sync.WaitGroup
 	// createMu сериализует find-or-create сериала: уникального индекса на
 	// название нет, параллельные импорты одного сериала иначе создают два.
 	createMu sync.Mutex
@@ -50,6 +56,14 @@ func NewImportService(loader *MediaLoader, works *repository.WorkStore, imports 
 }
 
 func (s *ImportService) Start(req ImportRequest) (*models.ImportJob, error) {
+	// Проверяем до Create: иначе после Stop осталась бы queued-строка,
+	// которую некому обработать.
+	s.mu.Lock()
+	stopped := s.stopped
+	s.mu.Unlock()
+	if stopped {
+		return nil, errBackgroundStopped
+	}
 	episodes := make([]models.ImportEpisode, 0, len(req.Episodes))
 	for _, selection := range req.Episodes {
 		episodes = append(episodes, models.ImportEpisode{
@@ -69,10 +83,39 @@ func (s *ImportService) Start(req ImportRequest) (*models.ImportJob, error) {
 	// Верхний предел: зависший media-loader не должен держать задачу вечно.
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
 	s.mu.Lock()
+	if s.stopped {
+		// Stop прошёл, пока создавалась строка: она уже в БД, закрываем её.
+		s.mu.Unlock()
+		cancel()
+		s.abort(job.ID, errBackgroundStopped.Error())
+		return nil, errBackgroundStopped
+	}
 	s.running[job.ID] = cancel
+	s.wg.Add(1)
 	s.mu.Unlock()
-	go s.run(ctx, job, req, episodes)
+	go func() {
+		defer s.wg.Done()
+		defer cancel()
+		s.run(ctx, job, req, episodes)
+	}()
 	return job, nil
+}
+
+// Stop отменяет все идущие импорты и ждёт их горутины: Shutdown не должен
+// закрывать БД, пока run пишет статусы серий. Незавершённые задания после
+// рестарта закроет RecoverStale.
+func (s *ImportService) Stop() {
+	s.mu.Lock()
+	s.stopped = true
+	cancels := make([]context.CancelFunc, 0, len(s.running))
+	for _, cancel := range s.running {
+		cancels = append(cancels, cancel)
+	}
+	s.mu.Unlock()
+	for _, cancel := range cancels {
+		cancel()
+	}
+	s.wg.Wait()
 }
 
 // RecoverStale помечает незавершённые задания ошибкой после рестарта:
@@ -126,6 +169,9 @@ func (s *ImportService) run(ctx context.Context, job *models.ImportJob, req Impo
 		delete(s.running, job.ID)
 		s.mu.Unlock()
 	}()
+	// Паника в фоне роняла весь сервер, а импорт оставался в downloading:
+	// UI опрашивал бы его бесконечно.
+	defer recoverPanic("import", func(any) { s.abort(job.ID, errBackgroundPanic.Error()) })()
 	_ = s.imports.Update(ctx, job.ID, map[string]any{
 		"status": models.ImportDownloading, "stage": "downloading",
 	})
@@ -216,33 +262,6 @@ func (s *ImportService) run(ctx context.Context, job *models.ImportJob, req Impo
 		return nil
 	}
 
-	markRemaining := func(message string) (int, int) {
-		// Статусы в срезе не обновляются, поэтому перечитываем из БД:
-		// иначе уже готовые серии затёрлись бы ошибкой.
-		_, current, err := s.imports.Get(context.Background(), job.ID)
-		if err != nil {
-			return 0, 0
-		}
-		doneCount, failedCount := 0, 0
-		for i := range current {
-			switch current[i].Status {
-			case models.ImportEpisodeQueued:
-				_ = s.imports.UpdateEpisode(context.Background(), current[i].ID, map[string]any{
-					"status": models.ImportEpisodeError, "error": message,
-				})
-				failedCount++
-			case models.ImportEpisodeDone:
-				doneCount++
-			case models.ImportEpisodeError:
-				failedCount++
-			}
-		}
-		_ = s.imports.Update(context.Background(), job.ID, map[string]any{
-			"episodes_done": doneCount, "episodes_error": failedCount,
-		})
-		return doneCount, failedCount
-	}
-
 	err := s.loader.RunCollection(ctx, MediaLoaderRequest{
 		URL: req.URL, Format: req.Format, Quality: req.Quality,
 	}, req.Scope, func(stage string, percent float64) {
@@ -252,24 +271,18 @@ func (s *ImportService) run(ctx context.Context, job *models.ImportJob, req Impo
 	}, attach)
 	if err != nil {
 		log.Printf("import %d: %v", job.ID, err)
-		markRemaining(err.Error())
 		// Счётчики уже записаны markRemaining по фактическим статусам.
-		_ = s.imports.Update(context.Background(), job.ID, map[string]any{
-			"status": models.ImportError, "error": err.Error(),
-		})
+		s.abort(job.ID, err.Error())
 		return
 	}
 	if ctx.Err() != nil {
-		markRemaining("cancelled")
-		_ = s.imports.Update(context.Background(), job.ID, map[string]any{
-			"status": models.ImportError, "error": "cancelled",
-		})
+		s.abort(job.ID, "cancelled")
 		return
 	}
 	// Серии, которых не оказалось в манифесте media-loader, не должны
 	// остаться в queued навсегда: закрываем их ошибкой. Счётчики и статус
 	// считаем ПОСЛЕ этого — иначе импорт с потерянными сериями получал бы done.
-	done, failed = markRemaining("media loader did not produce this episode")
+	done, failed = s.markRemaining(job.ID, "media loader did not produce this episode")
 	status := models.ImportDone
 	if failed > 0 && done > 0 {
 		status = models.ImportPartial
@@ -278,6 +291,43 @@ func (s *ImportService) run(ctx context.Context, job *models.ImportJob, req Impo
 	}
 	_ = s.imports.Update(context.Background(), job.ID, map[string]any{
 		"status": status, "stage": "done",
+	})
+}
+
+// markRemaining закрывает ошибкой серии, ещё стоящие в queued, и возвращает
+// фактические счётчики по статусам в БД.
+func (s *ImportService) markRemaining(jobID uint, message string) (done, failed int) {
+	// Статусы в срезе episodes не обновляются, поэтому перечитываем из БД:
+	// иначе уже готовые серии затёрлись бы ошибкой.
+	_, current, err := s.imports.Get(context.Background(), jobID)
+	if err != nil {
+		return 0, 0
+	}
+	for i := range current {
+		switch current[i].Status {
+		case models.ImportEpisodeQueued:
+			_ = s.imports.UpdateEpisode(context.Background(), current[i].ID, map[string]any{
+				"status": models.ImportEpisodeError, "error": message,
+			})
+			failed++
+		case models.ImportEpisodeDone:
+			done++
+		case models.ImportEpisodeError:
+			failed++
+		}
+	}
+	_ = s.imports.Update(context.Background(), jobID, map[string]any{
+		"episodes_done": done, "episodes_error": failed,
+	})
+	return done, failed
+}
+
+// abort переводит импорт в error: серии, ещё стоящие в queued, закрываются
+// ошибкой — после сбоя их некому обработать.
+func (s *ImportService) abort(jobID uint, message string) {
+	s.markRemaining(jobID, message)
+	_ = s.imports.Update(context.Background(), jobID, map[string]any{
+		"status": models.ImportError, "error": message,
 	})
 }
 
@@ -323,5 +373,3 @@ func (s *ImportService) ensureSeason(ctx context.Context, workID uint, number in
 	}
 	return season.ID, nil
 }
-
-var _ = time.Second

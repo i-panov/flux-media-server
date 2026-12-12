@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"errors"
-	"fmt"
 	"log"
 	"path/filepath"
 	"strconv"
@@ -146,7 +145,7 @@ func (h *MediaHandler) CoverFromFrame(c *fiber.Ctx) error {
 	if h.thumbSvc.GenerateCoverFromFrame(c.UserContext(), media.ID, media.FilePath) == "" {
 		return response.Error(c, fiber.StatusUnprocessableEntity, "Failed to generate cover from frame")
 	}
-	coverURL := fmt.Sprintf("/api/media/%d/cover", media.ID)
+	coverURL := models.CoverURL(media.ID)
 	if err := h.mediaRepo.UpdateCoverURL(c.UserContext(), media.ID, coverURL); err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to save cover")
 	}
@@ -161,18 +160,13 @@ func (h *MediaHandler) Delete(c *fiber.Ctx) error {
 
 	ctx := c.UserContext()
 
-	// Get media record for the response (path no longer needed here:
-	// файл при уходе в корзину остаётся на диске для восстановления).
-	if _, err := h.mediaRepo.FindByID(ctx, id); err != nil {
-		return repoError(c, err, "Media not found", "Failed to fetch media")
-	}
-
 	// Корзина: только флаг. Связи (избранное, прогресс, коллекции)
 	// и файл целы — восстановление мгновенное. Навсегда — purge
 	// в trash-хендлере (там же стирание файлов с диска).
+	// Сам Delete отличает «записи нет или уже в корзине» — отдельный
+	// запрос перед ним не нужен.
 	if err := h.mediaRepo.Delete(ctx, id); err != nil {
-		log.Printf("Delete: %v", err)
-		return response.Error(c, fiber.StatusInternalServerError, "Failed to delete media")
+		return repoError(c, err, "Media not found", "Failed to delete media")
 	}
 
 	return response.OK(c, fiber.Map{"message": "Media moved to trash"})

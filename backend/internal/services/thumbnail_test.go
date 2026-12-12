@@ -92,3 +92,27 @@ func TestGenerateImageKeepsOldThumbOnFFmpegFailure(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, entries, 1, "временные файлы не должны оставаться")
 }
+
+// Единый определитель формата по сигнатуре: им пользуются и загрузка
+// обложек (хендлер), и выбор расширения для файла превью.
+func TestImageExtBySignature(t *testing.T) {
+	pad := make([]byte, 20)
+	tests := []struct {
+		name string
+		head []byte
+		want string
+	}{
+		{"JPEG", append([]byte{0xFF, 0xD8, 0xFF, 0xE0}, pad...), ".jpg"},
+		{"PNG", append([]byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}, pad...), ".png"},
+		{"WebP", append([]byte("RIFF\x00\x00\x00\x00WEBP"), pad...), ".webp"},
+		{"GIF", append([]byte("GIF89a"), pad...), ".gif"},
+		{"пусто", nil, ""},
+		{"фрагмент magic JPEG — не JPEG", []byte{0xFF, 0xD8}, ""},
+		{"неизвестно", []byte("<html><body>"), ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, services.ImageExtBySignature(tt.head))
+		})
+	}
+}

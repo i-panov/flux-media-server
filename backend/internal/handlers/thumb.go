@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"bytes"
 	"fmt"
 	"io"
 	"log"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
+	"flux/internal/models"
 	"flux/internal/repository"
 	"flux/internal/response"
 	"flux/internal/services"
@@ -125,24 +125,21 @@ var allowedCoverExtensions = map[string]bool{
 // JPEG (FF D8 FF + следующий маркер), PNG (8 байт) и WebP (12 байт RIFF).
 const minImageBytes = 12
 
-// detectImageFormat определяет формат изображения по magic bytes.
-// Возвращает расширение (".jpg", ".png", ".webp") или пустую строку.
+// detectImageFormat определяет формат загруженной обложки по magic bytes.
+// Возвращает расширение (".jpg", ".png", ".webp") или пустую строку:
+// GIF и неизвестные форматы обложками не принимаются.
 func detectImageFormat(head []byte) string {
 	// Слишком короткий файл не может быть валидным изображением: 3 байта
 	// "FF D8 FF" — это не JPEG, а лишь фрагмент magic.
 	if len(head) < minImageBytes {
 		return ""
 	}
-	if head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF {
-		return ".jpg"
+	switch ext := services.ImageExtBySignature(head); ext {
+	case ".jpg", ".png", ".webp":
+		return ext
+	default:
+		return ""
 	}
-	if len(head) >= 8 && bytes.Equal(head[:8], []byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}) {
-		return ".png"
-	}
-	if len(head) >= 12 && string(head[:4]) == "RIFF" && string(head[8:12]) == "WEBP" {
-		return ".webp"
-	}
-	return ""
 }
 
 // UploadCover accepts a cover image upload and replaces the existing cover
@@ -231,7 +228,7 @@ func (h *ThumbHandler) UploadCover(c *fiber.Ctx) error {
 	}
 
 	// В БД сохраняем относительный URL, а не путь ФС.
-	coverURL := fmt.Sprintf("/api/media/%d/cover", mediaID)
+	coverURL := models.CoverURL(mediaID)
 	media.CoverURL = coverURL
 	if err := h.mediaRepo.Update(ctx, media); err != nil {
 		log.Printf("UploadCover: update media: %v", err)

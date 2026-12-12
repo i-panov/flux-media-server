@@ -361,6 +361,13 @@ type adminTranscodeJSON struct {
 	MediaID    uint    `json:"media_id"`
 }
 
+// adminTranscodePage — постраничный конверт списка заданий.
+type adminTranscodePage struct {
+	Items []adminTranscodeJSON `json:"items"`
+	Total int64                `json:"total"`
+	Limit int                  `json:"limit"`
+}
+
 func TestAdminTranscodesList(t *testing.T) {
 	app, _, taskRepo, _, queue, _ := setupAdminTestApp(t, 1)
 	// Воркер остановлен: иначе он подхватит queued-задания и статусы
@@ -378,13 +385,16 @@ func TestAdminTranscodesList(t *testing.T) {
 	resp, err := app.Test(httptest.NewRequest("GET", "/api/admin/transcodes", nil))
 	require.NoError(t, err)
 	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
-	var items []adminTranscodeJSON
-	decodeDataResp(t, resp, &items)
+	var page adminTranscodePage
+	decodeDataResp(t, resp, &page)
 	resp.Body.Close()
+	items := page.Items
 
 	// Активные первыми, внутри групп — по id desc; история старше TTL
 	// не светится.
 	require.Len(t, items, 4)
+	assert.Equal(t, int64(4), page.Total, "total — по всей выборке")
+	assert.Equal(t, 50, page.Limit, "без limit — страница по умолчанию")
 	assert.Equal(t, []uint{2, 1, 4, 3}, []uint{items[0].ID, items[1].ID, items[2].ID, items[3].ID})
 	assert.Equal(t, services.TranscodeTaskProcessing, items[0].Status)
 	assert.Equal(t, services.TranscodeTaskQueued, items[1].Status)

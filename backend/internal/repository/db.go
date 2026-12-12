@@ -162,7 +162,6 @@ func AutoMigrate(db *gorm.DB) error {
 	}
 	if err := db.AutoMigrate(
 		&models.Media{},
-		&models.Metadata{},
 		&models.User{},
 		&models.WatchProgress{},
 		&models.Favorite{},
@@ -195,9 +194,6 @@ func AutoMigrate(db *gorm.DB) error {
 		return err
 	}
 	if err := createCatalogIndexes(db); err != nil {
-		return err
-	}
-	if err := createMetadataIndexes(db); err != nil {
 		return err
 	}
 	if err := seedSystemTags(db); err != nil {
@@ -280,23 +276,6 @@ func seedSystemTags(db *gorm.DB) error {
 	return nil
 }
 
-// createMetadataIndexes — partial unique, которые нельзя вешать до
-// AutoMigrate на свежей БД: таблиц ещё нет.
-func createMetadataIndexes(db *gorm.DB) error {
-	indexes := []string{
-		`CREATE UNIQUE INDEX IF NOT EXISTS idx_metadata_source_external
-			ON metadata(source, external_id) WHERE COALESCE(external_id, '') <> ''`,
-		`CREATE UNIQUE INDEX IF NOT EXISTS idx_media_metadata
-			ON media(metadata_id) WHERE metadata_id IS NOT NULL`,
-	}
-	for _, query := range indexes {
-		if err := db.Exec(query).Error; err != nil {
-			return fmt.Errorf("create metadata index: %w", err)
-		}
-	}
-	return nil
-}
-
 // RunMigrations applies schema fixes that AutoMigrate cannot perform
 // (dropping/replacing wrong indexes, deduplicating data, dropping columns/tables).
 // Must run BEFORE AutoMigrate so that the correct indexes can be created afterwards.
@@ -311,77 +290,62 @@ func RunMigrations(db *gorm.DB) error {
 // RunMigrationsWithRoots — RunMigrations с корнями контента: v14 разрешает
 // старые относительные пути по ним, а не только от текущего cwd.
 //
-// Тонкий диспетчер поверх пакета migrations: порядок версий V1→V14 1:1,
-// поведение определяют migrations.RunV1…RunV14.
+// Тонкий диспетчер поверх пакета migrations: версии выполняются по
+// порядку, поведение определяют migrations.RunVN.
 func RunMigrationsWithRoots(db *gorm.DB, contentRoots []string) error {
 	if err := guardLegacyCatalogSchema(db); err != nil {
 		return err
 	}
-	if err := migrations.RunV1(db); err != nil {
-		return err
+	steps := []func(*gorm.DB) error{
+		migrations.RunV1, migrations.RunV2, migrations.RunV3, migrations.RunV4,
+		migrations.RunV5, migrations.RunV6, migrations.RunV7, migrations.RunV8,
+		migrations.RunV9, migrations.RunV10, migrations.RunV11, migrations.RunV12,
+		migrations.RunV13,
+		func(db *gorm.DB) error { return migrations.RunV14(db, contentRoots) },
+		migrations.RunV15,
 	}
-	if err := migrations.RunV2(db); err != nil {
-		return err
+	for _, run := range steps {
+		if err := run(db); err != nil {
+			return err
+		}
 	}
-	if err := migrations.RunV3(db); err != nil {
-		return err
-	}
-	if err := migrations.RunV4(db); err != nil {
-		return err
-	}
-	if err := migrations.RunV5(db); err != nil {
-		return err
-	}
-	if err := migrations.RunV6(db); err != nil {
-		return err
-	}
-	if err := migrations.RunV7(db); err != nil {
-		return err
-	}
-	if err := migrations.RunV8(db); err != nil {
-		return err
-	}
-	if err := migrations.RunV9(db); err != nil {
-		return err
-	}
-	if err := migrations.RunV10(db); err != nil {
-		return err
-	}
-	if err := migrations.RunV11(db); err != nil {
-		return err
-	}
-	if err := migrations.RunV12(db); err != nil {
-		return err
-	}
-	if err := migrations.RunV13(db); err != nil {
-		return err
-	}
-	return migrations.RunV14(db, contentRoots)
+	return nil
 }
 
-// createMediaSourceTriggers защищает source_media_id без пересборки media.
+// mediaSourceLinks — колонки media со ссылкой «произведено из медиа X» и
+// префиксы их триггеров.
+var mediaSourceLinks = []struct{ column, trigger string }{
+	{"source_media_id", "media_source"},
+	{"clip_source_media_id", "media_clip_source"},
+}
+
+// createMediaSourceTriggers защищает ссылки «произведено из» без пересборки
+// media: вставка и изменение требуют существующий источник, удаление
+// источника обнуляет ссылки на него.
 func createMediaSourceTriggers(db *gorm.DB) error {
-	exists := `NEW.source_media_id IS NOT NULL AND NOT EXISTS (
-		SELECT 1 FROM media WHERE id = NEW.source_media_id)`
-	queries := []string{
-		`DROP TRIGGER IF EXISTS media_source_insert`,
-		`CREATE TRIGGER media_source_insert BEFORE INSERT ON media
-		FOR EACH ROW WHEN ` + exists + `
-		BEGIN SELECT RAISE(ABORT, 'media_source_missing'); END`,
-		`DROP TRIGGER IF EXISTS media_source_update`,
-		`CREATE TRIGGER media_source_update BEFORE UPDATE OF source_media_id ON media
-		FOR EACH ROW WHEN NEW.source_media_id IS NOT OLD.source_media_id AND ` + exists + `
-		BEGIN SELECT RAISE(ABORT, 'media_source_missing'); END`,
-		`DROP TRIGGER IF EXISTS media_source_delete`,
-		`CREATE TRIGGER media_source_delete AFTER DELETE ON media
-		FOR EACH ROW BEGIN
-			UPDATE media SET source_media_id = NULL WHERE source_media_id = OLD.id;
-		END`,
-	}
 	return db.Transaction(func(tx *gorm.DB) error {
-		for _, query := range queries {
-			if err := tx.Exec(query).Error; err != nil {
-				return fmt.Errorf("create media source trigger: %w", err)
+		for _, link := range mediaSourceLinks {
+			exists := fmt.Sprintf(`NEW.%[1]s IS NOT NULL AND NOT EXISTS (
+				SELECT 1 FROM media WHERE id = NEW.%[1]s)`, link.column)
+			queries := []string{
+				`DROP TRIGGER IF EXISTS ` + link.trigger + `_insert`,
+				`CREATE TRIGGER ` + link.trigger + `_insert BEFORE INSERT ON media
+				FOR EACH ROW WHEN ` + exists + `
+				BEGIN SELECT RAISE(ABORT, '` + link.trigger + `_missing'); END`,
+				`DROP TRIGGER IF EXISTS ` + link.trigger + `_update`,
+				`CREATE TRIGGER ` + link.trigger + `_update BEFORE UPDATE OF ` + link.column + ` ON media
+				FOR EACH ROW WHEN NEW.` + link.column + ` IS NOT OLD.` + link.column + ` AND ` + exists + `
+				BEGIN SELECT RAISE(ABORT, '` + link.trigger + `_missing'); END`,
+				`DROP TRIGGER IF EXISTS ` + link.trigger + `_delete`,
+				`CREATE TRIGGER ` + link.trigger + `_delete AFTER DELETE ON media
+				FOR EACH ROW BEGIN
+					UPDATE media SET ` + link.column + ` = NULL WHERE ` + link.column + ` = OLD.id;
+				END`,
+			}
+			for _, query := range queries {
+				if err := tx.Exec(query).Error; err != nil {
+					return fmt.Errorf("create %s trigger: %w", link.trigger, err)
+				}
 			}
 		}
 		return nil

@@ -9,6 +9,14 @@ import (
 	"gorm.io/gorm"
 )
 
+// Дедуп артистов держится на этом каноне: «КИНО» и «кино» — один артист,
+// поэтому lower обязан быть юникодным.
+func TestNormArtistName(t *testing.T) {
+	assert.Equal(t, "кино", NormArtistName("  КИНО "))
+	assert.Equal(t, "queen", NormArtistName("Queen\t"))
+	assert.Equal(t, "", NormArtistName("   "))
+}
+
 // newTestDB открывает in-memory SQLite с включёнными FK и ограничивает
 // пул одним соединением, чтобы :memory: не разъехалась между коннектами.
 func newTestDB(t *testing.T) *gorm.DB {
@@ -29,7 +37,6 @@ func migrateAll(t *testing.T, db *gorm.DB) {
 	db.SetupJoinTable(&Media{}, "Artists", &MediaArtist{})
 	require.NoError(t, db.AutoMigrate(
 		&Media{},
-		&Metadata{},
 		&User{},
 		&WatchProgress{},
 		&Favorite{},

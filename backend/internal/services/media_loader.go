@@ -45,6 +45,14 @@ type MediaLoader struct {
 	jobs            map[string]*MediaLoaderJob
 	nextID          atomic.Uint64
 	cleanupOnce     sync.Once
+	// stopped защищает от Submit после Stop: wg.Add параллельно с wg.Wait
+	// недопустим. Читается и пишется под mu.
+	stopped bool
+	// stop гасит cleanupLoop, wg дожидается горутин заданий: Shutdown не
+	// должен закрывать БД, пока задание пишет источник в медиа.
+	stop     chan struct{}
+	stopOnce sync.Once
+	wg       sync.WaitGroup
 }
 
 // mediaLoaderDownloadTimeout — дефолтный потолок скачивания готового файла.
@@ -166,6 +174,7 @@ func NewMediaLoader(cfgURL, token, originals string, maxBytes int64, timeout tim
 		transcode:       transcode,
 		sources:         sources,
 		jobs:            make(map[string]*MediaLoaderJob),
+		stop:            make(chan struct{}),
 	}
 	return m
 }
@@ -198,12 +207,53 @@ func (m *MediaLoader) Submit(req MediaLoaderRequest) (MediaLoaderJob, error) {
 		ID: id, Status: "queued", Stage: "queued", mediaType: mediaType,
 		sourceURL: req.URL, CreatedAt: now, UpdatedAt: now, cancel: cancel,
 	}
+	// Счётчик wg растёт под mu вместе с проверкой stopped: иначе Submit
+	// мог бы вызвать wg.Add параллельно с wg.Wait в Stop.
 	m.mu.Lock()
+	if m.stopped {
+		m.mu.Unlock()
+		cancel()
+		return MediaLoaderJob{}, errBackgroundStopped
+	}
 	m.jobs[id] = job
+	m.wg.Add(1)
+	m.cleanupOnce.Do(func() {
+		m.wg.Add(1)
+		go m.cleanupLoop()
+	})
 	m.mu.Unlock()
-	m.cleanupOnce.Do(func() { go m.cleanupLoop() })
-	go m.run(ctx, job, req)
+	go func() {
+		defer m.wg.Done()
+		m.run(ctx, job, req)
+	}()
 	return m.snapshot(job), nil
+}
+
+// Stop отменяет все задания и ждёт их горутины и cleanupLoop: Shutdown
+// не должен закрывать БД под заданием, которое пишет источник в медиа.
+// Задания живут в памяти, после рестарта их нет. Дочерние задачи
+// upload/transcode-очередей не отменяем: они персистентны и доходят после
+// рестарта, а скачанный файл не пропадает.
+func (m *MediaLoader) Stop() {
+	m.mu.Lock()
+	m.stopped = true
+	cancels := make([]context.CancelFunc, 0, len(m.jobs))
+	for _, job := range m.jobs {
+		if job.cancel != nil {
+			cancels = append(cancels, job.cancel)
+		}
+		if job.Status != "done" && job.Status != "error" && job.Status != "cancelled" {
+			job.Status = "cancelled"
+			job.Error = "cancelled"
+			job.UpdatedAt = time.Now()
+		}
+	}
+	m.mu.Unlock()
+	for _, cancel := range cancels {
+		cancel()
+	}
+	m.stopOnce.Do(func() { close(m.stop) })
+	m.wg.Wait()
 }
 
 // List возвращает последние задания, сначала новые. Нужен UI, чтобы
@@ -314,6 +364,8 @@ func (m *MediaLoader) fail(job *MediaLoaderJob, err error) {
 }
 
 func (m *MediaLoader) run(ctx context.Context, job *MediaLoaderJob, req MediaLoaderRequest) {
+	defer recoverPanic("media loader", func(any) { m.fail(job, errBackgroundPanic) })()
+
 	networkRetries := 0
 	for {
 		if ctx.Err() != nil {
@@ -647,9 +699,15 @@ func (m *MediaLoader) monitorUpload(ctx context.Context, job *MediaLoaderJob, up
 }
 
 func (m *MediaLoader) cleanupLoop() {
+	defer m.wg.Done()
 	ticker := time.NewTicker(10 * time.Minute)
 	defer ticker.Stop()
-	for range ticker.C {
+	for {
+		select {
+		case <-ticker.C:
+		case <-m.stop:
+			return
+		}
 		cutoff := time.Now().Add(-24 * time.Hour)
 		m.mu.Lock()
 		for id, job := range m.jobs {

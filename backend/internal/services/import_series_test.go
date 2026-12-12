@@ -97,7 +97,7 @@ func TestImportCreatesSeriesWithSeasonsAndEpisodes(t *testing.T) {
 		return stored.Status == models.ImportDone
 	}, 10*time.Second, 50*time.Millisecond)
 
-	series, err := works.List(context.Background(), models.WorkKindSeries)
+	series, _, err := works.List(context.Background(), models.WorkKindSeries, 0, 0)
 	require.NoError(t, err)
 	require.Len(t, series, 1)
 	require.Equal(t, models.WorkKindSeries, series[0].Kind)

@@ -7,7 +7,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
-	"flux/internal/models"
 	"flux/internal/repository"
 	"flux/internal/response"
 	"flux/internal/services"
@@ -69,14 +68,12 @@ func (h *ClipHandler) Get(c *fiber.Ctx) error {
 }
 
 func (h *ClipHandler) List(c *fiber.Ctx) error {
-	tasks, err := h.clips.List(c.UserContext())
+	limit, offset := response.ClampPage(c.QueryInt("limit", defaultPageSize), c.QueryInt("offset", 0), defaultPageSize)
+	tasks, total, err := h.clips.List(c.UserContext(), limit, offset)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to load clips")
 	}
-	if tasks == nil {
-		tasks = []models.ClipTask{}
-	}
-	return response.OK(c, tasks)
+	return response.Paginated(c, tasks, total, limit, offset)
 }
 
 func (h *ClipHandler) Cancel(c *fiber.Ctx) error {

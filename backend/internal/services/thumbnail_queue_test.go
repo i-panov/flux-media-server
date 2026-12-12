@@ -2,7 +2,10 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -116,4 +119,41 @@ func TestThumbnailQueueRecoverStale(t *testing.T) {
 	task, err := store.NextQueued(ctx, models.ThumbnailKindThumb)
 	require.NoError(t, err)
 	require.Equal(t, uint(1), task.MediaID)
+}
+
+// Регрессия: ветка «превью сгенерировано» клала в media.thumbnail_url
+// абсолютный путь файла на диске (возврат GenerateWithContext), а сканер
+// и очередь загрузок кладут туда относительный API-адрес. Клиенты используют
+// поле как src картинки — путь ФС давал битые превью и раскрывал каталоги.
+func TestThumbnailQueueStoresAPIURLAfterGenerate(t *testing.T) {
+	db, err := repository.InitDB(":memory:")
+	require.NoError(t, err)
+	require.NoError(t, repository.AutoMigrate(db))
+	mediaRepo := repository.NewMediaRepository(db)
+	ctx := context.Background()
+
+	video := filepath.Join(t.TempDir(), "probe.mp4")
+	gen := exec.Command("ffmpeg", "-f", "lavfi", "-i", "testsrc=duration=2:size=320x240:rate=10",
+		"-pix_fmt", "yuv420p", "-y", video)
+	if out, err := gen.CombinedOutput(); err != nil {
+		t.Skipf("ffmpeg не установлен: %v %s", err, out)
+	}
+	row := models.Media{
+		Title: "video", Type: models.MediaTypeVideo, FilePath: video,
+		VideoKind: func() *models.VideoKind { k := models.VideoKindMovie; return &k }(),
+	}
+	require.NoError(t, mediaRepo.Create(ctx, &row))
+
+	thumb := NewThumbnailService(filepath.Join(t.TempDir(), "thumbs"))
+	queue := NewThumbnailQueueService(repository.NewThumbnailRepository(db), mediaRepo, thumb)
+	require.NoError(t, queue.EnqueueMissing(ctx, models.ThumbnailKindThumb))
+	generated, failed := queue.Run(ctx, models.ThumbnailKindThumb)
+	require.Equal(t, 1, generated)
+	require.Zero(t, failed)
+
+	stored, err := mediaRepo.FindByID(ctx, row.ID)
+	require.NoError(t, err)
+	require.Equal(t, "/api/media/"+fmt.Sprint(row.ID)+"/thumb", stored.ThumbnailURL,
+		"в БД лежит относительный API-адрес, а не путь файла")
+	require.True(t, thumb.Exists(row.ID), "файл превью действительно создан")
 }

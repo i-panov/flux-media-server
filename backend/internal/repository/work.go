@@ -64,25 +64,28 @@ func (r *WorkStore) Create(ctx context.Context, work *models.Work) error {
 	})
 }
 
-func (r *WorkStore) List(ctx context.Context, kind models.WorkKind, tagIDs ...uint) ([]models.Work, error) {
-	q := r.db.WithContext(ctx).Order("title ASC, id ASC")
-	if kind != "" {
-		if !kind.Valid() {
-			return nil, ErrInvalidWorkKind
+// List — страница произведений (по title, id) и их общее число по фильтру.
+func (r *WorkStore) List(ctx context.Context, kind models.WorkKind, limit, offset int, tagIDs ...uint) ([]models.Work, int64, error) {
+	if kind != "" && !kind.Valid() {
+		return nil, 0, ErrInvalidWorkKind
+	}
+	works, total, err := page[models.Work](func() *gorm.DB {
+		q := r.db.WithContext(ctx).Order("title ASC, id ASC")
+		if kind != "" {
+			q = q.Where("kind = ?", kind)
 		}
-		q = q.Where("kind = ?", kind)
-	}
-	if len(tagIDs) > 0 {
-		q = q.Where("works.id IN (SELECT work_id FROM work_tags WHERE tag_id IN ?)", tagIDs)
-	}
-	var works []models.Work
-	if err := q.Find(&works).Error; err != nil {
-		return nil, err
+		if len(tagIDs) > 0 {
+			q = q.Where("works.id IN (SELECT work_id FROM work_tags WHERE tag_id IN ?)", tagIDs)
+		}
+		return q
+	}, limit, offset)
+	if err != nil {
+		return nil, 0, err
 	}
 	if err := attachTagsToWorks(r.db.WithContext(ctx), works); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return works, nil
+	return works, total, nil
 }
 
 // attachTagsToWorks грузит теги одним запросом на список: по одному
@@ -451,7 +454,7 @@ func (r *WorkStore) ReorderSeasons(ctx context.Context, workID uint, ids []uint)
 		if err := tx.Where("work_id = ?", workID).Find(&existing).Error; err != nil {
 			return err
 		}
-		if !sameIDSet(existing, ids) {
+		if !sameIDSet(existing, func(season models.Season) uint { return season.ID }, ids) {
 			return ErrInvalidOrder
 		}
 		for pos, id := range ids {
@@ -655,7 +658,7 @@ func (r *WorkStore) reorderItems(ctx context.Context, column string, parentID ui
 		if err := tx.Where(column+" = ?", parentID).Find(&existing).Error; err != nil {
 			return err
 		}
-		if !sameWorkItemSet(existing, ids) {
+		if !sameIDSet(existing, func(item models.WorkItem) uint { return item.ID }, ids) {
 			return ErrInvalidOrder
 		}
 		for pos, id := range ids {
@@ -687,44 +690,6 @@ func resetEpisodesToMovies(tx *gorm.DB, mediaIDs []uint) error {
 		}
 	}
 	return nil
-}
-
-func sameIDSet(rows []models.Season, ids []uint) bool {
-	if len(rows) != len(ids) {
-		return false
-	}
-	want := make(map[uint]struct{}, len(ids))
-	for _, id := range ids {
-		want[id] = struct{}{}
-	}
-	if len(want) != len(ids) {
-		return false
-	}
-	for _, row := range rows {
-		if _, ok := want[row.ID]; !ok {
-			return false
-		}
-	}
-	return true
-}
-
-func sameWorkItemSet(rows []models.WorkItem, ids []uint) bool {
-	if len(rows) != len(ids) {
-		return false
-	}
-	want := make(map[uint]struct{}, len(ids))
-	for _, id := range ids {
-		want[id] = struct{}{}
-	}
-	if len(want) != len(ids) {
-		return false
-	}
-	for _, row := range rows {
-		if _, ok := want[row.ID]; !ok {
-			return false
-		}
-	}
-	return true
 }
 
 // (isUniqueViolation живёт в db.go: общий SQLite-детектор UNIQUE.)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -592,4 +593,40 @@ func TestUploadQueueProcessDropsEarlyCancelled(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, all, "отменённое задание не должно создавать запись Media")
 	assert.FileExists(t, path, "отменённое до старта задание не должно трогать файл")
+}
+
+// Регрессия: очередь загрузок переносила из тегов только album/genre —
+// album_artist/composer/track_number/disc_number терялись (в сканере те же
+// поля заполнялись, т.е. поведение двух путей расходилось).
+func TestUploadQueueContinueWithMediaPersistsTrackFields(t *testing.T) {
+	q, mediaRepo := setupUploadTestQueue(t, 10)
+	ctx := context.Background()
+
+	path := filepath.Join(t.TempDir(), "song.mp3")
+	gen := exec.Command("ffmpeg", "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+		"-metadata", "album_artist=Оркестр", "-metadata", "composer=Композитор",
+		"-metadata", "track=7", "-metadata", "disc=2", "-y", path)
+	if out, err := gen.CombinedOutput(); err != nil {
+		t.Skipf("ffmpeg не установлен: %v %s", err, out)
+	}
+
+	id, err := q.Enqueue(UploadJobInput{
+		FilePath: path, Filename: "song.mp3", MediaType: models.MediaTypeAudio,
+	})
+	require.NoError(t, err)
+	q.mu.Lock()
+	job := q.jobs[id]
+	q.mu.Unlock()
+	require.NotNil(t, job)
+
+	media := &models.Media{Title: "song", Type: models.MediaTypeAudio, FilePath: path}
+	require.NoError(t, mediaRepo.Create(ctx, media))
+	q.continueWithMedia(job, media)
+
+	stored, err := mediaRepo.FindByID(ctx, media.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Оркестр", stored.AlbumArtist)
+	assert.Equal(t, "Композитор", stored.Composer)
+	assert.Equal(t, 7, stored.TrackNumber)
+	assert.Equal(t, 2, stored.DiscNumber)
 }

@@ -28,10 +28,16 @@ type MediaMaintenanceService struct {
 	media  repository.MediaRepository
 	thumbs *ThumbnailService
 	queue  *ThumbnailQueueService
+	// cancel останавливает идущий проход, wg дожидается его горутины:
+	// Shutdown не должен закрывать БД под работающим проходом.
+	ctx    context.Context
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
 }
 
 func NewMediaMaintenanceService(media repository.MediaRepository, thumbs *ThumbnailService, queue *ThumbnailQueueService) *MediaMaintenanceService {
-	return &MediaMaintenanceService{media: media, thumbs: thumbs, queue: queue}
+	ctx, cancel := context.WithCancel(context.Background())
+	return &MediaMaintenanceService{media: media, thumbs: thumbs, queue: queue, ctx: ctx, cancel: cancel}
 }
 
 func (s *MediaMaintenanceService) Status() MaintenanceState {
@@ -40,30 +46,46 @@ func (s *MediaMaintenanceService) Status() MaintenanceState {
 	return s.state
 }
 
+// Stop останавливает идущий проход и ждёт его горутины.
+func (s *MediaMaintenanceService) Stop() {
+	s.cancel()
+	s.wg.Wait()
+}
+
 func (s *MediaMaintenanceService) start(kind string, run func(context.Context) (int, int, error)) bool {
+	// Счётчик wg растёт под mu вместе с проверкой отмены: после Stop новый
+	// проход не запускается, иначе wg.Add шёл бы параллельно с wg.Wait.
 	s.mu.Lock()
-	if s.state.Running {
+	if s.state.Running || s.ctx.Err() != nil {
 		s.mu.Unlock()
 		return false
 	}
 	s.state = MaintenanceState{Running: true, Kind: kind, StartedAt: time.Now().UTC()}
+	s.wg.Add(1)
 	s.mu.Unlock()
 	go func() {
-		generated, failed, runErr := run(context.Background())
-		s.mu.Lock()
-		s.state.Running = false
-		s.state.Generated = generated
-		s.state.Failed = failed
-		switch {
-		case runErr != nil:
-			s.state.LastError = runErr.Error()
-		case failed > 0:
-			s.state.LastError = fmt.Sprintf("failed files: %d", failed)
-		}
-		s.state.FinishedAt = time.Now().UTC()
-		s.mu.Unlock()
+		defer s.wg.Done()
+		// Паника роняла сервер, а проход навсегда оставался «выполняющимся».
+		defer recoverPanic("media maintenance", func(any) { s.finish(0, 0, errBackgroundPanic) })()
+		generated, failed, runErr := run(s.ctx)
+		s.finish(generated, failed, runErr)
 	}()
 	return true
+}
+
+func (s *MediaMaintenanceService) finish(generated, failed int, runErr error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.state.Running = false
+	s.state.Generated = generated
+	s.state.Failed = failed
+	switch {
+	case runErr != nil:
+		s.state.LastError = runErr.Error()
+	case failed > 0:
+		s.state.LastError = fmt.Sprintf("failed files: %d", failed)
+	}
+	s.state.FinishedAt = time.Now().UTC()
 }
 
 func (s *MediaMaintenanceService) StartThumbnails() bool {

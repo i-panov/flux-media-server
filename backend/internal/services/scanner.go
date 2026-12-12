@@ -565,49 +565,18 @@ func (s *ScannerService) updateChangedFile(ctx context.Context, path string, inf
 	}
 
 	// Re-extract metadata from changed file. Не затираем ручные
-	// правки: поля заполняются только при пустых текущих значениях.
+	// правки: пользовательские поля заполняются только при пустых
+	// текущих значениях, технические (длительность, размеры кадра)
+	// перезаписываются всегда.
 	if fileMeta := s.metaExtractor.ExtractFromFileContext(ctx, path); fileMeta != nil {
-		if fileMeta.Duration > 0 {
-			existing.Duration = fileMeta.Duration
-		}
-		if len(existing.Artists) == 0 && fileMeta.Artist != "" {
-			existing.Artists = []models.Artist{{Name: fileMeta.Artist}}
-		}
-		if existing.Album == "" && fileMeta.Album != "" {
-			existing.Album = fileMeta.Album
-		}
-		if existing.AlbumArtist == "" && fileMeta.AlbumArtist != "" {
-			existing.AlbumArtist = fileMeta.AlbumArtist
-		}
-		if existing.Composer == "" && fileMeta.Composer != "" {
-			existing.Composer = fileMeta.Composer
-		}
-		if existing.TrackNumber == 0 && fileMeta.TrackNumber > 0 {
-			existing.TrackNumber = fileMeta.TrackNumber
-		}
-		if existing.DiscNumber == 0 && fileMeta.DiscNumber > 0 {
-			existing.DiscNumber = fileMeta.DiscNumber
-		}
-		if existing.Genre == "" && fileMeta.Genre != "" {
-			existing.Genre = fileMeta.Genre
-		}
-		if existing.Description == "" && fileMeta.Description != "" {
-			existing.Description = fileMeta.Description
-		}
-		// Размеры кадра — ТЕХНИЧЕСКИЕ поля: они перезаписываются
-		// всегда, в отличие от пользовательских (title/artist/album/
-		// genre), которые заполняются только при пустых значениях.
-		// Файл по тому же пути мог быть заменён на другой — с другим
-		// разрешением, и старые пропорции вели бы к неверной ориентации
-		// в плеере.
-		ApplyVideoDimensions(existing, fileMeta)
+		applyFileMetadata(existing, fileMeta, fileMetaFill)
 	}
 
 	// Regenerate thumbnail for changed file. В БД сохраняем
 	// относительный URL — фронтенд строит полный адрес сам.
 	thumbPath := s.thumbService.GenerateWithContext(ctx, existing.ID, path)
 	if thumbPath != "" {
-		existing.ThumbnailURL = fmt.Sprintf("/api/media/%d/thumb", existing.ID)
+		existing.ThumbnailURL = models.ThumbURL(existing.ID)
 	}
 	if existing.Type == models.MediaTypeImage {
 		if thumbPath == "" {
@@ -626,7 +595,7 @@ func (s *ScannerService) updateChangedFile(ctx context.Context, path string, inf
 	// это сам файл, отдельный арт из неё извлекать не нужно.
 	if existing.Type != models.MediaTypeImage {
 		if coverPath := s.thumbService.ExtractCoverContext(ctx, existing.ID, path); coverPath != "" {
-			existing.CoverURL = fmt.Sprintf("/api/media/%d/cover", existing.ID)
+			existing.CoverURL = models.CoverURL(existing.ID)
 		}
 		if err := s.mediaRepo.SetCoverAttempted(ctx, existing.ID, true); err != nil {
 			log.Printf("Error marking cover attempt for %s: %v", path, err)
@@ -765,42 +734,7 @@ func (s *ScannerService) createNewMedia(ctx context.Context, path string, info o
 	// Extract metadata from file (duration, tags, etc.)
 	// Reuse probe data when available to avoid a second ffprobe call.
 	if fileMeta := s.metaExtractor.ExtractFromFileContext(ctx, path, probeData); fileMeta != nil {
-		if media.Duration == 0 && fileMeta.Duration > 0 {
-			media.Duration = fileMeta.Duration
-		}
-		if len(media.Artists) == 0 && fileMeta.Artist != "" {
-			media.Artists = []models.Artist{{Name: fileMeta.Artist}}
-		}
-		if media.Album == "" && fileMeta.Album != "" {
-			media.Album = fileMeta.Album
-		}
-		if media.AlbumArtist == "" && fileMeta.AlbumArtist != "" {
-			media.AlbumArtist = fileMeta.AlbumArtist
-		}
-		if media.Composer == "" && fileMeta.Composer != "" {
-			media.Composer = fileMeta.Composer
-		}
-		if media.TrackNumber == 0 && fileMeta.TrackNumber > 0 {
-			media.TrackNumber = fileMeta.TrackNumber
-		}
-		if media.DiscNumber == 0 && fileMeta.DiscNumber > 0 {
-			media.DiscNumber = fileMeta.DiscNumber
-		}
-		if media.Genre == "" && fileMeta.Genre != "" {
-			media.Genre = fileMeta.Genre
-		}
-		if media.Description == "" && fileMeta.Description != "" {
-			media.Description = fileMeta.Description
-		}
-		if media.Width == 0 && fileMeta.Width > 0 {
-			media.Width = fileMeta.Width
-		}
-		if media.Height == 0 && fileMeta.Height > 0 {
-			media.Height = fileMeta.Height
-		}
-		if fileMeta.Title != "" {
-			media.Title = fileMeta.Title
-		}
+		applyFileMetadata(media, fileMeta, fileMetaNew)
 		if detectedType.IsAudio() && len(media.Artists) > 0 {
 			desc := media.Artists[0].Name
 			if media.Album != "" {
@@ -817,7 +751,7 @@ func (s *ScannerService) createNewMedia(ctx context.Context, path string, info o
 	// строит полный адрес сам.
 	thumbPath := s.thumbService.GenerateWithContext(ctx, media.ID, path)
 	if thumbPath != "" {
-		media.ThumbnailURL = fmt.Sprintf("/api/media/%d/thumb", media.ID)
+		media.ThumbnailURL = models.ThumbURL(media.ID)
 		if err := s.mediaRepo.Update(ctx, media); err != nil {
 			log.Printf("Error updating media thumbnail for %s: %v", path, err)
 		}
@@ -828,7 +762,7 @@ func (s *ScannerService) createNewMedia(ctx context.Context, path string, info o
 	// запускать ffmpeg на каждом старте.
 	if detectedType.IsAudio() {
 		if coverPath := s.thumbService.ExtractCoverContext(ctx, media.ID, path); coverPath != "" {
-			media.CoverURL = fmt.Sprintf("/api/media/%d/cover", media.ID)
+			media.CoverURL = models.CoverURL(media.ID)
 			if err := s.mediaRepo.UpdateCoverURL(ctx, media.ID, media.CoverURL); err != nil {
 				log.Printf("Error updating media cover for %s: %v", path, err)
 			}

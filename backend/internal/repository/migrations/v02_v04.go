@@ -2,9 +2,6 @@ package migrations
 
 import (
 	"fmt"
-	"time"
-
-	"flux/internal/models"
 
 	"gorm.io/gorm"
 )
@@ -12,19 +9,7 @@ import (
 // RunV2 добавляет video_kind. Новые таблицы каталога создаёт
 // AutoMigrate; здесь только данные, которые AutoMigrate не заполняет.
 func RunV2(db *gorm.DB) error {
-	const schemaVersion = 2
-	return db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.AutoMigrate(&models.SchemaMigration{}); err != nil {
-			return fmt.Errorf("create schema_migrations: %w", err)
-		}
-		var applied int64
-		if err := tx.Model(&models.SchemaMigration{}).
-			Where("version = ?", schemaVersion).Count(&applied).Error; err != nil {
-			return fmt.Errorf("check schema version 2: %w", err)
-		}
-		if applied > 0 {
-			return nil
-		}
+	return runVersion(db, 2, func(tx *gorm.DB) error {
 		hasMedia, err := tableExists(tx, "media")
 		if err != nil {
 			return fmt.Errorf("check media for v2: %w", err)
@@ -44,29 +29,14 @@ func RunV2(db *gorm.DB) error {
 				return fmt.Errorf("repair media.video_kind: %w", err)
 			}
 		}
-		return tx.Create(&models.SchemaMigration{
-			Version:   schemaVersion,
-			AppliedAt: time.Now().UTC(),
-		}).Error
+		return nil
 	})
 }
 
 // RunV3 исправляет данные, которые могла оставить v2 на уже
 // существующей БД: аудио/картинки с video_kind, видео с мусорным kind.
 func RunV3(db *gorm.DB) error {
-	const schemaVersion = 3
-	return db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.AutoMigrate(&models.SchemaMigration{}); err != nil {
-			return fmt.Errorf("create schema_migrations: %w", err)
-		}
-		var applied int64
-		if err := tx.Model(&models.SchemaMigration{}).
-			Where("version = ?", schemaVersion).Count(&applied).Error; err != nil {
-			return fmt.Errorf("check schema version 3: %w", err)
-		}
-		if applied > 0 {
-			return nil
-		}
+	return runVersion(db, 3, func(tx *gorm.DB) error {
 		if ok, err := tableExists(tx, "media"); err != nil {
 			return fmt.Errorf("check media for v3: %w", err)
 		} else if ok {
@@ -76,37 +46,19 @@ func RunV3(db *gorm.DB) error {
 			}
 			if !hasVideoKind {
 				// v2 должен был добавить колонку; при экзотической БД не валим старт.
-				return tx.Create(&models.SchemaMigration{
-					Version:   schemaVersion,
-					AppliedAt: time.Now().UTC(),
-				}).Error
+				return nil
 			}
 			if err := repairVideoKind(tx); err != nil {
 				return fmt.Errorf("repair media.video_kind v3: %w", err)
 			}
 		}
-		return tx.Create(&models.SchemaMigration{
-			Version:   schemaVersion,
-			AppliedAt: time.Now().UTC(),
-		}).Error
+		return nil
 	})
 }
 
 // RunV4 — нормализация прогресса и субтитров.
 func RunV4(db *gorm.DB) error {
-	const schemaVersion = 4
-	return db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.AutoMigrate(&models.SchemaMigration{}); err != nil {
-			return fmt.Errorf("create schema_migrations: %w", err)
-		}
-		var applied int64
-		if err := tx.Model(&models.SchemaMigration{}).
-			Where("version = ?", schemaVersion).Count(&applied).Error; err != nil {
-			return fmt.Errorf("check schema version 4: %w", err)
-		}
-		if applied > 0 {
-			return nil
-		}
+	return runVersion(db, 4, func(tx *gorm.DB) error {
 		hasProgress, err := tableExists(tx, "watch_progresses")
 		if err != nil {
 			return fmt.Errorf("check watch_progresses: %w", err)
@@ -133,18 +85,15 @@ func RunV4(db *gorm.DB) error {
 		if hasSubtitles {
 			// Оставляем новейшую дорожку на язык: дубликаты старого сканера.
 			if err := tx.Exec(`DELETE FROM subtitles WHERE id NOT IN (
-				SELECT MAX(id) FROM subtitles GROUP BY media_id, lang)`).Error; err != nil {
+			SELECT MAX(id) FROM subtitles GROUP BY media_id, lang)`).Error; err != nil {
 				return fmt.Errorf("dedupe subtitles: %w", err)
 			}
 			if err := tx.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_subtitles_media_lang
-				ON subtitles(media_id, lang)`).Error; err != nil {
+			ON subtitles(media_id, lang)`).Error; err != nil {
 				return fmt.Errorf("create subtitles unique index: %w", err)
 			}
 		}
-		return tx.Create(&models.SchemaMigration{
-			Version:   schemaVersion,
-			AppliedAt: time.Now().UTC(),
-		}).Error
+		return nil
 	})
 }
 

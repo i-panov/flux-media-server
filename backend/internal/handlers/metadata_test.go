@@ -98,23 +98,10 @@ func TestMetadataHandler_UpdateFutureYearTooFar(t *testing.T) {
 	assert.Equal(t, fiber.StatusBadRequest, resp.StatusCode)
 }
 
-func TestMetadataHandler_UpdateInvalidRating(t *testing.T) {
-	app := setupMetadataTestApp(t)
-
-	for _, rating := range []float64{-1, 11, 10.5} {
-		body, _ := json.Marshal(map[string]float64{"rating": rating})
-		req := httptest.NewRequest("PUT", "/api/metadata/1", bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		resp, err := app.Test(req)
-		require.NoError(t, err)
-		assert.Equal(t, fiber.StatusBadRequest, resp.StatusCode, "rating %v must be rejected", rating)
-	}
-}
-
 func TestMetadataHandler_UpdateValid(t *testing.T) {
 	app := setupMetadataTestApp(t)
 
-	body, _ := json.Marshal(map[string]interface{}{"year": 2001, "rating": 8.5})
+	body, _ := json.Marshal(map[string]interface{}{"year": 2001, "title": "Updated"})
 	req := httptest.NewRequest("PUT", "/api/metadata/1", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := app.Test(req)
@@ -359,36 +346,6 @@ func TestMetadataHandler_UpdateSourceURLEdgeCases(t *testing.T) {
 	resp.Body.Close()
 }
 
-func TestMetadataHandler_UpdatePosterURLValidation(t *testing.T) {
-	// Валидный https-постер принимается и нормализуется (trim).
-	app := setupMetadataTestApp(t)
-	resp := putMetadata(t, app, map[string]interface{}{
-		"poster_url": "  https://image.tmdb.org/t/p/w500/abc.jpg  ",
-	})
-	require.Equal(t, fiber.StatusOK, resp.StatusCode)
-	decoded := decodeMedia(t, resp)
-	assert.Equal(t, "https://image.tmdb.org/t/p/w500/abc.jpg", decoded["metadata"].(map[string]interface{})["poster_url"])
-
-	// Мусор, не-http(s) схема и credentials — 400, как у source_url.
-	for _, raw := range []string{
-		"not a url",
-		"ftp://example.com/p.jpg",
-		"javascript:alert(1)",
-		"http://user:pass@example.com/p.jpg",
-		"/relative/path.jpg",
-	} {
-		r := putMetadata(t, app, map[string]interface{}{"poster_url": raw})
-		assert.Equal(t, fiber.StatusBadRequest, r.StatusCode, "raw %q", raw)
-		r.Body.Close()
-	}
-
-	// Пустая строка стирает постер, а не игнорируется.
-	resp = putMetadata(t, app, map[string]interface{}{"poster_url": "   "})
-	require.Equal(t, fiber.StatusOK, resp.StatusCode)
-	decoded = decodeMedia(t, resp)
-	assert.Equal(t, "", decoded["metadata"].(map[string]interface{})["poster_url"])
-}
-
 func TestMetadataHandler_UpdateErrorTexts(t *testing.T) {
 	app := setupMetadataTestApp(t)
 
@@ -474,31 +431,4 @@ func TestMetadataHandler_UpdateClearsFields(t *testing.T) {
 	assert.Equal(t, "", decoded["genre"])
 	assert.EqualValues(t, 0, decoded["year"])
 	assert.Empty(t, decoded["artists"], "пустой artists очищает связи")
-}
-
-// TestMetadataHandler_TitleOnlyDoesNotCreateMetadata: обновление title не
-// должно создавать пустую строку Metadata (раньше создавало).
-func TestMetadataHandler_TitleOnlyDoesNotCreateMetadata(t *testing.T) {
-	app := setupMetadataTestApp(t)
-
-	resp := putMetadata(t, app, map[string]interface{}{"title": "Only Title"})
-	require.Equal(t, fiber.StatusOK, resp.StatusCode)
-	decoded := decodeMedia(t, resp)
-	assert.Equal(t, "Only Title", decoded["title"])
-	assert.Nil(t, decoded["metadata"], "пустая Metadata не должна создаваться")
-}
-
-// TestMetadataHandler_ClearMissingMetadataDoesNotCreateRow: очистка
-// несуществующих poster/rating/genres не должна создавать пустую Metadata.
-func TestMetadataHandler_ClearMissingMetadataDoesNotCreateRow(t *testing.T) {
-	app := setupMetadataTestApp(t)
-
-	resp := putMetadata(t, app, map[string]interface{}{
-		"poster_url": "",
-		"rating":     0,
-		"genres":     "",
-	})
-	require.Equal(t, fiber.StatusOK, resp.StatusCode)
-	decoded := decodeMedia(t, resp)
-	assert.Nil(t, decoded["metadata"], "пустая Metadata не должна создаваться")
 }

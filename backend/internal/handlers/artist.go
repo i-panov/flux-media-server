@@ -12,7 +12,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
-	"flux/internal/models"
 	"flux/internal/repository"
 	"flux/internal/response"
 )
@@ -53,16 +52,14 @@ func (h *ArtistHandler) artistCoverFile(id uint) (string, error) {
 	return "", nil
 }
 
-// List returns all artists ordered by name.
+// List returns a page of artists ordered by name.
 func (h *ArtistHandler) List(c *fiber.Ctx) error {
+	limit, offset := response.ClampPage(c.QueryInt("limit", defaultPageSize), c.QueryInt("offset", 0), defaultPageSize)
 	ctx := c.UserContext()
-	artists, err := h.artistRepo.FindAll(ctx)
+	artists, total, err := h.artistRepo.FindAll(ctx, limit, offset)
 	if err != nil {
 		log.Printf("ArtistHandler.List: %v", err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch artists")
-	}
-	if artists == nil {
-		artists = []models.Artist{}
 	}
 	// Обложка артиста — файл на диске; признак считаем здесь, чтобы
 	// клиент знал, грузить ли картинку. Один glob на весь запрос вместо
@@ -75,7 +72,7 @@ func (h *ArtistHandler) List(c *fiber.Ctx) error {
 	for i := range artists {
 		artists[i].HasCover = hasCover[artists[i].ID]
 	}
-	return response.OK(c, fiber.Map{"items": artists})
+	return response.Paginated(c, artists, total, limit, offset)
 }
 
 // artistCoverIndex за один проход по папке обложек строит множество ID

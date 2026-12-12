@@ -52,9 +52,9 @@ func TestCollectionHandler_CreateWithParent(t *testing.T) {
 	req = httptest.NewRequest("GET", "/api/collections", nil)
 	resp, err = app.Test(req)
 	require.NoError(t, err)
-	var cols []models.Collection
-	decodeDataResp(t, resp, &cols)
-	for _, c := range cols {
+	var page paged[models.Collection]
+	decodeDataResp(t, resp, &page)
+	for _, c := range page.Items {
 		assert.NotEqual(t, "Сирота", c.Name, "отказанная коллекция не осталась корнем")
 	}
 }
@@ -132,15 +132,13 @@ func TestCollectionHandler_MoveItem(t *testing.T) {
 	req = httptest.NewRequest("GET", "/api/collections/"+strconv.Itoa(int(source))+"/items", nil)
 	resp, err = app.Test(req)
 	require.NoError(t, err)
-	var srcItems []models.Media
-	decodeDataResp(t, resp, &srcItems)
+	srcItems := decodeMediaPage(t, resp)
 	assert.Empty(t, srcItems)
 
 	req = httptest.NewRequest("GET", "/api/collections/"+strconv.Itoa(int(target))+"/items", nil)
 	resp, err = app.Test(req)
 	require.NoError(t, err)
-	var dstItems []models.Media
-	decodeDataResp(t, resp, &dstItems)
+	dstItems := decodeMediaPage(t, resp)
 	require.Len(t, dstItems, 1)
 	assert.Equal(t, uint(1), dstItems[0].ID)
 
@@ -195,8 +193,7 @@ func TestCollectionHandler_MoveItem_ConflictKeepsSource(t *testing.T) {
 	req = httptest.NewRequest("GET", "/api/collections/"+strconv.Itoa(int(source))+"/items", nil)
 	resp, err = app.Test(req)
 	require.NoError(t, err)
-	var srcItems []models.Media
-	decodeDataResp(t, resp, &srcItems)
+	srcItems := decodeMediaPage(t, resp)
 	assert.Len(t, srcItems, 1)
 }
 

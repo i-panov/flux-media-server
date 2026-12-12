@@ -152,8 +152,14 @@ func (s *OTPStore) Verify(email, code string) bool {
 		return false
 	}
 
-	// Double protection: empty codes bypass ConstantTimeCompare
-	if entry.Code == "" || code == "" {
+	// Пустой код — некорректный запрос, а не попытка подбора: действующий
+	// код не тратим, иначе любой отменял чужой вход, зная только email.
+	if code == "" {
+		return false
+	}
+	// Записи с пустым кодом Generate не создаёт, но пустая пара прошла бы
+	// ConstantTimeCompare.
+	if entry.Code == "" {
 		delete(s.entries, email)
 		return false
 	}

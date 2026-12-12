@@ -317,7 +317,7 @@ func TestCollectionStore_DeleteThreeLevels(t *testing.T) {
 
 	require.NoError(t, store.Delete(ctx, root))
 
-	cols, err := store.FindByUser(ctx, 1)
+	cols, _, err := store.FindByUser(ctx, 1, 0, 0)
 	require.NoError(t, err)
 	assert.Empty(t, cols, "все три уровня удалены одним CTE")
 }
@@ -344,7 +344,7 @@ func TestCollectionStore_MigrateOldDB(t *testing.T) {
 
 	store := NewCollectionRepository(db)
 	ctx := context.Background()
-	cols, err := store.FindByUser(ctx, 1)
+	cols, _, err := store.FindByUser(ctx, 1, 0, 0)
 	require.NoError(t, err)
 	require.Len(t, cols, 1, "строка старой БД пережила миграцию")
 	assert.Equal(t, "Старая", cols[0].Name)
@@ -480,7 +480,7 @@ func TestCollectionStore_TrashRestorePurge(t *testing.T) {
 
 	// В корзину: из списков исчезли, связи целы.
 	require.NoError(t, store.Delete(ctx, root))
-	cols, err := store.FindByUser(ctx, 1)
+	cols, _, err := store.FindByUser(ctx, 1, 0, 0)
 	require.NoError(t, err)
 	assert.Empty(t, cols)
 	trashed, err := store.TrashedCollections(ctx, 1, 0, 0)
@@ -495,7 +495,7 @@ func TestCollectionStore_TrashRestorePurge(t *testing.T) {
 
 	// Восстановление: дерево и элемент на месте.
 	require.NoError(t, store.RestoreCollection(ctx, root))
-	cols, err = store.FindByUser(ctx, 1)
+	cols, _, err = store.FindByUser(ctx, 1, 0, 0)
 	require.NoError(t, err)
 	assert.Len(t, cols, 2)
 	got, err := itemStore.FindByCollection(ctx, season)

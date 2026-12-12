@@ -1,10 +1,23 @@
 package models
 
 import (
+	"fmt"
 	"time"
 
 	"gorm.io/gorm"
 )
+
+// ThumbURL и CoverURL — относительные адреса превью и обложки медиа.
+// Единственное место, где они формируются: адрес выводим из id, поэтому
+// хранить в БД что-то иное (например, путь файла на диске) нельзя —
+// клиенты используют это значение как src картинки.
+func ThumbURL(mediaID uint) string {
+	return fmt.Sprintf("/api/media/%d/thumb", mediaID)
+}
+
+func CoverURL(mediaID uint) string {
+	return fmt.Sprintf("/api/media/%d/cover", mediaID)
+}
 
 type Media struct {
 	ID          uint      `gorm:"primaryKey" json:"id"`
@@ -71,9 +84,7 @@ type Media struct {
 	// (POST /api/media/:id/clip). Отдельно от SourceMediaID: тот означает
 	// «аудиодорожка, извлечённая из видео», и смешивать их нельзя —
 	// экран видео искал бы видеоклип вместо трека.
-	ClipSourceMediaID *uint     `gorm:"index" json:"clip_source_media_id,omitempty"`
-	MetadataID        *uint     `json:"metadata_id,omitempty"`
-	Metadata          *Metadata `json:"metadata,omitempty"`
+	ClipSourceMediaID *uint `gorm:"index" json:"clip_source_media_id,omitempty"`
 	// Tags заполняется репозиторием отдельным запросом (gorm:"-"):
 	// карточкам нужны бейджи, но постоянная связь в preload дорога.
 	Tags      []Tag          `gorm:"-" json:"tags,omitempty"`
@@ -98,22 +109,4 @@ func (m *Media) BeforeCreate(tx *gorm.DB) error {
 		m.VideoKind = nil
 	}
 	return nil
-}
-
-type Metadata struct {
-	ID uint `gorm:"primaryKey" json:"id"`
-	// ExternalID is the ID in the external source (tmdb, ...). It is a plain
-	// index (not unique): manually edited metadata has no external ID and
-	// would otherwise collide on the empty value.
-	ExternalID  string    `gorm:"index" json:"external_id"`
-	Source      string    `json:"source"` // tmdb, tvdb
-	Title       string    `json:"title"`
-	Year        int       `gorm:"index" json:"year"`
-	Description string    `json:"description"`
-	PosterURL   string    `json:"poster_url"`
-	BackdropURL string    `json:"backdrop_url"`
-	Rating      float64   `json:"rating"`
-	Genres      string    `json:"genres"` // JSON array
-	Cast        string    `json:"cast"`   // JSON array
-	CreatedAt   time.Time `json:"created_at"`
 }

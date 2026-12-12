@@ -221,6 +221,19 @@ func randomDeviceCode() (string, error) {
 // ErrInvalidDeviceID — device_id из тела не прошёл проверку формата.
 var ErrInvalidDeviceID = errors.New("invalid device id")
 
+// normalizeEmail приводит адрес к каноническому виду: без пробелов по
+// краям, в нижнем регистре, без display-name. Парсинг заодно отвергает
+// мусор и управляющие символы (SMTP header injection). Общий для
+// request-code и verify-code: код выпускается по каноническому адресу,
+// и сверяться должен он же.
+func normalizeEmail(raw string) (string, error) {
+	addr, err := mail.ParseAddress(strings.TrimSpace(raw))
+	if err != nil {
+		return "", err
+	}
+	return strings.ToLower(addr.Address), nil
+}
+
 // maxDeviceIDLength ограничивает device_id: SQLite не enforced длину,
 // а мегабайтная строка раздувает БД и ломает группировку в ListDevices.
 const maxDeviceIDLength = 128
@@ -389,8 +402,6 @@ func (h *AuthHandler) DeviceCode(c *fiber.Ctx) error {
 		}
 	}
 	interval := 3
-	// Ленивая уборка: отдельный воркер для короткоживущих кодов избыточен.
-	_ = h.deviceAuthRepo.DeleteExpired(c.UserContext())
 	// 6 цифр дают заметно больше коллизий, чем прежние 8 символов.
 	// user_code_hash unique: при совпадении пробуем ещё раз, не отдавая 500.
 	var userCode string
@@ -721,20 +732,16 @@ func (h *AuthHandler) RequestCode(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid request body")
 	}
 
-	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	req.Email = strings.TrimSpace(req.Email)
 	if req.Email == "" {
 		return response.Error(c, fiber.StatusBadRequest, "Email is required")
 	}
 
-	// Validate the email format. Besides rejecting garbage input, this
-	// prevents SMTP header injection through control characters.
-	// Парсинг отбрасывает display-name: allowlist сравнивается по голому
-	// адресу, иначе "User <user@example.com>" не совпал бы со списком.
-	addr, err := mail.ParseAddress(req.Email)
+	email, err := normalizeEmail(req.Email)
 	if err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid email address")
 	}
-	req.Email = strings.ToLower(addr.Address)
+	req.Email = email
 
 	allowed := false
 	for _, e := range h.config.Auth.AllowedEmails {
@@ -795,7 +802,14 @@ func (h *AuthHandler) VerifyCode(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid request body")
 	}
 
-	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	email, err := normalizeEmail(req.Email)
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "Invalid email address")
+	}
+	req.Email = email
+	if req.Code == "" {
+		return response.Error(c, fiber.StatusBadRequest, "Code is required")
+	}
 
 	if !h.otpStore.Verify(req.Email, req.Code) {
 		return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired code")

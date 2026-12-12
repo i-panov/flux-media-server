@@ -1,6 +1,10 @@
 package response
 
-import "github.com/gofiber/fiber/v2"
+import (
+	"reflect"
+
+	"github.com/gofiber/fiber/v2"
+)
 
 // MaxPageSize — верхняя граница размера страницы (DoS-защита).
 const MaxPageSize = 200
@@ -32,11 +36,17 @@ func Error(c *fiber.Ctx, status int, message string) error {
 // limit <= 0 заменяется на defLimit, предел сверху — MaxPageSize,
 // отрицательный offset обнуляется.
 func ClampPage(limit, offset, defLimit int) (int, int) {
+	return ClampPageMax(limit, offset, defLimit, MaxPageSize)
+}
+
+// ClampPageMax — ClampPage со своим потолком страницы: например, список
+// корзины отдаёт страницы больше MaxPageSize.
+func ClampPageMax(limit, offset, defLimit, maxLimit int) (int, int) {
 	if limit <= 0 {
 		limit = defLimit
 	}
-	if limit > MaxPageSize {
-		limit = MaxPageSize
+	if limit > maxLimit {
+		limit = maxLimit
 	}
 	if offset < 0 {
 		offset = 0
@@ -45,7 +55,12 @@ func ClampPage(limit, offset, defLimit int) (int, int) {
 }
 
 // Paginated — единый формат пагинированного ответа {items, total, limit, offset}.
+// Пустая выборка из БД приходит nil-срезом: отдаём [], а не null — клиентские
+// схемы ждут массив.
 func Paginated(c *fiber.Ctx, items interface{}, total int64, limit, offset int) error {
+	if v := reflect.ValueOf(items); v.Kind() == reflect.Slice && v.IsNil() {
+		items = []struct{}{}
+	}
 	return OK(c, fiber.Map{
 		"items":  items,
 		"total":  total,

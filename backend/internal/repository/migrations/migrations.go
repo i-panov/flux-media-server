@@ -11,3 +11,8 @@
 // Поведение и порядок версий 1:1 с исходником; логика не менялась,
 // только runMigrationsVN переименованы в экспортируемые RunVN.
 package migrations
+
+// LatestVersion — номер последней миграции. repository.RunMigrationsWithRoots
+// обязан выполнять версии 1…LatestVersion без пропусков: тесты сверяют
+// с ним число строк в schema_migrations после прогона на чистой базе.
+const LatestVersion uint = 15

@@ -1,6 +1,18 @@
 package models
 
-import "time"
+import (
+	"strings"
+	"time"
+)
+
+// NormArtistName приводит имя артиста к каноническому виду для дедупа:
+// пробелы по краям и регистр значения не имеют. Lower — юникодный
+// (кириллица тоже), поэтому нормализация только в Go, не в SQLite LOWER.
+// Живёт в models: канон нужен и репозиторию, и миграциям, а те не могут
+// импортировать друг друга.
+func NormArtistName(name string) string {
+	return strings.ToLower(strings.TrimSpace(name))
+}
 
 // Artist represents a music artist or creator.
 type Artist struct {

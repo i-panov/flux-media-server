@@ -96,14 +96,15 @@ func TestAuthLoginInvalidCredentials(t *testing.T) {
 func TestAuthVerifyEmptyCode(t *testing.T) {
 	application := newTestAppForAuth(t)
 
-	// Try to verify with empty code (B2 fix)
+	// Пустой код не должен проходить проверку (B2 fix). Это некорректный
+	// запрос, а не неверная попытка: 400, и действующий код не сгорает.
 	b, _ := json.Marshal(map[string]string{"email": "test@example.com", "code": ""})
 	req := httptest.NewRequest("POST", "/api/auth/verify-code", bytes.NewReader(b))
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := application.Fiber.Test(req)
 	require.NoError(t, err)
-	assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
+	assert.Equal(t, fiber.StatusBadRequest, resp.StatusCode)
 }
 
 func TestAuthRegisterFirstUser(t *testing.T) {

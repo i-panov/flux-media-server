@@ -288,6 +288,50 @@ func TestCORSWithConfigSetsHeader(t *testing.T) {
 	resp.Body.Close()
 }
 
+// Браузер сверяет метод preflight с Access-Control-Allow-Methods: метод,
+// которого нет в списке, отклоняется на стороне клиента ещё до запроса.
+// Инвариант: каждый метод, который регистрирует роутер, обязан проходить
+// preflight — иначе кросс-доменный веб-клиент теряет этот маршрут (PATCH
+// переименования устройства в списке отсутствовал).
+func TestCORSPreflightAllowsEveryRegisteredMethod(t *testing.T) {
+	cfg := &config.Config{
+		Server:   config.ServerConfig{Port: 0, Debug: true, MaxUploadSize: 100 << 20, CORSOrigins: "https://example.com"},
+		Database: config.DatabaseConfig{Path: ":memory:"},
+		Auth: config.AuthConfig{
+			JWTSecret: "test-secret-that-is-at-least-32-characters-long", JWTExpiry: 24,
+			CodeLength: 6, CodeExpiry: 300, MaxOTPEntries: 1000, AllowUnknownEmail: true,
+		},
+		Media: config.MediaConfig{VideoPath: t.TempDir() + "/video", AudioPath: t.TempDir() + "/audio"},
+	}
+	application, err := New(cfg, "test")
+	require.NoError(t, err)
+	t.Cleanup(func() { application.Shutdown(context.Background()) })
+
+	registered := map[string]bool{}
+	for _, route := range application.Fiber.GetRoutes() {
+		// HEAD/TRACE/CONNECT Fiber региструет служебно для каждого маршрута;
+		// браузеры не шлют их через fetch (HEAD не требует preflight).
+		if strings.HasPrefix(route.Path, "/api") && route.Method != fiber.MethodHead &&
+			route.Method != fiber.MethodTrace && route.Method != "CONNECT" {
+			registered[route.Method] = true
+		}
+	}
+	require.Contains(t, registered, fiber.MethodPatch, "PATCH-маршруты есть — иначе тест ничего не проверяет")
+
+	for method := range registered {
+		req := httptest.NewRequest(fiber.MethodOptions, "/api/auth/me", nil)
+		req.Header.Set("Origin", "https://example.com")
+		req.Header.Set(fiber.HeaderAccessControlRequestMethod, method)
+		resp, err := application.Fiber.Test(req)
+		require.NoError(t, err)
+		require.Equal(t, fiber.StatusNoContent, resp.StatusCode, "preflight для %s", method)
+		allow := "," + strings.ReplaceAll(resp.Header.Get(fiber.HeaderAccessControlAllowMethods), " ", "") + ","
+		assert.Contains(t, allow, ","+method+",",
+			"метод %s отсутствует в Access-Control-Allow-Methods: %q", method, allow)
+		resp.Body.Close()
+	}
+}
+
 // --- Auth flow ---
 
 func TestAuthRequestCode(t *testing.T) {

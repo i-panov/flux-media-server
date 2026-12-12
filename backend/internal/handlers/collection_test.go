@@ -104,11 +104,11 @@ func TestCollectionHandler_List(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
 
-	var cols []models.Collection
+	var page paged[models.Collection]
 	buf := bytes.Buffer{}
 	buf.ReadFrom(resp.Body)
-	unmarshalData(t, buf.Bytes(), &cols)
-	assert.Len(t, cols, 1)
+	unmarshalData(t, buf.Bytes(), &page)
+	assert.Len(t, page.Items, 1)
 }
 
 func TestCollectionHandler_Update(t *testing.T) {
@@ -422,8 +422,7 @@ func TestCollectionHandler_MoveItemsBulk(t *testing.T) {
 	require.NoError(t, err)
 	buf.Reset()
 	_, _ = buf.ReadFrom(resp.Body)
-	var sourceItems []models.Media
-	unmarshalData(t, buf.Bytes(), &sourceItems)
+	sourceItems := unmarshalMediaPage(t, buf.Bytes())
 	assert.Len(t, sourceItems, 1)
 
 	req = httptest.NewRequest("GET", "/api/collections/"+strconv.Itoa(int(targetID))+"/items", nil)
@@ -431,8 +430,7 @@ func TestCollectionHandler_MoveItemsBulk(t *testing.T) {
 	require.NoError(t, err)
 	buf.Reset()
 	_, _ = buf.ReadFrom(resp.Body)
-	var targetItems []models.Media
-	unmarshalData(t, buf.Bytes(), &targetItems)
+	targetItems := unmarshalMediaPage(t, buf.Bytes())
 	assert.Len(t, targetItems, 2)
 }
 
@@ -465,8 +463,7 @@ func TestCollectionHandler_RemoveItemsBulk(t *testing.T) {
 	require.NoError(t, err)
 	buf.Reset()
 	_, _ = buf.ReadFrom(resp.Body)
-	var items []models.Media
-	unmarshalData(t, buf.Bytes(), &items)
+	items := unmarshalMediaPage(t, buf.Bytes())
 	assert.Empty(t, items)
 }
 
@@ -496,8 +493,7 @@ func TestCollectionHandler_ForeignCollectionNotModified(t *testing.T) {
 	require.NoError(t, err)
 	buf := bytes.Buffer{}
 	_, _ = buf.ReadFrom(resp.Body)
-	var items []models.Media
-	unmarshalData(t, buf.Bytes(), &items)
+	items := unmarshalMediaPage(t, buf.Bytes())
 	assert.Empty(t, items, "в чужую коллекцию не должно попасть ни одного элемента")
 }
 
@@ -522,8 +518,7 @@ func TestCollectionHandler_ForeignCollectionSingleAddNotModified(t *testing.T) {
 	require.NoError(t, err)
 	buf := bytes.Buffer{}
 	_, _ = buf.ReadFrom(resp.Body)
-	var items []models.Media
-	unmarshalData(t, buf.Bytes(), &items)
+	items := unmarshalMediaPage(t, buf.Bytes())
 	assert.Empty(t, items)
 }
 

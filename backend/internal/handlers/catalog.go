@@ -41,11 +41,12 @@ func (h *CatalogHandler) ListWorks(c *fiber.Ctx) error {
 	if err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "invalid tag_ids")
 	}
-	works, err := h.works.List(c.UserContext(), kind, tagIDs...)
+	limit, offset := response.ClampPage(c.QueryInt("limit", defaultPageSize), c.QueryInt("offset", 0), defaultPageSize)
+	works, total, err := h.works.List(c.UserContext(), kind, limit, offset, tagIDs...)
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return response.OK(c, works)
+	return response.Paginated(c, works, total, limit, offset)
 }
 
 func (h *CatalogHandler) GetMediaContext(c *fiber.Ctx) error {
@@ -329,11 +330,12 @@ func (h *CatalogHandler) ListFranchises(c *fiber.Ctx) error {
 	if err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "invalid tag_ids")
 	}
-	rows, err := h.franchises.List(c.UserContext(), tagIDs...)
+	limit, offset := response.ClampPage(c.QueryInt("limit", defaultPageSize), c.QueryInt("offset", 0), defaultPageSize)
+	rows, total, err := h.franchises.List(c.UserContext(), limit, offset, tagIDs...)
 	if err != nil {
 		return h.mapError(c, err)
 	}
-	return response.OK(c, rows)
+	return response.Paginated(c, rows, total, limit, offset)
 }
 
 func (h *CatalogHandler) GetFranchise(c *fiber.Ctx) error {

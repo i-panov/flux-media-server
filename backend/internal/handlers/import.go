@@ -8,7 +8,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
-	"flux/internal/models"
 	"flux/internal/repository"
 	"flux/internal/response"
 	"flux/internal/services"
@@ -108,14 +107,12 @@ func (h *ImportHandler) Start(c *fiber.Ctx) error {
 }
 
 func (h *ImportHandler) List(c *fiber.Ctx) error {
-	jobs, err := h.imports.List(c.UserContext())
+	limit, offset := response.ClampPage(c.QueryInt("limit", defaultPageSize), c.QueryInt("offset", 0), defaultPageSize)
+	jobs, total, err := h.imports.List(c.UserContext(), limit, offset)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to load imports")
 	}
-	if jobs == nil {
-		jobs = []models.ImportJob{}
-	}
-	return response.OK(c, jobs)
+	return response.Paginated(c, jobs, total, limit, offset)
 }
 
 func (h *ImportHandler) Get(c *fiber.Ctx) error {

@@ -32,6 +32,80 @@ type FileMetadata struct {
 	Codec       string // video only
 }
 
+// fileMetadataMode — как applyFileMetadata переносит пользовательские
+// поля (исполнители, альбом, жанр, номера трека и диска).
+type fileMetadataMode struct {
+	// overwrite — непустые значения тегов заменяют уже заполненные поля.
+	overwrite bool
+	// title — заголовок берётся из тегов файла.
+	title bool
+	// description — описание берётся из тегов файла.
+	description bool
+}
+
+// Режимы applyFileMetadata — по одному на каждый путь попадания файла
+// в библиотеку.
+var (
+	// fileMetaFill — существующий файл изменился: пользовательские поля
+	// заполняются только когда пусты, ручные правки не затираются.
+	fileMetaFill = fileMetadataMode{description: true}
+	// fileMetaNew — новая запись сканера: запись пуста, затирать нечего,
+	// поэтому непустые значения тегов записываются; заголовок и описание
+	// берутся из тегов.
+	fileMetaNew = fileMetadataMode{overwrite: true, title: true, description: true}
+	// fileMetaUpload — принятая загрузка: как fileMetaNew, но описание из
+	// тегов не переносится (историческое поведение очереди загрузок).
+	fileMetaUpload = fileMetadataMode{overwrite: true, title: true}
+)
+
+// applyFileMetadata — единственное место, где метаданные файла попадают
+// в запись Media. Блок обязан быть одним: копии в сканере и очереди
+// загрузок уже расходились — очередь теряла album_artist, composer и
+// номера трека/диска.
+//
+// Технические поля (длительность, размеры кадра) перезаписываются всегда:
+// файл по тому же пути мог быть заменён, и оставленные старые пропорции
+// давали бы неверную ориентацию в плеере. Нулевые значения тегов
+// игнорируются — очистить поле через файл нельзя.
+func applyFileMetadata(media *models.Media, meta *FileMetadata, mode fileMetadataMode) {
+	if meta == nil {
+		return
+	}
+	if meta.Duration > 0 {
+		media.Duration = meta.Duration
+	}
+	if len(media.Artists) == 0 && meta.Artist != "" {
+		media.Artists = []models.Artist{{Name: meta.Artist}}
+	}
+	// user применяет правило режима к строковому полю.
+	user := func(current, fromFile string) string {
+		if fromFile == "" || (!mode.overwrite && current != "") {
+			return current
+		}
+		return fromFile
+	}
+	media.Album = user(media.Album, meta.Album)
+	media.AlbumArtist = user(media.AlbumArtist, meta.AlbumArtist)
+	media.Composer = user(media.Composer, meta.Composer)
+	media.Genre = user(media.Genre, meta.Genre)
+	if mode.description {
+		media.Description = user(media.Description, meta.Description)
+	}
+	if mode.title {
+		media.Title = user(media.Title, meta.Title)
+	}
+	// number применяет то же правило к числовому полю (0 = не задано).
+	number := func(current, fromFile int) int {
+		if fromFile <= 0 || (!mode.overwrite && current != 0) {
+			return current
+		}
+		return fromFile
+	}
+	media.TrackNumber = number(media.TrackNumber, meta.TrackNumber)
+	media.DiscNumber = number(media.DiscNumber, meta.DiscNumber)
+	ApplyVideoDimensions(media, meta)
+}
+
 // MetadataExtractor extracts metadata from media files.
 type MetadataExtractor struct{}
 

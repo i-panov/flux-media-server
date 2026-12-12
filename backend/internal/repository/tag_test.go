@@ -167,12 +167,12 @@ func TestFranchiseTagFilter(t *testing.T) {
 	require.NoError(t, tags.SetFranchiseTags(ctx, first.ID, []uint{drama.ID}))
 	require.NoError(t, tags.SetFranchiseTags(ctx, second.ID, []uint{comedy.ID}))
 
-	rows, err := franchises.List(ctx, drama.ID)
+	rows, _, err := franchises.List(ctx, 0, 0, drama.ID)
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 	require.Equal(t, first.ID, rows[0].ID)
 
-	rows, err = franchises.List(ctx)
+	rows, _, err = franchises.List(ctx, 0, 0)
 	require.NoError(t, err)
 	require.Len(t, rows, 2)
 }
@@ -299,7 +299,7 @@ func TestCollectionMediaIncludesTags(t *testing.T) {
 	_, err := items.AddItemAtomic(ctx, collection.ID, media.ID)
 	require.NoError(t, err)
 
-	rows, err := items.FindMediaByCollection(ctx, collection.ID)
+	rows, _, err := items.FindMediaByCollection(ctx, collection.ID, 0, 0)
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 	require.Len(t, rows[0].Tags, 1)

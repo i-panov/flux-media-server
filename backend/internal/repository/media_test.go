@@ -172,7 +172,7 @@ func TestMediaStore_FindByPathBasic(t *testing.T) {
 	got, err := store.FindByPathBasic(ctx, "/media/track.mp3")
 	require.NoError(t, err)
 	assert.Equal(t, "Track", got.Title)
-	assert.Nil(t, got.Metadata, "no preload in the basic lookup")
+	assert.Empty(t, got.Artists, "базовый поиск не грузит связи")
 
 	_, err = store.FindByPathBasic(ctx, "/media/missing.mp3")
 	assert.Error(t, err)
@@ -301,32 +301,6 @@ func TestMediaStore_FindByPathPrefixSiblingDir(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), total)
 	require.Len(t, list, 1)
-}
-
-// Update с Metadata должен сохранять ассоциацию (upsert) и проставлять
-// metadata_id — контракт сохранён от старого Save(media).
-func TestMediaStore_UpdateMetadataAssociation(t *testing.T) {
-	db, err := InitDB(":memory:")
-	require.NoError(t, err)
-	require.NoError(t, AutoMigrate(db))
-
-	store := NewMediaRepository(db)
-	ctx := context.Background()
-
-	media := &models.Media{Title: "Movie", Type: models.MediaTypeVideo, FilePath: "/m.mkv"}
-	require.NoError(t, store.Create(ctx, media))
-
-	media.Metadata = &models.Metadata{Title: "Poster", PosterURL: "/p.jpg", Rating: 8.5}
-	require.NoError(t, store.Update(ctx, media))
-
-	got, err := store.FindByID(ctx, media.ID)
-	require.NoError(t, err)
-	require.NotNil(t, got.Metadata, "metadata association must be saved")
-	assert.Equal(t, "Poster", got.Metadata.Title)
-	assert.Equal(t, "/p.jpg", got.Metadata.PosterURL)
-	assert.Equal(t, 8.5, got.Metadata.Rating)
-	require.NotNil(t, got.MetadataID)
-	assert.Equal(t, got.Metadata.ID, *got.MetadataID)
 }
 
 // Delete должен каскадно удалять и ссылки media_artists (без FK в старых БД).

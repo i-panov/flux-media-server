@@ -54,8 +54,9 @@ func (r *ClipStore) ListActive(ctx context.Context) ([]models.ClipTask, error) {
 	return tasks, err
 }
 
-func (r *ClipStore) List(ctx context.Context) ([]models.ClipTask, error) {
-	var tasks []models.ClipTask
-	err := r.db.WithContext(ctx).Order("id DESC").Limit(30).Find(&tasks).Error
-	return tasks, err
+// List — страница задач нарезки (новые первыми) и их общее число.
+func (r *ClipStore) List(ctx context.Context, limit, offset int) ([]models.ClipTask, int64, error) {
+	return page[models.ClipTask](func() *gorm.DB {
+		return r.db.WithContext(ctx).Order("id DESC")
+	}, limit, offset)
 }

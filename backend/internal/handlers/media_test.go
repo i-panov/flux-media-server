@@ -203,6 +203,12 @@ func TestMediaHandler_DeleteInsideLibrary(t *testing.T) {
 	require.NoError(t, err, "trash keeps the file for restore")
 	_, err = mediaRepo.FindTrashedMedia(context.Background(), 1)
 	require.NoError(t, err)
+
+	// Повторное удаление — 404, а не «снова в корзине»: живой записи нет.
+	resp, err = app.Test(httptest.NewRequest("DELETE", "/api/media/1", nil))
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusNotFound, resp.StatusCode)
+	resp.Body.Close()
 }
 
 func TestMediaHandler_Bulk(t *testing.T) {

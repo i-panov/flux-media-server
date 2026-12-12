@@ -222,7 +222,7 @@ func TestAdminUserDeleteCascade(t *testing.T) {
 	require.NoError(t, fx.db.Model(&models.MediaArtist{}).Count(&linkCount).Error)
 	assert.Equal(t, int64(1), linkCount, "чужие связи media_artists целы")
 
-	adminCols, err := fx.colRepo.FindByUser(ctx, 1)
+	adminCols, _, err := fx.colRepo.FindByUser(ctx, 1, 0, 0)
 	require.NoError(t, err)
 	assert.Len(t, adminCols, 1, "коллекции других юзеров целы")
 	isFav, err := fx.favRepo.IsFavorited(ctx, 1, mediaID)

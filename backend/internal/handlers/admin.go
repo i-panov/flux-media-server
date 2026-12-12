@@ -168,11 +168,14 @@ type originalItem struct {
 // OriginalsList возвращает карантин со статусами заданий и просмотрами
 // в порядке чистки (меньше просмотров → больше размер).
 func (h *AdminHandler) OriginalsList(c *fiber.Ctx) error {
+	limit, offset := response.ClampPage(c.QueryInt("limit", defaultPageSize), c.QueryInt("offset", 0), defaultPageSize)
 	infos, err := h.transQueue.OriginalsStatus()
 	if err != nil {
 		log.Printf("admin: list originals: %v", err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to list originals")
 	}
+	total := len(infos)
+	infos = pageSlice(infos, limit, offset)
 	items := make([]originalItem, 0, len(infos))
 	for _, info := range infos {
 		items = append(items, originalItem{
@@ -184,7 +187,7 @@ func (h *AdminHandler) OriginalsList(c *fiber.Ctx) error {
 			Views:    info.Views,
 		})
 	}
-	return response.OK(c, items)
+	return response.Paginated(c, items, int64(total), limit, offset)
 }
 
 // cleanOriginalName проверяет имя из URL: только плоское имя файла,
@@ -269,11 +272,12 @@ func isTranscodeActive(status string) bool {
 	return status == services.TranscodeTaskQueued || status == services.TranscodeTaskProcessing
 }
 
-// TranscodesList возвращает активные задания и свежие терминальные
-// (в пределах services.TranscodeTerminalTTL). Без пагинации: очередь
-// короткая. Сортировка: активные первыми, внутри групп — по id desc
-// (новые сверху, как ListRecent).
+// TranscodesList возвращает страницу активных заданий и свежих терминальных
+// (в пределах services.TranscodeTerminalTTL). Сортировка: активные первыми,
+// внутри групп — по id desc (новые сверху, как ListRecent); total — по всей
+// выборке до разрезания на страницы.
 func (h *AdminHandler) TranscodesList(c *fiber.Ctx) error {
+	limit, offset := response.ClampPage(c.QueryInt("limit", defaultPageSize), c.QueryInt("offset", 0), defaultPageSize)
 	since := time.Now().Add(-services.TranscodeTerminalTTL)
 	tasks, err := h.taskRepo.ListActiveAndRecent(c.UserContext(), since,
 		[]string{services.TranscodeTaskQueued, services.TranscodeTaskProcessing},
@@ -289,6 +293,8 @@ func (h *AdminHandler) TranscodesList(c *fiber.Ctx) error {
 		}
 		return tasks[i].ID > tasks[j].ID
 	})
+	total := int64(len(tasks))
+	tasks = pageSlice(tasks, limit, offset)
 	items := make([]adminTranscodeItem, 0, len(tasks))
 	for i := range tasks {
 		t := tasks[i]
@@ -308,7 +314,7 @@ func (h *AdminHandler) TranscodesList(c *fiber.Ctx) error {
 			MediaID:    t.MediaID,
 		})
 	}
-	return response.OK(c, items)
+	return response.Paginated(c, items, total, limit, offset)
 }
 
 // TranscodeRetry возвращает failed-задание в очередь.

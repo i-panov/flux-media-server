@@ -129,8 +129,13 @@ func (r *DeviceAuthStore) Consume(ctx context.Context, deviceCodeHash string) (*
 	return &record, nil
 }
 
+// DeleteExpired удаляет все записи с истёкшим сроком независимо от
+// статуса: после expires_at запись не участвует ни в одном запросе
+// (Approve и Consume проверяют срок), а список устройств строится по
+// refresh_tokens. Сами такие строки не исчезают, и таблица росла с каждым
+// входом через TV/QR.
 func (r *DeviceAuthStore) DeleteExpired(ctx context.Context) error {
 	return r.db.WithContext(ctx).
-		Where("expires_at < ? AND status IN ?", time.Now(), []string{models.DeviceAuthPending, models.DeviceAuthApproved}).
+		Where("expires_at < ?", time.Now()).
 		Delete(&models.DeviceAuth{}).Error
 }

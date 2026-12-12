@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log"
 	"strings"
-	"time"
 
 	"flux/internal/models"
 
@@ -14,19 +13,7 @@ import (
 // RunV1 — историческая миграция схемы. Оставлена отдельной,
 // чтобы новая v2 не перезапускала неидемпотентные шаги на уже обновлённой БД.
 func RunV1(db *gorm.DB) error {
-	const schemaVersion = 1
-	return db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.AutoMigrate(&models.SchemaMigration{}); err != nil {
-			return fmt.Errorf("create schema_migrations: %w", err)
-		}
-		var applied int64
-		if err := tx.Model(&models.SchemaMigration{}).
-			Where("version = ?", schemaVersion).Count(&applied).Error; err != nil {
-			return fmt.Errorf("check schema version: %w", err)
-		}
-		if applied > 0 {
-			return nil
-		}
+	return runVersion(db, 1, func(tx *gorm.DB) error {
 		// --- Phase 1: fix indexes and dedupe (from earlier migrations) ---
 
 		// favorites: the old unique index on artist_name alone made every second
@@ -68,7 +55,7 @@ func RunV1(db *gorm.DB) error {
 			return fmt.Errorf("check watch_progresses: %w", err)
 		} else if ok {
 			if err := tx.Exec(`DELETE FROM watch_progresses WHERE id NOT IN (
-				SELECT MAX(id) FROM watch_progresses GROUP BY user_id, media_id)`).Error; err != nil {
+			SELECT MAX(id) FROM watch_progresses GROUP BY user_id, media_id)`).Error; err != nil {
 				return fmt.Errorf("dedupe watch_progresses: %w", err)
 			}
 		}
@@ -76,13 +63,13 @@ func RunV1(db *gorm.DB) error {
 			return fmt.Errorf("check collection_items: %w", err)
 		} else if ok {
 			if err := tx.Exec(`DELETE FROM collection_items WHERE id NOT IN (
-				SELECT MAX(id) FROM collection_items GROUP BY collection_id, media_id)`).Error; err != nil {
+			SELECT MAX(id) FROM collection_items GROUP BY collection_id, media_id)`).Error; err != nil {
 				return fmt.Errorf("dedupe collection_items: %w", err)
 			}
 			// Deduplicate by (collection_id, position) before adding the unique
 			// index idx_collection_position. Keep the newest row per position.
 			if err := tx.Exec(`DELETE FROM collection_items WHERE id NOT IN (
-				SELECT MAX(id) FROM collection_items GROUP BY collection_id, position)`).Error; err != nil {
+			SELECT MAX(id) FROM collection_items GROUP BY collection_id, position)`).Error; err != nil {
 				return fmt.Errorf("dedupe collection_items by position: %w", err)
 			}
 		}
@@ -127,11 +114,11 @@ func RunV1(db *gorm.DB) error {
 			} else if !ok {
 				log.Printf("migration: creating artists table")
 				if err := tx.Exec(`CREATE TABLE IF NOT EXISTS artists (
-					id INTEGER PRIMARY KEY AUTOINCREMENT,
-					name TEXT NOT NULL UNIQUE,
-					created_at DATETIME,
-					updated_at DATETIME
-				)`).Error; err != nil {
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				name TEXT NOT NULL UNIQUE,
+				created_at DATETIME,
+				updated_at DATETIME
+			)`).Error; err != nil {
 					return fmt.Errorf("create artists: %w", err)
 				}
 			}
@@ -140,19 +127,19 @@ func RunV1(db *gorm.DB) error {
 			} else if !ok {
 				log.Printf("migration: creating media_artists table")
 				if err := tx.Exec(`CREATE TABLE IF NOT EXISTS media_artists (
-					media_id INTEGER NOT NULL,
-					artist_id INTEGER NOT NULL,
-					position INTEGER DEFAULT 0,
-					PRIMARY KEY (media_id, artist_id)
-				)`).Error; err != nil {
+				media_id INTEGER NOT NULL,
+				artist_id INTEGER NOT NULL,
+				position INTEGER DEFAULT 0,
+				PRIMARY KEY (media_id, artist_id)
+			)`).Error; err != nil {
 					return fmt.Errorf("create media_artists: %w", err)
 				}
 			}
 
 			// 1. Collect distinct non-empty artist names from media.
 			if err := tx.Exec(`INSERT OR IGNORE INTO artists (name, created_at, updated_at)
-				SELECT DISTINCT TRIM(artist), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-				FROM media WHERE artist IS NOT NULL AND TRIM(artist) <> ''`).Error; err != nil {
+			SELECT DISTINCT TRIM(artist), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+			FROM media WHERE artist IS NOT NULL AND TRIM(artist) <> ''`).Error; err != nil {
 				return fmt.Errorf("migrate artists from media: %w", err)
 			}
 
@@ -161,17 +148,17 @@ func RunV1(db *gorm.DB) error {
 				return fmt.Errorf("check favorites.artist_name: %w", err)
 			} else if ok {
 				if err := tx.Exec(`INSERT OR IGNORE INTO artists (name, created_at, updated_at)
-					SELECT DISTINCT TRIM(artist_name), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-					FROM favorites WHERE artist_name IS NOT NULL AND TRIM(artist_name) <> ''`).Error; err != nil {
+				SELECT DISTINCT TRIM(artist_name), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+				FROM favorites WHERE artist_name IS NOT NULL AND TRIM(artist_name) <> ''`).Error; err != nil {
 					return fmt.Errorf("migrate artists from favorites: %w", err)
 				}
 			}
 
 			// 3. Link media to artists.
 			if err := tx.Exec(`INSERT OR IGNORE INTO media_artists (media_id, artist_id, position)
-				SELECT m.id, a.id, 0
-				FROM media m JOIN artists a ON TRIM(m.artist) = a.name
-				WHERE m.artist IS NOT NULL AND TRIM(m.artist) <> ''`).Error; err != nil {
+			SELECT m.id, a.id, 0
+			FROM media m JOIN artists a ON TRIM(m.artist) = a.name
+			WHERE m.artist IS NOT NULL AND TRIM(m.artist) <> ''`).Error; err != nil {
 				return fmt.Errorf("link media_artists: %w", err)
 			}
 
@@ -189,8 +176,8 @@ func RunV1(db *gorm.DB) error {
 					return fmt.Errorf("add favorites.artist_id: %w", err)
 				}
 				if err := tx.Exec(`UPDATE favorites SET artist_id = (
-					SELECT id FROM artists WHERE name = favorites.artist_name
-				) WHERE artist_name IS NOT NULL AND TRIM(artist_name) <> ''`).Error; err != nil {
+				SELECT id FROM artists WHERE name = favorites.artist_name
+			) WHERE artist_name IS NOT NULL AND TRIM(artist_name) <> ''`).Error; err != nil {
 					return fmt.Errorf("migrate favorites.artist_id: %w", err)
 				}
 				if err := dropColumnIfExists(tx, "favorites", "artist_name"); err != nil {
@@ -222,20 +209,8 @@ func RunV1(db *gorm.DB) error {
 				return fmt.Errorf("migrate artists indexes: %w", err)
 			}
 		}
-
-		return tx.Create(&models.SchemaMigration{
-			Version:   schemaVersion,
-			AppliedAt: time.Now().UTC(),
-		}).Error
+		return nil
 	})
-}
-
-// normArtistName — копия repository.normArtistName (artist.go): пакет
-// migrations не может импортировать repository (цикл импорта), поэтому
-// однострочная нормализация продублирована здесь явно.
-// Канон обязан совпадать с repository: синхронизировать вручную.
-func normArtistName(name string) string {
-	return strings.ToLower(strings.TrimSpace(name))
 }
 
 // NormalizeArtistNames backfills artists.name_norm (Go lower — юникодный,
@@ -259,7 +234,7 @@ func NormalizeArtistNames(tx *gorm.DB) error {
 		return fmt.Errorf("list artists: %w", err)
 	}
 	for i := range artists {
-		norm := normArtistName(artists[i].Name)
+		norm := models.NormArtistName(artists[i].Name)
 		if artists[i].NameNorm == norm {
 			continue
 		}

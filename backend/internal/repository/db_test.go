@@ -41,7 +41,9 @@ func TestAutoMigrate(t *testing.T) {
 	}
 
 	assert.True(t, tableSet["media"])
-	assert.True(t, tableSet["metadata"])
+	// Модели Metadata больше нет: на свежих базах таблица не создаётся.
+	// (В старых она остаётся — удалять нельзя из-за внешнего ключа.)
+	assert.False(t, tableSet["metadata"])
 	assert.True(t, tableSet["users"])
 	assert.True(t, tableSet["watch_progresses"])
 	assert.True(t, tableSet["favorites"])

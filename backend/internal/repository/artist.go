@@ -23,10 +23,11 @@ func NewArtistRepository(db *gorm.DB) *ArtistStore {
 }
 
 // FindAll returns all artists ordered by name.
-func (r *ArtistStore) FindAll(ctx context.Context) ([]models.Artist, error) {
-	var artists []models.Artist
-	err := r.db.WithContext(ctx).Order("name ASC").Find(&artists).Error
-	return artists, err
+// FindAll — страница артистов (по name, id) и их общее число.
+func (r *ArtistStore) FindAll(ctx context.Context, limit, offset int) ([]models.Artist, int64, error) {
+	return page[models.Artist](func() *gorm.DB {
+		return r.db.WithContext(ctx).Order("name ASC, id ASC")
+	}, limit, offset)
 }
 
 // FindByID returns an artist by ID.
@@ -48,7 +49,7 @@ func (r *ArtistStore) Update(ctx context.Context, id uint, name string) (*models
 	result := r.db.WithContext(ctx).
 		Model(&models.Artist{}).
 		Where("id = ?", id).
-		Updates(map[string]any{"name": name, "name_norm": normArtistName(name)})
+		Updates(map[string]any{"name": name, "name_norm": models.NormArtistName(name)})
 	if result.Error != nil {
 		if isUniqueViolation(result.Error) {
 			return nil, ErrArtistNameTaken
@@ -78,13 +79,6 @@ func (r *ArtistStore) Touch(ctx context.Context, id uint) error {
 	return nil
 }
 
-// normArtistName приводит имя к каноническому виду для дедупа:
-// пробелы по краям и регистр значения не имеют. Lower — юникодный
-// (кириллица тоже), поэтому нормализация только в Go, не в SQL.
-func normArtistName(name string) string {
-	return strings.ToLower(strings.TrimSpace(name))
-}
-
 // FindOrCreateByName finds an artist by name or creates a new one.
 // Name is trimmed; empty names are rejected. Match is case-insensitive.
 func (r *ArtistStore) FindOrCreateByName(ctx context.Context, name string) (*models.Artist, error) {
@@ -92,7 +86,7 @@ func (r *ArtistStore) FindOrCreateByName(ctx context.Context, name string) (*mod
 	if name == "" {
 		return nil, errors.New("artist name is empty")
 	}
-	norm := normArtistName(name)
+	norm := models.NormArtistName(name)
 
 	var artist models.Artist
 	err := r.db.WithContext(ctx).Where("name_norm = ?", norm).First(&artist).Error

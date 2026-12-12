@@ -133,8 +133,10 @@ type MediaRepository interface {
 	PurgeMedia(ctx context.Context, id uint) error
 	// FindTrashedMedia грузит trashed-строку (живая — ErrNotInTrash).
 	FindTrashedMedia(ctx context.Context, id uint) (*models.Media, error)
-	// TrashedMedia — плоский список корзины.
+	// TrashedMedia — плоский список корзины (страница limit/offset).
 	TrashedMedia(ctx context.Context, limit, offset int) ([]models.Media, error)
+	// CountTrashed — размер корзины целиком.
+	CountTrashed(ctx context.Context) (int64, error)
 }
 
 // ProgressRepository defines data access methods for WatchProgress entities.
@@ -148,7 +150,8 @@ type ProgressRepository interface {
 
 // ArtistRepository defines data access methods for Artist entities.
 type ArtistRepository interface {
-	FindAll(ctx context.Context) ([]models.Artist, error)
+	// FindAll — страница артистов (limit/offset) и их общее число.
+	FindAll(ctx context.Context, limit, offset int) ([]models.Artist, int64, error)
 	FindByID(ctx context.Context, id uint) (*models.Artist, error)
 	FindOrCreateByName(ctx context.Context, name string) (*models.Artist, error)
 	// Update переименовывает артиста. ErrArtistNameTaken — имя занято,
@@ -173,7 +176,8 @@ type FavoriteRepository interface {
 
 // CollectionRepository defines data access methods for Collection entities.
 type CollectionRepository interface {
-	FindByUser(ctx context.Context, userID uint) ([]models.Collection, error)
+	// FindByUser — страница коллекций пользователя (limit/offset) и их общее число.
+	FindByUser(ctx context.Context, userID uint, limit, offset int) ([]models.Collection, int64, error)
 	FindByID(ctx context.Context, id uint) (*models.Collection, error)
 	// FindChildren возвращает непосредственных детей коллекции.
 	FindChildren(ctx context.Context, id uint) ([]models.Collection, error)
@@ -192,8 +196,11 @@ type CollectionRepository interface {
 	RestoreCollection(ctx context.Context, id uint) error
 	// PurgeCollection сносит поддерево навсегда (элементы + строки).
 	PurgeCollection(ctx context.Context, id uint) error
-	// TrashedCollections — плоский список корзины пользователя.
+	// TrashedCollections — плоский список корзины пользователя
+	// (страница limit/offset).
 	TrashedCollections(ctx context.Context, userID uint, limit, offset int) ([]models.Collection, error)
+	// CountTrashed — размер корзины пользователя целиком.
+	CountTrashed(ctx context.Context, userID uint) (int64, error)
 	// FindTrashedCollection — trashed-строка своего пользователя.
 	FindTrashedCollection(ctx context.Context, userID, id uint) (*models.Collection, error)
 	// SubtreeStats — живые счётчики поддерева для confirm-диалога.
@@ -210,7 +217,8 @@ type CollectionRepository interface {
 type CollectionItemRepository interface {
 	FindByCollection(ctx context.Context, collectionID uint) ([]models.CollectionItem, error)
 	FindByCollectionAndMedia(ctx context.Context, collectionID, mediaID uint) (*models.CollectionItem, error)
-	FindMediaByCollection(ctx context.Context, collectionID uint) ([]models.Media, error)
+	// FindMediaByCollection — страница медиа коллекции (limit/offset) и их общее число.
+	FindMediaByCollection(ctx context.Context, collectionID uint, limit, offset int) ([]models.Media, int64, error)
 	Add(ctx context.Context, item *models.CollectionItem) error
 	// AddItemAtomic добавляет элемент и присваивает позицию MAX(position)+1
 	// в одной транзакции. Дубликат (collection_id, media_id) возвращается

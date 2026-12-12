@@ -45,10 +45,11 @@ func NewCollectionRepository(db *gorm.DB) *CollectionStore {
 	return &CollectionStore{db: db}
 }
 
-func (r *CollectionStore) FindByUser(ctx context.Context, userID uint) ([]models.Collection, error) {
-	var cols []models.Collection
-	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Find(&cols).Error
-	return cols, err
+// FindByUser — страница коллекций пользователя (по id) и их общее число.
+func (r *CollectionStore) FindByUser(ctx context.Context, userID uint, limit, offset int) ([]models.Collection, int64, error) {
+	return page[models.Collection](func() *gorm.DB {
+		return r.db.WithContext(ctx).Where("user_id = ?", userID).Order("id ASC")
+	}, limit, offset)
 }
 
 func (r *CollectionStore) FindByID(ctx context.Context, id uint) (*models.Collection, error) {
@@ -83,6 +84,16 @@ func (r *CollectionStore) TrashedCollections(ctx context.Context, userID uint, l
 	var cols []models.Collection
 	err := q.Find(&cols).Error
 	return cols, err
+}
+
+// CountTrashed — размер корзины пользователя целиком (список отдаётся
+// страницами).
+func (r *CollectionStore) CountTrashed(ctx context.Context, userID uint) (int64, error) {
+	var total int64
+	err := r.db.WithContext(ctx).Unscoped().Model(&models.Collection{}).
+		Where("user_id = ? AND deleted_at IS NOT NULL", userID).
+		Count(&total).Error
+	return total, err
 }
 
 // FindTrashedCollection грузит trashed-строку своего пользователя.
@@ -417,27 +428,27 @@ func (r *CollectionItemStore) FindByCollection(ctx context.Context, collectionID
 
 // FindMediaByCollection returns the full media objects of a collection in
 // insertion order, preloading Metadata and Artists (no N+1 on the client).
-func (r *CollectionItemStore) FindMediaByCollection(ctx context.Context, collectionID uint) ([]models.Media, error) {
-	var media []models.Media
-	err := r.db.WithContext(ctx).
-		Model(&models.Media{}).
-		Joins("JOIN collection_items ON collection_items.media_id = media.id").
-		Where("collection_items.collection_id = ?", collectionID).
-		Order("collection_items.position ASC, collection_items.id ASC").
-		Preload("Metadata").
-		Find(&media).Error
+// FindMediaByCollection — страница медиа коллекции в порядке элементов
+// (position, id) и их общее число. Артисты и теги догружаются только для
+// строк страницы.
+func (r *CollectionItemStore) FindMediaByCollection(ctx context.Context, collectionID uint, limit, offset int) ([]models.Media, int64, error) {
+	media, total, err := page[models.Media](func() *gorm.DB {
+		return r.db.WithContext(ctx).
+			Model(&models.Media{}).
+			Joins("JOIN collection_items ON collection_items.media_id = media.id").
+			Where("collection_items.collection_id = ?", collectionID).
+			Order("collection_items.position ASC, collection_items.id ASC")
+	}, limit, offset)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-
 	if loadErr := LoadArtistsForMedia(r.db.WithContext(ctx), media); loadErr != nil {
-		return nil, loadErr
+		return nil, 0, loadErr
 	}
 	if err := attachTagsToMediaRows(r.db.WithContext(ctx), media); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-
-	return media, nil
+	return media, total, nil
 }
 
 func (r *CollectionItemStore) Add(ctx context.Context, item *models.CollectionItem) error {

@@ -23,8 +23,7 @@ func NewMediaRepository(db *gorm.DB) *MediaStore {
 func (r *MediaStore) FindAll(ctx context.Context, filters MediaFilters, limit, offset int) ([]models.Media, int64, error) {
 	var media []models.Media
 	var total int64
-	query := r.db.WithContext(ctx).
-		Preload("Metadata")
+	query := r.db.WithContext(ctx)
 
 	if filters.Type != "" {
 		query = query.Where("type = ?", filters.Type)
@@ -111,7 +110,6 @@ func (r *MediaStore) FindAll(ctx context.Context, filters MediaFilters, limit, o
 func (r *MediaStore) FindByID(ctx context.Context, id uint) (*models.Media, error) {
 	var media models.Media
 	err := r.db.WithContext(ctx).
-		Preload("Metadata").
 		First(&media, id).Error
 	if err != nil {
 		return &media, err
@@ -137,7 +135,6 @@ func (r *MediaStore) FindByPath(ctx context.Context, path string) (*models.Media
 	// (сканер) по DeletedAt. Живые строки раньше trashed: при нескольких
 	// записях на один путь (замена файла) сканер должен видеть живую.
 	err := r.db.WithContext(ctx).Unscoped().
-		Preload("Metadata").
 		Where("file_path = ?", path).
 		Order("deleted_at").Order("id").First(&media).Error
 	if err != nil {
@@ -186,17 +183,8 @@ func (r *MediaStore) FindImagesWithPHash(ctx context.Context, excludeID uint) ([
 	return media, err
 }
 
-// FindVideosMissingDimensions отдаёт живые видео без размеров кадра.
-//
-// Фильтр по ОБОИМ размерам (width = 0 OR height = 0): клиенту нужна
-// пара, а не одно число — при width > 0 и height = 0 запись не
-// заполнилась бы никогда (фильтр по width её не видел), и пропорции
-// остались бы неопределёнными.
-//
-// Мягкий фильтр: битый файл, который ffprobe не осилил, не должен
-// заставлять заливку переспрашивать его при каждом старте — достаточно,
-// чтобы он не уехал в конец очереди навсегда. Порядок по ID: заливка
-// идёт до конца, а не крутится по кругу.
+// FindMissingThumbnails отдаёт видео и картинки без превью, по порядку ID:
+// заливка идёт до конца, а не крутится по кругу.
 func (r *MediaStore) FindMissingThumbnails(ctx context.Context, limit int) ([]models.Media, error) {
 	var rows []models.Media
 	err := r.db.WithContext(ctx).
@@ -261,6 +249,17 @@ func (r *MediaStore) UpdateThumbnailURL(ctx context.Context, id uint, url string
 		Update("thumbnail_url", url).Error
 }
 
+// FindVideosMissingDimensions отдаёт живые видео без размеров кадра.
+//
+// Фильтр по ОБОИМ размерам (width = 0 OR height = 0): клиенту нужна
+// пара, а не одно число — при width > 0 и height = 0 запись не
+// заполнялась бы никогда (фильтр по width её не видел), и пропорции
+// остались бы неопределёнными.
+//
+// Мягкий фильтр: битый файл, который ffprobe не осилил, не должен
+// заставлять заливку переспрашивать его при каждом старте — достаточно,
+// чтобы он не уехал в конец очереди навсегда. Порядок по ID: заливка
+// идёт до конца, а не крутится по кругу.
 func (r *MediaStore) FindVideosMissingDimensions(ctx context.Context, limit int) ([]models.Media, error) {
 	if limit <= 0 {
 		limit = 50
@@ -300,7 +299,6 @@ func (r *MediaStore) FindByIDs(ctx context.Context, ids []uint) ([]models.Media,
 	}
 	var media []models.Media
 	if err := r.db.WithContext(ctx).
-		Preload("Metadata").
 		Where("media.id IN ?", ids).
 		Order("media.id ASC").
 		Find(&media).Error; err != nil {
@@ -447,9 +445,6 @@ type MetadataPatch struct {
 	Year        *int
 	Artists     *[]string
 	SourceURL   *string
-	PosterURL   *string
-	Rating      *float64
-	Genres      *string
 }
 
 // PatchMetadata применяет patch метаданных в одной транзакции. Отдельный
@@ -461,7 +456,7 @@ func (r *MediaStore) PatchMetadata(ctx context.Context, id uint, p MetadataPatch
 	}
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var media models.Media
-		if err := tx.Preload("Metadata").First(&media, id).Error; err != nil {
+		if err := tx.First(&media, id).Error; err != nil {
 			return err
 		}
 
@@ -510,48 +505,9 @@ func (r *MediaStore) PatchMetadata(ctx context.Context, id uint, p MetadataPatch
 			}
 		}
 
-		// Постер нормализуем до решения о создании строки: "   " — это
-		// очистка, а не значение, ради которого стоит заводить Metadata.
-		var normalizedPosterURL string
-		if p.PosterURL != nil {
-			normalized, err := metadata.NormalizeSourceURL(*p.PosterURL)
-			if err != nil {
-				return err
-			}
-			normalizedPosterURL = normalized
-		}
-		// Пустые значения без существующей строки Metadata — это no-op:
-		// не создаём пустую Metadata ради очистки несуществующего поля.
-		hasMetaValue := (p.PosterURL != nil && normalizedPosterURL != "") ||
-			(p.Rating != nil && *p.Rating != 0) ||
-			(p.Genres != nil && *p.Genres != "")
-		if (p.PosterURL != nil || p.Rating != nil || p.Genres != nil) && (media.Metadata != nil || hasMetaValue) {
-			meta := media.Metadata
-			if meta == nil {
-				meta = &models.Metadata{}
-				if err := tx.Create(meta).Error; err != nil {
-					return err
-				}
-				if err := tx.Model(&media).Update("metadata_id", meta.ID).Error; err != nil {
-					return err
-				}
-			}
-			if p.PosterURL != nil {
-				meta.PosterURL = normalizedPosterURL
-			}
-			if p.Rating != nil {
-				meta.Rating = *p.Rating
-			}
-			if p.Genres != nil {
-				meta.Genres = *p.Genres
-			}
-			if err := tx.Save(meta).Error; err != nil {
-				return err
-			}
-		}
-		// Metadata/artists-only patch не проходит через Updates(media),
-		// поэтому updated_at бампаем явно — он служит cache-buster'ом.
-		if len(updates) == 0 && (p.Artists != nil || p.PosterURL != nil || p.Rating != nil || p.Genres != nil) {
+		// Artists-only patch не проходит через Updates(media), поэтому
+		// updated_at бампаем явно — он служит cache-buster'ом.
+		if len(updates) == 0 && p.Artists != nil {
 			if err := tx.Model(&media).UpdateColumn("updated_at", time.Now()).Error; err != nil {
 				return err
 			}
@@ -567,14 +523,17 @@ func (r *MediaStore) PatchMetadata(ctx context.Context, id uint, p MetadataPatch
 func updateMediaTx(tx *gorm.DB, media *models.Media) error {
 	// Запись существует? Без проверки удаление между Find и Update — или
 	// вызов в обход чтения вообще — дало бы 200 с фантомом (при пустом
-	// updates не пишется ничего, и пропажа видна только здесь).
-	// Один индексированный COUNT по первичному ключу на фоне ffprobe
-	// и файлового IO незаметен даже на горячем пути сканера.
-	var count int64
-	if err := tx.Model(&models.Media{}).Where("id = ?", media.ID).Count(&count).Error; err != nil {
+	// updates не пишется ничего, и пропадание видна только здесь).
+	// Читаем заодно текущий тип: при его смене video_kind обязан
+	// последовать за ним (см. ниже). Один индексированный запрос по
+	// первичному ключу на фоне ffprobe и файлового IO незаметен даже на
+	// горячем пути сканера.
+	var storedTypes []models.MediaType
+	if err := tx.Model(&models.Media{}).Where("id = ?", media.ID).Limit(1).
+		Pluck("type", &storedTypes).Error; err != nil {
 		return err
 	}
-	if count == 0 {
+	if len(storedTypes) == 0 {
 		return gorm.ErrRecordNotFound
 	}
 
@@ -612,9 +571,29 @@ func updateMediaTx(tx *gorm.DB, media *models.Media) error {
 	}
 	if media.Type != "" {
 		updates["type"] = media.Type
+		if media.Type != storedTypes[0] {
+			// Файл по пути заменили медиа другого типа. video_kind обязан
+			// соответствовать новому типу, иначе триггер media_video_kind
+			// отклоняет всю запись — и она навсегда остаётся со старым
+			// типом, а каждый скан заново хэширует файл. Тот же тип у
+			// частично заполненной структуры video_kind не трогает.
+			updates["video_kind"] = videoKindForType(media.Type)
+		}
 	}
 	if media.Album != "" {
 		updates["album"] = media.Album
+	}
+	if media.AlbumArtist != "" {
+		updates["album_artist"] = media.AlbumArtist
+	}
+	if media.Composer != "" {
+		updates["composer"] = media.Composer
+	}
+	if media.TrackNumber != 0 {
+		updates["track_number"] = media.TrackNumber
+	}
+	if media.DiscNumber != 0 {
+		updates["disc_number"] = media.DiscNumber
 	}
 	if media.Genre != "" {
 		updates["genre"] = media.Genre
@@ -646,25 +625,9 @@ func updateMediaTx(tx *gorm.DB, media *models.Media) error {
 	if media.CoverURL != "" {
 		updates["cover_url"] = media.CoverURL
 	}
-	if media.MetadataID != nil && media.Metadata == nil {
-		updates["metadata_id"] = *media.MetadataID
-	}
 	if len(updates) > 0 {
 		if err := tx.Model(media).Updates(updates).Error; err != nil {
 			return err
-		}
-	}
-
-	// Has-one Metadata сохраняется явно: Updates не трогает ассоциации,
-	// а старый Save(media) сохранял её через upsert.
-	if media.Metadata != nil {
-		if err := tx.Save(media.Metadata).Error; err != nil {
-			return err
-		}
-		if media.MetadataID == nil || *media.MetadataID != media.Metadata.ID {
-			if err := tx.Model(media).Update("metadata_id", media.Metadata.ID).Error; err != nil {
-				return err
-			}
 		}
 	}
 
@@ -672,6 +635,15 @@ func updateMediaTx(tx *gorm.DB, media *models.Media) error {
 	// про nil vs пустой срез).
 	if artistsLoaded {
 		return tx.Model(media).Association("Artists").Replace(&media.Artists)
+	}
+	return nil
+}
+
+// videoKindForType — значение video_kind, обязательное для типа
+// (инвариант триггеров media_video_kind): у видео movie, у остальных NULL.
+func videoKindForType(mediaType models.MediaType) any {
+	if mediaType == models.MediaTypeVideo {
+		return models.VideoKindMovie
 	}
 	return nil
 }
@@ -686,7 +658,7 @@ func resolveArtists(db *gorm.DB, artists []models.Artist) ([]models.Artist, erro
 		if name == "" {
 			continue
 		}
-		norm := normArtistName(name)
+		norm := models.NormArtistName(name)
 		var existing models.Artist
 		err := db.Where("name_norm = ?", norm).First(&existing).Error
 		if err == nil {
@@ -728,12 +700,22 @@ func (r *MediaStore) Delete(ctx context.Context, id uint) error {
 	// Пользовательская корзина: только флаг, без каскадов и без файлов —
 	// связи (избранное, прогресс, коллекции) и восстановление целы.
 	// AutoTrashed=false важно: purge такой записи удалит файл с диска.
-	return r.db.WithContext(ctx).Model(&models.Media{}).
+	result := r.db.WithContext(ctx).Model(&models.Media{}).
 		Where("id = ?", id).
 		Updates(map[string]any{
 			"deleted_at":   time.Now().UTC(),
 			"auto_trashed": false,
-		}).Error
+		})
+	if result.Error != nil {
+		return result.Error
+	}
+	// GORM сам добавляет deleted_at IS NULL: 0 строк — записи нет либо она
+	// уже в корзине. Молчаливый успех скрывал опечатку в id и гонку двух
+	// удалений.
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
 // TrashMissing — soft delete по причине пропажи файла. В отличие от
@@ -826,12 +808,10 @@ func (r *MediaStore) RelinkTrashedMedia(ctx context.Context, id uint, path, file
 
 // PurgeMedia сносит медиа навсегда: связи каскадом, строка — hard,
 // файлы стирает вызывающий хендлер (как раньше делал Delete).
-// Metadata сносится тоже, но только если на неё никто больше
-// не ссылается (защита от shared-строк).
 func (r *MediaStore) PurgeMedia(ctx context.Context, id uint) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var media models.Media
-		if err := tx.Unscoped().Select("id", "metadata_id").First(&media, id).Error; err != nil {
+		if err := tx.Unscoped().Select("id").First(&media, id).Error; err != nil {
 			return err
 		}
 		if err := cascadeDelete(tx, "media_id", id,
@@ -862,19 +842,6 @@ func (r *MediaStore) PurgeMedia(ctx context.Context, id uint) error {
 			SELECT artist_id FROM favorites WHERE artist_id IS NOT NULL
 		)`).Error; err != nil {
 			return err
-		}
-		if media.MetadataID != nil {
-			var refs int64
-			if err := tx.Model(&models.Media{}).Unscoped().
-				Where("metadata_id = ?", *media.MetadataID).
-				Count(&refs).Error; err != nil {
-				return err
-			}
-			if refs == 0 {
-				if err := tx.Unscoped().Delete(&models.Metadata{}, *media.MetadataID).Error; err != nil {
-					return err
-				}
-			}
 		}
 		return nil
 	})
@@ -907,6 +874,16 @@ func (r *MediaStore) TrashedMedia(ctx context.Context, limit, offset int) ([]mod
 		q = q.Offset(offset)
 	}
 	return media, q.Find(&media).Error
+}
+
+// CountTrashed — размер корзины целиком: список отдаётся страницами, а
+// клиенту нужно знать, сколько всего в корзине.
+func (r *MediaStore) CountTrashed(ctx context.Context) (int64, error) {
+	var total int64
+	err := r.db.WithContext(ctx).Unscoped().Model(&models.Media{}).
+		Where("deleted_at IS NOT NULL").
+		Count(&total).Error
+	return total, err
 }
 
 // IncrementViews добавляет один старт стриминга. Ошибка не должна ронять

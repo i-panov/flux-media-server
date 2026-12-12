@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -119,4 +120,33 @@ func TestWatcherRestartWhileRunningDeliversWithLiveCtx(t *testing.T) {
 	sc.mu.Unlock()
 	require.NotNil(t, lastCT)
 	require.NoError(t, lastCT.Err(), "HandleFSEvents вызван с отменённым контекстом старого запуска")
+}
+
+// TestWatcherContinuousEventsFlushWithinMaxWait: debounce сдвигается каждым
+// событием, поэтому при непрерывном потоке (копирование большого каталога
+// в отслеживаемую папку) без предельного срока пачка откладывалась до
+// первой паузы — файлы не появлялись в библиотеке, пока копирование не
+// закончится.
+func TestWatcherContinuousEventsFlushWithinMaxWait(t *testing.T) {
+	sc := &stubWatcherScanner{got: make(chan []FSEvent, 10)}
+	w := NewWatcherService(sc)
+	w.debounceDur = 200 * time.Millisecond
+	w.debounceMaxWait = 500 * time.Millisecond
+	dir := t.TempDir()
+	require.NoError(t, w.StartWithPaths([]string{dir}))
+	defer w.Stop()
+
+	// События приходят чаще debounce — таймер всё время сдвигается.
+	overall := time.After(5 * time.Second)
+	for i := 0; ; i++ {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%d.mp4", i)), []byte("x"), 0644))
+		select {
+		case events := <-sc.got:
+			require.NotEmpty(t, events, "пачка ушла сканеру, хотя поток событий не прерывался")
+			return
+		case <-time.After(50 * time.Millisecond):
+		case <-overall:
+			t.Fatal("непрерывный поток событий не обработан: debounce без предельного срока")
+		}
+	}
 }

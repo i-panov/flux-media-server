@@ -228,6 +228,9 @@ func (s *ClipService) run(ctx context.Context, task *models.ClipTask, source *mo
 		delete(s.running, task.ID)
 		s.mu.Unlock()
 	}()
+	// Паника роняла сервер и навсегда занимала слот нарезки: задача
+	// оставалась в processing, а новая получала ErrClipBusy.
+	defer recoverPanic("clip", func(any) { s.fail(task, errBackgroundPanic) })()
 	_ = s.clips.Update(ctx, task.ID, map[string]any{
 		"status": models.ClipProcessing, "progress": 10,
 	})
@@ -320,10 +323,17 @@ func (s *ClipService) run(ctx context.Context, task *models.ClipTask, source *mo
 		s.fail(task, fmt.Errorf("media was not created"))
 		return
 	}
-	_ = s.media.SetClipSourceMediaID(context.Background(), mediaID, source.ID)
-	_, _ = s.media.PatchMetadata(context.Background(), mediaID, repository.MetadataPatch{
+	// Связь с источником и заголовок — необязательные доводки: трек уже
+	// в библиотеке, поэтому ошибка не роняет задачу, но и не глотается.
+	background := context.Background()
+	if err := s.media.SetClipSourceMediaID(background, mediaID, source.ID); err != nil {
+		log.Printf("clip %d: link to source %d for media %d: %v", task.ID, source.ID, mediaID, err)
+	}
+	if _, err := s.media.PatchMetadata(background, mediaID, repository.MetadataPatch{
 		Title: &task.Title,
-	})
+	}); err != nil {
+		log.Printf("clip %d: set title for media %d: %v", task.ID, mediaID, err)
+	}
 	_ = s.clips.Update(context.Background(), task.ID, map[string]any{
 		"status": models.ClipDone, "progress": 100, "output_media_id": mediaID,
 	})

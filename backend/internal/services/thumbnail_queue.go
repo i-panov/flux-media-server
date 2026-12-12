@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log"
-	"strconv"
 
 	"gorm.io/gorm"
 
@@ -146,20 +145,19 @@ func (s *ThumbnailQueueService) processThumbnail(ctx context.Context, media *mod
 	if s.thumb.Exists(media.ID) {
 		// Файл есть, но URL потерян — восстанавливаем ссылку.
 		if media.ThumbnailURL == "" {
-			url := "/api/media/" + strconv.FormatUint(uint64(media.ID), 10) + "/thumb"
-			if err := s.media.UpdateThumbnailURL(ctx, media.ID, url); err != nil {
+			if err := s.media.UpdateThumbnailURL(ctx, media.ID, models.ThumbURL(media.ID)); err != nil {
 				log.Printf("thumbnail queue: restore url %d: %v", media.ID, err)
 				return false
 			}
 		}
 		return true
 	}
-	url := s.thumb.GenerateWithContext(ctx, media.ID, media.FilePath)
-	if url == "" {
+	// GenerateWithContext возвращает путь ФС — в БД лежит только API-адрес.
+	if s.thumb.GenerateWithContext(ctx, media.ID, media.FilePath) == "" {
 		log.Printf("thumbnail queue: generation failed for %d", media.ID)
 		return false
 	}
-	if err := s.media.UpdateThumbnailURL(ctx, media.ID, url); err != nil {
+	if err := s.media.UpdateThumbnailURL(ctx, media.ID, models.ThumbURL(media.ID)); err != nil {
 		log.Printf("thumbnail queue: save url for %d: %v", media.ID, err)
 		return false
 	}
@@ -174,7 +172,7 @@ func (s *ThumbnailQueueService) processCover(ctx context.Context, media *models.
 		_ = s.media.SetCoverAttempted(ctx, media.ID, true)
 		return false
 	}
-	if err := s.media.UpdateCoverURL(ctx, media.ID, "/api/media/"+strconv.FormatUint(uint64(media.ID), 10)+"/cover"); err != nil {
+	if err := s.media.UpdateCoverURL(ctx, media.ID, models.CoverURL(media.ID)); err != nil {
 		return false
 	}
 	_ = s.media.SetCoverAttempted(ctx, media.ID, true)

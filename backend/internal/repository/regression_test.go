@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"flux/internal/models"
+	"flux/internal/repository/migrations"
 )
 
 // Regression test: the old unique index on artist_name alone made every
@@ -86,18 +87,6 @@ func TestCollectionItemStore_NoDuplicates(t *testing.T) {
 	assert.Error(t, err, "duplicate collection item must be rejected by unique index")
 }
 
-// Regression test: metadata external_id must NOT be unique — manual metadata
-// updates create rows with empty external IDs and must not collide.
-func TestMetadata_EmptyExternalIDNoCollision(t *testing.T) {
-	db, err := InitDB(":memory:")
-	require.NoError(t, err)
-	require.NoError(t, AutoMigrate(db))
-
-	require.NoError(t, db.Create(&models.Metadata{Title: "a"}).Error)
-	require.NoError(t, db.Create(&models.Metadata{Title: "b"}).Error,
-		"second metadata row with empty external_id must succeed")
-}
-
 // Migrations must be idempotent and safe on a fresh database.
 func TestRunMigrationsOnFreshDB(t *testing.T) {
 	db, err := InitDB(":memory:")
@@ -108,5 +97,5 @@ func TestRunMigrationsOnFreshDB(t *testing.T) {
 	require.NoError(t, RunMigrations(db))
 	var versions int64
 	require.NoError(t, db.Model(&models.SchemaMigration{}).Count(&versions).Error)
-	assert.Equal(t, int64(14), versions, "версия миграции записывается один раз")
+	assert.Equal(t, int64(migrations.LatestVersion), versions, "версия миграции записывается один раз")
 }

@@ -64,8 +64,9 @@ func (r *ImportStore) ListActive(ctx context.Context) ([]models.ImportJob, error
 	return jobs, err
 }
 
-func (r *ImportStore) List(ctx context.Context) ([]models.ImportJob, error) {
-	var jobs []models.ImportJob
-	err := r.db.WithContext(ctx).Order("id DESC").Limit(30).Find(&jobs).Error
-	return jobs, err
+// List — страница заданий импорта (новые первыми) и их общее число.
+func (r *ImportStore) List(ctx context.Context, limit, offset int) ([]models.ImportJob, int64, error) {
+	return page[models.ImportJob](func() *gorm.DB {
+		return r.db.WithContext(ctx).Order("id DESC")
+	}, limit, offset)
 }

@@ -26,7 +26,7 @@ func TestCollectionStore_CreateAndFindByUser(t *testing.T) {
 		Type:   models.MediaTypeVideo,
 	}))
 
-	cols, err := store.FindByUser(ctx, 1)
+	cols, _, err := store.FindByUser(ctx, 1, 0, 0)
 	assert.NoError(t, err)
 	assert.Len(t, cols, 1)
 	assert.Equal(t, "Want to Watch", cols[0].Name)

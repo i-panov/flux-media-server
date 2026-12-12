@@ -129,8 +129,6 @@ type StorageConfig struct {
 	AutoCleanupOriginals bool `yaml:"auto_cleanup_originals"`
 }
 
-// TranscodeConfig — параметры нормализации видео в домашний формат
-// (MP4 + H.264, потолок — MaxHeight).
 // MediaLoaderConfig — внешний сервис media-loader: yt-dlp/ffmpeg за
 // пределами Flux. Пустой URL отключает интеграцию.
 type MediaLoaderConfig struct {
@@ -139,6 +137,8 @@ type MediaLoaderConfig struct {
 	Timeout int    `yaml:"timeout"` // seconds; 0 → 30
 }
 
+// TranscodeConfig — параметры нормализации видео в домашний формат
+// (MP4 + H.264, потолок — MaxHeight).
 type TranscodeConfig struct {
 	// CRF — указатель, чтобы отличать «не задано» (nil → 20) от
 	// явного 0: lossless-CRF 0 противоречит задаче (огромные файлы,

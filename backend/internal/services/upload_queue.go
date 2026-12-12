@@ -701,27 +701,7 @@ func (q *UploadQueue) continueWithMedia(job *UploadJob, media *models.Media) {
 	// задание: файл может не иметь тегов или быть обрезанным — запись
 	// остаётся валидной.
 	if fileMeta := q.extract.ExtractFromFileContext(ctx, job.filePath); fileMeta != nil {
-		if fileMeta.Duration > 0 {
-			media.Duration = fileMeta.Duration
-		}
-		if fileMeta.Artist != "" {
-			media.Artists = []models.Artist{{Name: fileMeta.Artist}}
-		}
-		if fileMeta.Album != "" {
-			media.Album = fileMeta.Album
-		}
-		if fileMeta.Genre != "" {
-			media.Genre = fileMeta.Genre
-		}
-		if fileMeta.Width > 0 {
-			media.Width = fileMeta.Width
-		}
-		if fileMeta.Height > 0 {
-			media.Height = fileMeta.Height
-		}
-		if fileMeta.Title != "" {
-			media.Title = fileMeta.Title
-		}
+		applyFileMetadata(media, fileMeta, fileMetaUpload)
 		if err := q.media.Update(ctx, media); err != nil {
 			q.fail(job, err, "Failed to update media metadata")
 			return
@@ -736,7 +716,7 @@ func (q *UploadQueue) continueWithMedia(job *UploadJob, media *models.Media) {
 	// URL — фронтенд строит полный адрес сам.
 	thumbPath := q.thumbSvc.GenerateWithContext(ctx, media.ID, job.filePath)
 	if thumbPath != "" {
-		media.ThumbnailURL = fmt.Sprintf("/api/media/%d/thumb", media.ID)
+		media.ThumbnailURL = models.ThumbURL(media.ID)
 		if err := q.media.Update(ctx, media); err != nil {
 			q.fail(job, err, "Failed to update media thumbnail")
 			return
@@ -780,7 +760,7 @@ func (q *UploadQueue) continueWithMedia(job *UploadJob, media *models.Media) {
 	// Обложка из встроенного арта — для аудио и видео.
 	if !job.mediaType.IsImage() {
 		if coverPath := q.thumbSvc.ExtractCoverContext(ctx, media.ID, job.filePath); coverPath != "" {
-			media.CoverURL = fmt.Sprintf("/api/media/%d/cover", media.ID)
+			media.CoverURL = models.CoverURL(media.ID)
 			if err := q.media.Update(ctx, media); err != nil {
 				q.fail(job, err, "Failed to update media cover")
 				return

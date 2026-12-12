@@ -81,14 +81,15 @@ func (h *CollectionHandler) List(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnauthorized, "Unauthorized")
 	}
 
+	limit, offset := response.ClampPage(c.QueryInt("limit", defaultPageSize), c.QueryInt("offset", 0), defaultPageSize)
 	ctx := c.UserContext()
-	cols, err := h.colRepo.FindByUser(ctx, userID)
+	cols, total, err := h.colRepo.FindByUser(ctx, userID, limit, offset)
 	if err != nil {
 		log.Printf("List collections: %v", err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch collections")
 	}
 
-	return response.OK(c, cols)
+	return response.Paginated(c, cols, total, limit, offset)
 }
 
 func (h *CollectionHandler) Update(c *fiber.Ctx) error {
@@ -363,18 +364,16 @@ func (h *CollectionHandler) ListItems(c *fiber.Ctx) error {
 		return nil
 	}
 
+	limit, offset := response.ClampPage(c.QueryInt("limit", defaultPageSize), c.QueryInt("offset", 0), defaultPageSize)
 	ctx := c.UserContext()
 	// Return full media objects so clients don't need N+1 requests.
-	media, err := h.itemRepo.FindMediaByCollection(ctx, collectionID)
+	media, total, err := h.itemRepo.FindMediaByCollection(ctx, collectionID, limit, offset)
 	if err != nil {
 		log.Printf("List collection items: %v", err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch items")
 	}
-	if media == nil {
-		media = []models.Media{}
-	}
 
-	return response.OK(c, media)
+	return response.Paginated(c, media, total, limit, offset)
 }
 
 // maxBulkItems — потолок числа элементов в групповой операции.

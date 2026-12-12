@@ -33,15 +33,17 @@ func (r *FranchiseStore) Create(ctx context.Context, franchise *models.Franchise
 	return r.db.WithContext(ctx).Create(franchise).Error
 }
 
-func (r *FranchiseStore) List(ctx context.Context, tagIDs ...uint) ([]models.Franchise, error) {
-	var rows []models.Franchise
-	query := r.db.WithContext(ctx)
-	if len(tagIDs) > 0 {
-		query = query.Where("franchises.id IN (SELECT franchise_id FROM franchise_tags WHERE tag_id IN ?)", tagIDs)
-	}
-	err := query.Order("name ASC, id ASC").Find(&rows).Error
+// List — страница франшиз (по name, id) и их общее число по фильтру.
+func (r *FranchiseStore) List(ctx context.Context, limit, offset int, tagIDs ...uint) ([]models.Franchise, int64, error) {
+	rows, total, err := page[models.Franchise](func() *gorm.DB {
+		query := r.db.WithContext(ctx).Order("name ASC, id ASC")
+		if len(tagIDs) > 0 {
+			query = query.Where("franchises.id IN (SELECT franchise_id FROM franchise_tags WHERE tag_id IN ?)", tagIDs)
+		}
+		return query
+	}, limit, offset)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if len(rows) > 0 {
 		ids := make([]uint, 0, len(rows))
@@ -50,13 +52,13 @@ func (r *FranchiseStore) List(ctx context.Context, tagIDs ...uint) ([]models.Fra
 		}
 		links, tagsByID, err := loadTagLinks(r.db.WithContext(ctx), "franchise_tags", "franchise_id", ids)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		for i := range rows {
 			rows[i].Tags = tagsFor(links[rows[i].ID], tagsByID)
 		}
 	}
-	return rows, nil
+	return rows, total, nil
 }
 
 func franchiseTags(db *gorm.DB, franchiseID uint) ([]models.Tag, error) {
@@ -213,20 +215,8 @@ func (r *FranchiseStore) ReorderEntries(ctx context.Context, franchiseID uint, i
 		if err := tx.Where("franchise_id = ?", franchiseID).Find(&existing).Error; err != nil {
 			return err
 		}
-		if len(existing) != len(ids) {
+		if !sameIDSet(existing, func(entry models.FranchiseEntry) uint { return entry.ID }, ids) {
 			return ErrInvalidOrder
-		}
-		want := make(map[uint]struct{}, len(ids))
-		for _, id := range ids {
-			want[id] = struct{}{}
-		}
-		if len(want) != len(ids) {
-			return ErrInvalidOrder
-		}
-		for _, row := range existing {
-			if _, ok := want[row.ID]; !ok {
-				return ErrInvalidOrder
-			}
 		}
 		for pos, id := range ids {
 			if err := tx.Model(&models.FranchiseEntry{}).Where("id = ?", id).

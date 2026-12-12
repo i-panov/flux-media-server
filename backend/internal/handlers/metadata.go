@@ -91,9 +91,6 @@ func (h *MetadataHandler) Update(c *fiber.Ctx) error {
 		Album       *string   `json:"album"`
 		Genre       *string   `json:"genre"`
 		Year        *int      `json:"year"`
-		PosterURL   *string   `json:"poster_url"`
-		Rating      *float64  `json:"rating"`
-		Genres      *string   `json:"genres"`
 		SourceURL   *string   `json:"source_url"`
 	}
 	if err := c.BodyParser(&req); err != nil {
@@ -115,27 +112,9 @@ func (h *MetadataHandler) Update(c *fiber.Ctx) error {
 		sourceURL = &normalized
 	}
 
-	// Постер валидируем тем же валидатором, что source_url: http(s),
-	// без credentials. Пустая строка — валидное «очистить».
-	var posterURL *string
-	if req.PosterURL != nil {
-		normalized, err := metadata.NormalizeSourceURL(*req.PosterURL)
-		if err != nil {
-			msg := "Invalid poster_url: must be an http(s) URL"
-			if errors.Is(err, metadata.ErrSourceURLTooLong) {
-				msg = "Invalid poster_url: too long (max 2048 characters)"
-			}
-			return response.Error(c, fiber.StatusBadRequest, msg)
-		}
-		posterURL = &normalized
-	}
-
 	// 0 — валидное «год неизвестен»: редактор должен уметь очищать поле.
 	if req.Year != nil && *req.Year != 0 && !metadata.IsValidYear(*req.Year) {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid year: must be between 1888 and current year + 2")
-	}
-	if req.Rating != nil && (*req.Rating < 0 || *req.Rating > 10) {
-		return response.Error(c, fiber.StatusBadRequest, "Invalid rating: must be between 0 and 10")
 	}
 
 	patch := repository.MetadataPatch{
@@ -146,9 +125,6 @@ func (h *MetadataHandler) Update(c *fiber.Ctx) error {
 		Genre:       req.Genre,
 		Year:        req.Year,
 		SourceURL:   sourceURL,
-		PosterURL:   posterURL,
-		Rating:      req.Rating,
-		Genres:      req.Genres,
 	}
 
 	ctx := c.UserContext()
@@ -156,8 +132,8 @@ func (h *MetadataHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		// Сентинелы валидации репозиторий перепроверяет как
 		// defense-in-depth — его ответ не должен превращаться в 500.
-		// Репозиторий перепроверяет и source_url, и poster_url, но не
-		// различает их в ошибке: сообщение не должно врать про поле.
+		// Репозиторий не различает поле в ошибке: сообщение не должно
+		// врать про поле.
 		if errors.Is(err, metadata.ErrSourceURLTooLong) {
 			return response.Error(c, fiber.StatusBadRequest, "Invalid metadata URL: too long (max 2048 characters)")
 		}

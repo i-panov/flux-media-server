@@ -22,6 +22,17 @@ func parseIDParam(c *fiber.Ctx, name string) (uint, error) {
 	return uint(v), nil
 }
 
+// pageSlice режет уже собранный список по limit/offset — для ответов, которые
+// формируются в памяти (статусы заданий, содержимое каталога), а не запросом.
+func pageSlice[T any](items []T, limit, offset int) []T {
+	if limit <= 0 {
+		return items
+	}
+	start := min(offset, len(items))
+	end := min(start+limit, len(items))
+	return items[start:end]
+}
+
 // repoError отвечает 404 для gorm.ErrRecordNotFound и 500 для прочих
 // сбоев БД — иначе неполадки хранилища маскируются под «не найдено».
 func repoError(c *fiber.Ctx, err error, notFoundMsg, serverMsg string) error {

@@ -59,7 +59,7 @@ func TestAdminMiddlewareNoToken(t *testing.T) {
 
 	// Create a test route protected by auth and admin middleware
 	app := fiber.New()
-	app.Get("/admin/test", middleware.AuthMiddleware(jwtService), middleware.RequireAdmin(userRepo), func(c *fiber.Ctx) error {
+	app.Get("/admin/test", middleware.AuthMiddleware(jwtService, userRepo), middleware.RequireAdmin(userRepo), func(c *fiber.Ctx) error {
 		return c.SendString("OK")
 	})
 
@@ -88,7 +88,7 @@ func TestAdminMiddlewareUserTokenOnAdminRoute(t *testing.T) {
 
 	// Create a test route protected by auth and admin middleware
 	app := fiber.New()
-	app.Get("/admin/test", middleware.AuthMiddleware(jwtService), middleware.RequireAdmin(userRepo), func(c *fiber.Ctx) error {
+	app.Get("/admin/test", middleware.AuthMiddleware(jwtService, userRepo), middleware.RequireAdmin(userRepo), func(c *fiber.Ctx) error {
 		return c.SendString("OK")
 	})
 
@@ -112,7 +112,7 @@ func TestAdminMiddlewareAdminTokenOnAdminRoute(t *testing.T) {
 
 	// Create a test route protected by auth and admin middleware
 	app := fiber.New()
-	app.Get("/admin/test", middleware.AuthMiddleware(jwtService), middleware.RequireAdmin(userRepo), func(c *fiber.Ctx) error {
+	app.Get("/admin/test", middleware.AuthMiddleware(jwtService, userRepo), middleware.RequireAdmin(userRepo), func(c *fiber.Ctx) error {
 		return c.SendString("OK")
 	})
 
@@ -132,7 +132,7 @@ func TestAuthSchemeCaseInsensitive(t *testing.T) {
 	require.NoError(t, err)
 
 	app := fiber.New()
-	app.Get("/protected", middleware.AuthMiddleware(jwtService), func(c *fiber.Ctx) error {
+	app.Get("/protected", middleware.AuthMiddleware(jwtService, userRepo), func(c *fiber.Ctx) error {
 		return c.SendString("OK")
 	})
 
