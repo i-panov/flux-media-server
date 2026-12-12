@@ -124,7 +124,7 @@ func (r *TagStore) Delete(ctx context.Context, id uint) error {
 	return nil
 }
 
-func (r *TagStore) tagsByIDs(tx *gorm.DB, tagIDs []uint) ([]models.Tag, error) {
+func loadTagsByIDs(tx *gorm.DB, tagIDs []uint) ([]models.Tag, error) {
 	if len(tagIDs) == 0 {
 		return nil, nil
 	}
@@ -138,6 +138,42 @@ func (r *TagStore) tagsByIDs(tx *gorm.DB, tagIDs []uint) ([]models.Tag, error) {
 	return tags, nil
 }
 
+// replaceTags — общий каркас установки тегов сущности: проверить владельца,
+// загрузить и провалидировать теги, заменить связи. Различаются только
+// таблица связи, модель владельца и правило групп (format-теги).
+func replaceTags[T any](
+	db *gorm.DB,
+	ownerID uint,
+	tagIDs []uint,
+	table, ownerColumn string,
+	validate func(T, []models.Tag) error,
+) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		var owner T
+		if err := tx.First(&owner, ownerID).Error; err != nil {
+			return err
+		}
+		tags, err := loadTagsByIDs(tx, tagIDs)
+		if err != nil {
+			return err
+		}
+		if validate != nil {
+			if err := validate(owner, tags); err != nil {
+				return err
+			}
+		}
+		if err := tx.Exec("DELETE FROM "+table+" WHERE "+ownerColumn+" = ?", ownerID).Error; err != nil {
+			return err
+		}
+		for _, id := range uniqueIDs(tagIDs) {
+			if err := tx.Exec("INSERT INTO "+table+" ("+ownerColumn+", tag_id) VALUES (?, ?)", ownerID, id).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func uniqueIDs(ids []uint) []uint {
 	seen := make(map[uint]bool, len(ids))
 	out := make([]uint, 0, len(ids))
@@ -149,6 +185,17 @@ func uniqueIDs(ids []uint) []uint {
 		out = append(out, id)
 	}
 	return out
+}
+
+// formatForbidden — format-теги относятся к файлу, а не к произведению
+// или франшизе.
+func formatForbidden(tags []models.Tag) error {
+	for _, tag := range tags {
+		if tag.Group == models.TagGroupFormat {
+			return ErrFormatOnWork
+		}
+	}
+	return nil
 }
 
 func checkFormatExclusive(tags []models.Tag) error {
@@ -165,85 +212,23 @@ func checkFormatExclusive(tags []models.Tag) error {
 }
 
 func (r *TagStore) SetMediaTags(ctx context.Context, mediaID uint, tagIDs []uint) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var media models.Media
-		if err := tx.First(&media, mediaID).Error; err != nil {
-			return err
-		}
-		if media.Type == models.MediaTypeImage {
-			return ErrTagsForImage
-		}
-		tags, err := r.tagsByIDs(tx, tagIDs)
-		if err != nil {
-			return err
-		}
-		if err := checkFormatExclusive(tags); err != nil {
-			return err
-		}
-		if err := tx.Where("media_id = ?", mediaID).Delete(&models.MediaTag{}).Error; err != nil {
-			return err
-		}
-		for _, id := range uniqueIDs(tagIDs) {
-			if err := tx.Create(&models.MediaTag{MediaID: mediaID, TagID: id}).Error; err != nil {
-				return err
+	return replaceTags(r.db.WithContext(ctx), mediaID, tagIDs, "media_tags", "media_id",
+		func(media models.Media, tags []models.Tag) error {
+			if media.Type == models.MediaTypeImage {
+				return ErrTagsForImage
 			}
-		}
-		return nil
-	})
+			return checkFormatExclusive(tags)
+		})
 }
 
 func (r *TagStore) SetWorkTags(ctx context.Context, workID uint, tagIDs []uint) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var work models.Work
-		if err := tx.First(&work, workID).Error; err != nil {
-			return err
-		}
-		tags, err := r.tagsByIDs(tx, tagIDs)
-		if err != nil {
-			return err
-		}
-		for _, tag := range tags {
-			if tag.Group == models.TagGroupFormat {
-				return ErrFormatOnWork
-			}
-		}
-		if err := tx.Where("work_id = ?", workID).Delete(&models.WorkTag{}).Error; err != nil {
-			return err
-		}
-		for _, id := range uniqueIDs(tagIDs) {
-			if err := tx.Create(&models.WorkTag{WorkID: workID, TagID: id}).Error; err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	return replaceTags(r.db.WithContext(ctx), workID, tagIDs, "work_tags", "work_id",
+		func(_ models.Work, tags []models.Tag) error { return formatForbidden(tags) })
 }
 
 func (r *TagStore) SetFranchiseTags(ctx context.Context, franchiseID uint, tagIDs []uint) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var franchise models.Franchise
-		if err := tx.First(&franchise, franchiseID).Error; err != nil {
-			return err
-		}
-		tags, err := r.tagsByIDs(tx, tagIDs)
-		if err != nil {
-			return err
-		}
-		for _, tag := range tags {
-			if tag.Group == models.TagGroupFormat {
-				return ErrFormatOnWork
-			}
-		}
-		if err := tx.Where("franchise_id = ?", franchiseID).Delete(&models.FranchiseTag{}).Error; err != nil {
-			return err
-		}
-		for _, id := range uniqueIDs(tagIDs) {
-			if err := tx.Create(&models.FranchiseTag{FranchiseID: franchiseID, TagID: id}).Error; err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	return replaceTags(r.db.WithContext(ctx), franchiseID, tagIDs, "franchise_tags", "franchise_id",
+		func(_ models.Franchise, tags []models.Tag) error { return formatForbidden(tags) })
 }
 
 // BulkMediaTags добавляет или снимает тег у набора медиа. Для

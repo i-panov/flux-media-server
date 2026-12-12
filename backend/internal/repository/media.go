@@ -337,40 +337,12 @@ func attachTagsToMediaRows(db *gorm.DB, rows []models.Media) error {
 	for i := range rows {
 		ids = append(ids, rows[i].ID)
 	}
-	var links []struct {
-		MediaID uint
-		TagID   uint
-	}
-	if err := db.Table("media_tags").
-		Select("media_tags.media_id, media_tags.tag_id").
-		Where("media_tags.media_id IN ?", ids).
-		Scan(&links).Error; err != nil {
+	links, tagsByID, err := loadTagLinks(db, "media_tags", "media_id", ids)
+	if err != nil {
 		return err
-	}
-	if len(links) == 0 {
-		return nil
-	}
-	tagIDs := make([]uint, 0, len(links))
-	for _, link := range links {
-		tagIDs = append(tagIDs, link.TagID)
-	}
-	var tags []models.Tag
-	if err := db.Where("id IN ?", tagIDs).
-		Order("tag_group ASC, name ASC").Find(&tags).Error; err != nil {
-		return err
-	}
-	byID := make(map[uint]models.Tag, len(tags))
-	for _, tag := range tags {
-		byID[tag.ID] = tag
-	}
-	byMedia := make(map[uint][]models.Tag, len(rows))
-	for _, link := range links {
-		if tag, ok := byID[link.TagID]; ok {
-			byMedia[link.MediaID] = append(byMedia[link.MediaID], tag)
-		}
 	}
 	for i := range rows {
-		rows[i].Tags = byMedia[rows[i].ID]
+		rows[i].Tags = tagsFor(links[rows[i].ID], tagsByID)
 	}
 	return nil
 }
