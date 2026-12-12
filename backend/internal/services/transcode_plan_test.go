@@ -41,6 +41,26 @@ func TestClassifyRemux(t *testing.T) {
 	assert.False(t, plan.NeedScale)
 }
 
+// Выход нарезки клипа — уже H.264/yuv420p + AAC в MP4. Транскод-очередь
+// обязана увидеть его как direct (файл берётся как есть), а не
+// перекодировать повторно: двойного кодирования нет.
+func TestClassifyClipOutputIsDirectWithoutReencode(t *testing.T) {
+	plan := ClassifyPlan(ProbeResult{
+		Container:   "mov,mp4,m4a,3gp,3g2,mj2",
+		Filename:    "clip-123.mp4",
+		HasVideo:    true,
+		VideoCodec:  "h264",
+		VideoIndex:  0,
+		PixFmt:      "yuv420p",
+		Width:       1280,
+		Height:      720,
+		HasAudio:    true,
+		AudioCodecs: []string{"aac"},
+	}, 1080)
+	assert.Equal(t, NormalizeDirect, plan.Kind, "клип не должен кодироваться второй раз")
+	assert.False(t, plan.NeedScale)
+}
+
 func TestClassifyAudioFix(t *testing.T) {
 	// Видео в порядке, аудио нет — чиним только аудио, не трогая видео.
 	for _, tc := range []struct {

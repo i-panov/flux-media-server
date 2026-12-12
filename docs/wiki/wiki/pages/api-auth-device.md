@@ -5,7 +5,7 @@ summary: Поверхность входа по коду и управления
 tags: [api, auth, device-code, endpoints, rate-limit]
 sources: [src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-10
+updated: 2026-12-12
 ---
 
 # api-auth-device — эндпоинты device-code
@@ -33,8 +33,9 @@ updated: 2026-12-10
 - **`/api/auth/device/code` и `/device/token` — единственные публичные из этой группы;** всё остальное требует access-токен.[^1]
 - **Общий инвариант авторизации проверяется тестом:** обход всех зарегистрированных `/api`-роутов требует 401 без токена, кроме health и публичного auth.[^3] Именно поэтому список публичных маршрутов — это не «намерение», а проверяемое свойство.
 - **Ответы с токенами одноразовые:** `device_code` и `user_code` возвращаются сырыми только при создании, в базе лежат их HMAC-SHA256-хэши с серверным pepper (дефолт — `jwt_secret`, опция `device_pepper`).[^4]
+- **Истёкшие записи не накапливаются:** фоновый проход приложения удаляет записи `device_auths` с `expires_at` в прошлом независимо от статуса (раньше удалялись только `pending`/`approved`, и `consumed`-записи оставались навсегда). Список устройств строится по `refresh_tokens`, поэтому такие записи никому не нужны.
 
-> Verified ~2026-11: `auth.Post("/device/code", authRateLimiter, ...)` и `auth.Post("/device/token", deviceRateLimiter, ...)` — `backend/internal/app/app.go`; `api.Get("/auth/devices")`, `api.Delete("/auth/devices/:device_id")`, `api.Patch("/auth/devices/:device_id")`, `api.Post("/auth/device/inspect"|"/approve", deviceApproveLimiter, ...)` — там же.
+> Verified ~2026-12: `auth.Post("/device/code", lim.auth, ...)` и `auth.Post("/device/token", lim.device, ...)` — `backend/internal/app/routes.go`; `api.Get("/auth/devices")`, `api.Delete("/auth/devices/:device_id")`, `api.Patch("/auth/devices/:device_id")`, `api.Post("/auth/device/inspect"|"/approve", lim.deviceApprove, ...)` — там же. Чистка — `DeviceAuthStore.DeleteExpired` + `purgeExpiredAuth` в `backend/internal/app/background.go`.
 
 ## Appearances in Sources
 
@@ -51,4 +52,4 @@ updated: 2026-12-10
 [^2]: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Endpoint'ы» L22-23 и §«Безопасность» L40-41 — "публично, auth rate limit", "публично, отдельный лимит 120/мин", "Poll имеет отдельный лимит 120/мин на IP"
 [^3]: [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] §«Второй проход» L125-126 — "тест обходит все зарегистрированные `/api`-роуты и требует 401 без токена (кроме health и публичного auth)"
 [^4]: HMAC-SHA256 с серверным pepper — `backend/internal/repository/device_auth.go` L34-44 (`HashDeviceCodeWithPepper`, `DeviceAuthStore.HashCode`); pepper из `auth.jwt_secret` или `auth.device_pepper` (`backend/internal/config/config.go` L60-62). Изначально — голый SHA-256: [[src-device-code-auth](pages/src-device-code-auth.md)] §«Безопасность» L31-32.
-[^5]: write-лимитер — общий `api.Use` в `backend/internal/app/app.go` L855-866: все методы кроме GET/HEAD/OPTIONS, с исключениями upload/extract/cover/clip; см. [[dec-write-limiter](pages/dec-write-limiter.md)].
+[^5]: write-лимитер — общий `api.Use` в `backend/internal/app/routes.go`: все методы кроме GET/HEAD/OPTIONS, с исключениями upload/extract/cover/clip; см. [[dec-write-limiter](pages/dec-write-limiter.md)].

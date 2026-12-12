@@ -1,11 +1,11 @@
 ---
 title: dec-sqlite-cgo — SQLite через CGO-драйвер
 category: Decisions
-summary: Выбор SQLite (mattn/go-sqlite3) с CGO, WAL, busy_timeout=5000 и _txlock=immediate; ad-hoc миграции в repository/migrations/ с версией в schema_migrations
+summary: Выбор SQLite (mattn/go-sqlite3) с CGO, WAL, busy_timeout=15000 и _txlock=immediate; ad-hoc миграции в repository/migrations/ с версией в schema_migrations
 tags: [decision, reconstructed, sqlite, cgo, storage, migrations]
 sources: [src-agents, src-readme]
 created: 2026-11-30
-updated: 2026-12-10
+updated: 2026-12-12
 ---
 
 # dec-sqlite-cgo — SQLite через CGO-драйвер
@@ -14,13 +14,13 @@ updated: 2026-12-10
 
 ## Решение
 
-Хранилище — SQLite через `mattn/go-sqlite3`, поэтому сборка требует CGO.[^1] Режим работы задан тремя параметрами: WAL, `busy_timeout=5000` и `_txlock=immediate`.[^2] Схема поддерживается ad-hoc миграциями в пакете `repository/migrations/` (после разбиения `db.go` там только bootstrap, `AutoMigrate`, триггеры и сиды) с версией в таблице `schema_migrations`, отдельного миграционного фреймворка нет.[^3] Go-модуль называется `flux` — короткое имя упрощает импорты внутри репозитория.[^4]
+Хранилище — SQLite через `mattn/go-sqlite3`, поэтому сборка требует CGO.[^1] Режим работы задан тремя параметрами: WAL, `busy_timeout=15000` и `_txlock=immediate` (значение в коде; в AGENTS.md остался устаревший `5000`).[^2] Схема поддерживается ad-hoc миграциями в пакете `repository/migrations/` (после разбиения `db.go` там только bootstrap, `AutoMigrate`, триггеры и сиды) с версией в таблице `schema_migrations`, отдельного миграционного фреймворка нет.[^3] Каждая версия передаёт тело общему `runVersion` (`migrations/helpers.go`), актуальный номер — `migrations.LatestVersion`. Go-модуль называется `flux` — короткое имя упрощает импорты внутри репозитория.[^4]
 
 ## Почему так
 
 Self-hosted сервер, который разворачивается одной командой `docker compose up -d`, выигрывает от нулевой внешней зависимости: нет отдельного сервера БД, нет сети до него, нет отдельного тома под данные СУБД — данные лежат в `/app/data`.[^5] CGO-драйвер выбран как самый зрелый путь к SQLite в Go, ценой обязательного CGO в сборке и усложнения кросс-компиляции.
 
-Настройки WAL и `_txlock=immediate` — это ответ на конкурентный доступ: WAL разрешает параллельное чтение при записи, `busy_timeout=5000` сглаживает короткие блокировки, а `immediate` берёт блокировку записи в начале транзакции, что снижает вероятность `SQLITE_BUSY` в середине работы.[^2]
+Настройки WAL и `_txlock=immediate` — это ответ на конкурентный доступ: WAL разрешает параллельное чтение при записи, `busy_timeout=15000` сглаживает короткие блокировки, а `immediate` берёт блокировку записи в начале транзакции, что снижает вероятность `SQLITE_BUSY` в середине работы.[^2]
 
 ## Последствия
 

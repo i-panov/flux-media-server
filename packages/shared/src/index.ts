@@ -47,8 +47,10 @@ export {
 	createCollection,
 	deleteCollection,
 	fetchCollectionItems,
+	fetchCollectionItemsPage,
 	fetchCollectionStats,
 	fetchCollections,
+	fetchCollectionsPage,
 	moveCollection,
 	moveCollectionItem,
 	removeFromCollection,
@@ -77,6 +79,7 @@ export {
 } from "./api/lyrics";
 export * from "./api/mediaLoader";
 export * from "./api/metadata";
+export * from "./api/pagination";
 export {
 	type ContinueEntry,
 	deleteProgress,

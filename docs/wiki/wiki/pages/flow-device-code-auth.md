@@ -5,7 +5,7 @@ summary: Сквозной поток device-code/QR: выдача кода, по
 tags: [flow, auth, device-code, qr, tv, session]
 sources: [src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-10
+updated: 2026-12-12
 ---
 
 # flow-device-code-auth — вход по коду с ТВ
@@ -53,7 +53,7 @@ Logout удаляет только сессии текущего устройс�
 - Refresh, выпущенный до logout или смены сервера, не должен записывать токены — этим занимается поколение сессии, иначе вход по коду открывал бы ту же гонку, что и OTP.[^18]
 - В production `server.public_url` надо задать явно: иначе QR строится от scheme+Host запроса и в LAN-сценарии указывает не туда, куда нужно.[^19]
 
-> Verified ~2026-11: публичные роуты `auth.Post("/device/code")` и `auth.Post("/device/token")` зарегистрированы в `backend/internal/app/app.go`; хэши кодов — `DeviceCodeHash`/`UserCodeHash` в `models/device_auth.go`.
+> Verified ~2026-12: публичные роуты `auth.Post("/device/code")` и `auth.Post("/device/token")` зарегистрированы в `backend/internal/app/routes.go`; хэши кодов — `DeviceCodeHash`/`UserCodeHash` в `models/device_auth.go`; истёкшие записи чистит фоновый проход (`purgeExpiredAuth`).
 
 ## Appearances in Sources
 

@@ -55,7 +55,7 @@ CGO_ENABLED=1 go build -o flux-server ./cmd/server
 
 - Module: `flux`, не `flux-media-server`.
 - CGO обязателен для `mattn/go-sqlite3`.
-- SQLite WAL, `busy_timeout=5000`, `_txlock=immediate`.
+- SQLite WAL, `busy_timeout=15000`, `_txlock=immediate`.
 - Go 1.27 (см. `go.mod`).
 
 ### Web (`web/`)

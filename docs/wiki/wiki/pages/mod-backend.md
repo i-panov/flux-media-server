@@ -5,7 +5,7 @@ summary: Go-сервис на Fiber + GORM + SQLite: composition root, слои 
 tags: [module, backend, go, fiber, gorm, sqlite]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-10
+updated: 2026-12-12
 ---
 
 # mod-backend — Go API, очереди и хранилище
@@ -14,9 +14,9 @@ updated: 2026-12-10
 
 Backend — слой, владеющий данными и отдающий API обоим клиентам. Стек: Go 1.27, Fiber, GORM, SQLite через CGO-драйвер `mattn/go-sqlite3`.[^1] Модуль называется `flux`, а не `flux-media-server` — это важно для импортов внутри репозитория.[^2]
 
-Точка сборки — `backend/internal/app/app.go`: там DI, регистрация маршрутов и lifecycle.[^3] Слои разделены по ответственности: `handlers/` принимает `*fiber.Ctx` и формирует ответы через `response.Error()`/`response.OK()`, `services/` держит бизнес-логику, `repository/` — доступ к данным; интерфейсы обоих слоёв вынесены в отдельные `interfaces.go`.[^4] Модели — GORM-структуры в `models/`, миграции — ad-hoc в пакете `repository/migrations/` (`db.go` — bootstrap, `AutoMigrate`, триггеры и сиды) с версией в таблице `schema_migrations`.[^5]
+Точка сборки — пакет `backend/internal/app`: `app.go` (DI и `New`), `routes.go` (маршруты), `middleware.go` (цепочка middleware), `limiters.go` (бюджеты), `background.go` (watcher, сканы, чистка токенов), `lifecycle.go` (`Listen`, `Shutdown`).[^3] Слои разделены по ответственности: `handlers/` принимает `*fiber.Ctx` и формирует ответы через `response.Error()`/`response.OK()`, `services/` держит бизнес-логику, `repository/` — доступ к данным; интерфейсы обоих слоёв вынесены в отдельные `interfaces.go`.[^4] Модели — GORM-структуры в `models/`, миграции — ad-hoc в пакете `repository/migrations/` (`db.go` — bootstrap, `AutoMigrate`, триггеры и сиды) с версией в таблице `schema_migrations`; каждая `RunVN` передаёт тело общему `runVersion` (`migrations/helpers.go`), который ведёт транзакцию и запись версии.[^5]
 
-Фоновая работа вынесена в очереди upload/transcode/extract. Они стартуют не сразу, а после создания каталогов и валидации `contentDirs`; при остановке `Shutdown` дожидается завершения скана и backfill dimensions.[^6] Настройки инстанса хранятся в key/value-таблице `settings`: persisted-значение вроде `storage.auto_cleanup_originals` перекрывает YAML, а конфиг остаётся fallback'ом.[^7]
+Фоновая работа вынесена в очереди upload/transcode/extract. Они стартуют не сразу, а после создания каталогов и валидации `contentDirs`; при остановке `Shutdown` дожидается скана, backfill dimensions, импорта, media-loader, проходов обслуживания и чистки auth-токенов.[^6] Настройки инстанса хранятся в key/value-таблице `settings`: persisted-значение вроде `storage.auto_cleanup_originals` перекрывает YAML, а конфиг остаётся fallback'ом.[^7]
 
 ## Границы и инварианты
 
@@ -35,6 +35,7 @@ Backend — слой, владеющий данными и отдающий API 
 - **Мутации под лимитером:** write-лимитер по пользователю с отдельными бюджетами у upload/extract/cover/clip — см. [[dec-write-limiter](pages/dec-write-limiter.md)].[^16]
 - **Статические проверки:** golangci-lint (bug/security), `govulncheck` с пином `toolchain go1.27.4`, CodeQL extended, локальный Semgrep и `deslop` — см. [[dec-static-analysis](pages/dec-static-analysis.md)].
 - **Инвариант авторизации проверяется тестом:** обход всех зарегистрированных `/api`-роутов требует 401 без токена, кроме health и публичного auth.[^17]
+- **Фоновые задачи защищены от паники и остановки:** `services.recoverPanic` переводит задачу в ошибку (процесс живёт), у `ImportService`, `MediaLoader`, `ClipService` и `MediaMaintenanceService` есть `Stop()`; `Shutdown` останавливает их до закрытия БД, чтобы горутина не писала в уже закрытую базу.
 
 ## Авторизация и устройства
 
@@ -62,7 +63,7 @@ Backend — слой, владеющий данными и отдающий API 
 [^2]: [[src-agents](pages/src-agents.md)] §«Backend» L41 — "Module: `flux`, не `flux-media-server`"
 [^3]: [[src-agents](pages/src-agents.md)] §«Архитектура» L143 — "`app/app.go` — DI, маршруты, lifecycle (composition root)"
 [^4]: [[src-agents](pages/src-agents.md)] §«Архитектура» L145-148 [synthesis] — роли handlers/, services/, repository/ и расположение интерфейсов
-[^5]: [[src-agents](pages/src-agents.md)] §«Архитектура» L147-148 — "ad-hoc миграции в `db.go` с версией в `schema_migrations`"
+[^5]: [[src-agents](pages/src-agents.md)] §«Архитектура» L147-148 — "ad-hoc миграции в `db.go` с версией в `schema_migrations`"; общий `runVersion` — `backend/internal/repository/migrations/helpers.go` (Verified ~2026-12).
 [^6]: [[src-agents](pages/src-agents.md)] §«Архитектура» L159-160 — "Очереди upload/transcode/extract стартуют после создания каталогов и валидации `contentDirs`; `Shutdown` ждёт скан и backfill dimensions."
 [^7]: [[src-agents](pages/src-agents.md)] §«Архитектура» L150-153 — "persisted-значение (`storage.auto_cleanup_originals`) перекрывает YAML, конфиг остаётся fallback'ом"
 [^8]: [[src-agents](pages/src-agents.md)] §«Ключевые паттерны» L205-207 — "Backend-хендлеры принимают `*fiber.Ctx`, репозитории — `c.UserContext()`", "ошибки репозитория мапятся `repoError`"

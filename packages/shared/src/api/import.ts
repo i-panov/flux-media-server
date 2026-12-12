@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiFetch } from "./client";
+import { type Paged, pageQuery, parsePaged } from "./pagination";
 
 // Импорт сезона/сериала из media-loader: общий контракт web и mobile.
 export const importProbeEpisodeSchema = z.object({
@@ -55,8 +56,6 @@ export const importJobDetailSchema = z.object({
 });
 export type ImportJobDetail = z.infer<typeof importJobDetailSchema>;
 
-const importJobListSchema = z.array(importJobSchema);
-
 export interface StartImportInput {
 	url: string;
 	scope: string;
@@ -87,8 +86,18 @@ export async function startImport(input: StartImportInput): Promise<ImportJob> {
 	return importJobSchema.parse(body);
 }
 
+export async function fetchImportJobsPage(
+	limit?: number,
+	offset?: number,
+): Promise<Paged<ImportJob>> {
+	return parsePaged(
+		importJobSchema,
+		await apiFetch<unknown>(`/import${pageQuery(limit, offset)}`),
+	);
+}
+
 export async function fetchImportJobs(): Promise<ImportJob[]> {
-	return importJobListSchema.parse(await apiFetch<unknown>("/import"));
+	return (await fetchImportJobsPage()).items;
 }
 
 export async function fetchImportJob(id: number): Promise<ImportJobDetail> {

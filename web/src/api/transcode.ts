@@ -15,7 +15,14 @@ const transcodeItemSchema = z.object({
 
 export type TranscodeItem = z.infer<typeof transcodeItemSchema>;
 
-const transcodesSchema = z.array(transcodeItemSchema);
+// Постраничный конверт (response.Paginated); голый массив — старые
+// серверы. UI пока показывает первую страницу.
+const transcodesSchema = z
+	.union([
+		z.array(transcodeItemSchema),
+		z.object({ items: z.array(transcodeItemSchema) }),
+	])
+	.transform((body) => (Array.isArray(body) ? body : body.items));
 
 const transcodeStatusSchema = z.object({
 	id: z.number(),

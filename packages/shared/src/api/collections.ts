@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { type Media, type MediaType, mediaSchema } from "../core/media";
 import { apiFetch } from "./client";
+import { type Paged, pageQuery, parsePaged } from "./pagination";
 
 export const collectionSchema = z.object({
 	id: z.number(),
@@ -26,8 +27,6 @@ export const collectionItemSchema = z.object({
 
 export type CollectionItem = z.infer<typeof collectionItemSchema>;
 
-const collectionsSchema = z.array(collectionSchema);
-
 const messageSchema = z.object({ message: z.string() });
 
 export const collectionStatsSchema = z.object({
@@ -50,16 +49,35 @@ export const bulkResultSchema = z.object({
 
 export type BulkResult = z.infer<typeof bulkResultSchema>;
 
+export async function fetchCollectionsPage(
+	limit?: number,
+	offset?: number,
+): Promise<Paged<Collection>> {
+	const body = await apiFetch<unknown>(
+		`/collections${pageQuery(limit, offset)}`,
+	);
+	return parsePaged(collectionSchema, body);
+}
+
 export async function fetchCollections(): Promise<Collection[]> {
-	const body = await apiFetch<unknown>("/collections");
-	return collectionsSchema.parse(body);
+	return (await fetchCollectionsPage()).items;
+}
+
+export async function fetchCollectionItemsPage(
+	collectionId: number,
+	limit?: number,
+	offset?: number,
+): Promise<Paged<Media>> {
+	const body = await apiFetch<unknown>(
+		`/collections/${collectionId}/items${pageQuery(limit, offset)}`,
+	);
+	return parsePaged(mediaSchema, body);
 }
 
 export async function fetchCollectionItems(
 	collectionId: number,
 ): Promise<Media[]> {
-	const body = await apiFetch<unknown>(`/collections/${collectionId}/items`);
-	return z.array(mediaSchema).parse(body);
+	return (await fetchCollectionItemsPage(collectionId)).items;
 }
 
 export async function fetchCollectionStats(

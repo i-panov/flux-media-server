@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiFetch } from "./client";
+import { type Paged, pageQuery, parsePaged } from "./pagination";
 
 // Админские контракты: storage, originals, transcodes, users, maintenance.
 // Схемы и запросы общие; клиенты держат только хуки и инвалидации.
@@ -71,9 +72,7 @@ export const maintenanceInfoSchema = z.object({
 });
 export type MaintenanceInfo = z.infer<typeof maintenanceInfoSchema>;
 
-const originalListSchema = z.array(originalSchema);
 const userListSchema = z.array(defaultAdminUserSchema);
-const transcodeListSchema = z.array(transcodeRowSchema);
 
 export type MaintenanceKind = "thumbnails" | "covers";
 
@@ -94,12 +93,23 @@ export async function setAutoCleanup(
 	);
 }
 
+export async function listOriginalsPage(
+	signal?: AbortSignal,
+	limit?: number,
+	offset?: number,
+): Promise<Paged<OriginalItem>> {
+	return parsePaged(
+		originalSchema,
+		await apiFetch<unknown>(`/admin/originals${pageQuery(limit, offset)}`, {
+			signal,
+		}),
+	);
+}
+
 export async function listOriginals(
 	signal?: AbortSignal,
 ): Promise<OriginalItem[]> {
-	return originalListSchema.parse(
-		await apiFetch<unknown>("/admin/originals", { signal }),
-	);
+	return (await listOriginalsPage(signal)).items;
 }
 
 export async function deleteOriginal(name: string): Promise<void> {
@@ -108,10 +118,18 @@ export async function deleteOriginal(name: string): Promise<void> {
 	});
 }
 
-export async function listTranscodes(): Promise<TranscodeRow[]> {
-	return transcodeListSchema.parse(
-		await apiFetch<unknown>("/admin/transcodes"),
+export async function listTranscodesPage(
+	limit?: number,
+	offset?: number,
+): Promise<Paged<TranscodeRow>> {
+	return parsePaged(
+		transcodeRowSchema,
+		await apiFetch<unknown>(`/admin/transcodes${pageQuery(limit, offset)}`),
 	);
+}
+
+export async function listTranscodes(): Promise<TranscodeRow[]> {
+	return (await listTranscodesPage()).items;
 }
 
 export async function cancelTranscode(id: number): Promise<void> {

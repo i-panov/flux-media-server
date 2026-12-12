@@ -1,20 +1,20 @@
 ---
 title: api-surface — поверхность API
 category: APIs
-summary: 126 маршрутов в app.go: порядок middleware, группы, лимитеры по бюджетам и инварианты публичных путей
+summary: 133 маршрута в пакете app (routes.go): порядок middleware, группы, лимитеры по бюджетам, пагинация списков и инварианты публичных путей
 tags: [api, routes, middleware, rate-limit, fiber]
 sources: [src-agents, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-10
+updated: 2026-12-12
 ---
 
 # api-surface — поверхность API
 
-> Структурные утверждения этой страницы сверены с кодом (`backend/internal/app/app.go`, коммит `f9c77e9`) и помечены маркером Verified, а не сносками: код — живой источник, и номера строк в нём дрейфуют. Сноски остаются за утверждениями, которые есть в документах.
+> Структурные утверждения этой страницы сверены с кодом (`backend/internal/app/`, коммит `befdf7d`, 2026-12-12) и помечены маркером Verified, а не сносками: код — живой источник, и номера строк в нём дрейфуют. Сноски остаются за утверждениями, которые есть в документах.
 
 ## Description
 
-Вся поверхность API собирается в одном месте — composition root `app.go`: там создаётся Fiber-приложение, регистрируется цепочка middleware, затем публичная группа `/api/auth`, защищённая группа `/api` и её подгруппы.[^1] Всего регистрируется **126 маршрутов**: 44 GET, 36 POST, 26 DELETE, 19 PUT, 1 PATCH.
+Вся поверхность API собирается в пакете `backend/internal/app`: `app.go` — composition root `New` (DI и lifecycle), `middleware.go` — цепочка middleware, `routes.go` — публичная группа `/api/auth`, защищённая группа `/api` и её подгруппы, `limiters.go` — бюджеты лимитеров, `background.go` — фоновые работники, `lifecycle.go` — запуск и Shutdown.[^1] Всего регистрируется **133 маршрута**: 48 GET, 39 POST, 26 DELETE, 19 PUT, 1 PATCH.
 
 ## Порядок middleware
 
@@ -25,11 +25,11 @@ updated: 2026-12-10
 3. **`SecurityHeaders`** — CSP, HSTS (только на HTTPS и только за доверенным прокси), `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`.
 4. **`requestLogger`** — свой логгер вместо `middleware/logger`: IP берётся через `getClientIP` с учётом `trusted_proxies`, а не из `c.IP()`.
 5. **Страховка по телу запроса** — `chunked`/streamed запросы (`ContentLength == -1`) отклоняются 413, а `Content-Length` больше `maxAPIBodySize` — тоже 413; upload/cover исключены по предикату пути.
-6. **CORS** — origins из конфига, по умолчанию `*`; `AllowCredentials` включается только если origin не `*`.
+6. **CORS** — origins из конфига, по умолчанию `*`; `AllowCredentials` включается только если origin не `*`. `AllowMethods` содержит все реально зарегистрированные методы, включая `PATCH` (переименование устройства): браузер сверяет preflight с этим списком. Инвариант закреплён тестом, который обходит `Fiber.GetRoutes()`.
 
 Лимитеры тела работают не здесь, а в `HeaderReceived`: fasthttp буферизует тело целиком до хендлера, поэтому лимит выбирается по заголовкам ещё до чтения.[^2]
 
-> Verified ~2026-11: `fiberApp.Use(fiberrecover.New())`, `middleware.RequestID()`, `middleware.SecurityHeaders(trustedProxies)`, `requestLogger`, тело-страховка, `cors.New(...)`, `fiberApp.Get("/api/health", ...)` — в этом порядке в `backend/internal/app/app.go`.
+> Verified ~2026-12: `fiberApp.Use(fiberrecover.New())`, `middleware.RequestID()`, `middleware.SecurityHeaders(trustedProxies)`, `requestLogger`, тело-страховка, `cors.New(...)`, `fiberApp.Get("/api/health", ...)` — в этом порядке в `backend/internal/app/middleware.go` и `routes.go`.
 
 ## Формат успешных ответов
 
@@ -48,16 +48,16 @@ updated: 2026-12-10
 | `/api/franchises` | 8 | access token |
 | `/api/progress`, `/api/metadata`, `/api/artists` | по 3 | access token |
 
-> Verified ~2026-11: `auth := fiberApp.Group("/api/auth")`, `api := fiberApp.Group("/api", middleware.AuthMiddleware(jwtService))`, `admin := api.Group("/admin", requireAdmin)` и подгруппы `media`, `progress`, `metadata`, `artist`, `works`, `franchises` — в `app.go`.
+> Verified ~2026-12: `auth := fiberApp.Group("/api/auth")`, `api := fiberApp.Group("/api", middleware.AuthMiddleware(jwtService, userRepo))`, `admin := api.Group("/admin", requireAdmin)` и подгруппы `media`, `progress`, `metadata`, `artist`, `works`, `franchises` — в `routes.go`. `AuthMiddleware` дополнительно проверяет существование владельца токена: токен удалённого пользователя отклоняется 401.
 
 ## Лимитеры
 
 - **`authRateLimiter`** — из конфига (`rate_limiter.max`, по умолчанию 10 на 60 с); покрывает `request-code`, `verify-code`, `device/code`. Без него шестизначный OTP можно было бы перебирать внутри его TTL.[^3]
 - **`deviceRateLimiter`** — 120/мин, только `device/token`: опрос идёт каждые 3 секунды и общий лимит его бы душил.[^4]
 - **`deviceApproveLimiter`** — 20/мин на ручной ввод кода (`device/inspect`, `device/approve`).
-- **`uploadRateLimiter`, `writeRateLimiter`, `extractRateLimiter`, `coverRateLimiter`, `readRateLimiter`, `refreshRateLimiter`** — отдельные бюджеты; их значения заданы рядом в `app.go:724-807`, а `write_max`/`write_expiration` настраиваются.[^5]
+- **`uploadRateLimiter`, `writeRateLimiter`, `extractRateLimiter`, `coverRateLimiter`, `readRateLimiter`, `refreshRateLimiter`** — отдельные бюджеты; собираются в `initLimiters` (`limiters.go`) через общий `newLimiter`, `write_max`/`write_expiration` настраиваются.[^5]
 
-> Verified ~2026-11: `limiter.New(...)` для auth/device/approve/upload/write/extract/cover/read/refresh — `backend/internal/app/app.go`.
+> Verified ~2026-12: `initLimiters` вызывает `newLimiter(max, expiration, key)` для auth/device/approve/upload/write/extract/cover/read/refresh — `backend/internal/app/limiters.go`; ответ 429 — в стандартном конверте `response.Error`.
 
 ## Инварианты поверхности
 
@@ -65,6 +65,7 @@ updated: 2026-12-10
 - **Публичных маршрутов вне `/api/auth` нет:** инвариант проверяется тестом, который обходит все зарегистрированные `/api`-роуты и требует 401 без токена, кроме health и публичного auth.[^6]
 - **Мутации в защищённой группе проходят write-лимитер,** кроме upload/extract/cover/clip — у них свои бюджеты, и двойного списания токена не происходит.[^5]
 - **Тело JSON ограничено `maxAPIBodySize`,** а настоящий лимит загрузки (`MaxUploadSize`) применяется к upload-роутам; обложки имеют отдельный лимит 12 МБ (`maxCoverBodySize`), а не общий `max_upload_size` — остаточный риск ограничен `Concurrency` и upload-лимитером.[^2]
+- **Растущие списки постраничны:** корзина, коллекции, элементы коллекции, произведения, франшизы, артисты, клипы, импорт и админские originals/transcodes отдают единый конверт `{"items", "total", "limit", "offset"}`; `limit`/`offset` разбирает `response.ClampPage`, потолок — `MaxPageSize` (200). Клипы и импорт раньше отдавали жёстко 30 последних записей без способа получить остальные.
 
 ## Appearances in Sources
 

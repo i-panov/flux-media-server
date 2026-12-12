@@ -5,12 +5,12 @@ summary: Каталоги контента канонизируются в аб�
 tags: [decision, storage, migration, paths, integrity]
 sources: [src-fixes-2026-11-25]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-12
 ---
 
 # dec-content-path-v14 — абсолютные пути и миграция v14
 
-**Тип:** reconstructed. Формального ADR нет; механика описана в [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)], реализация — `runMigrationsV14` и `RunMigrationsWithRoots` в `backend/internal/repository/db.go`, вызов — `app.resolveContentPaths`.
+**Тип:** reconstructed. Формального ADR нет; механика описана в [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)], реализация — `migrations.RunV14` в `backend/internal/repository/migrations/v14.go`, диспетчер `RunMigrationsWithRoots` — в `repository/db.go`, вызов — `app.resolveContentPaths`.
 
 ## Решение
 
@@ -38,7 +38,7 @@ updated: 2026-11-30
 - **Ответ (2026-12-10, по коду): коллизия не обрабатывается.** `resolveLegacyPath` идёт по корням и хвостам и берёт **первый существующий файл**; уникального индекса на `file_path` нет. Если две старые строки (`data/video/x.mkv` и `./data/video/x.mkv`) разрешаются в один и тот же файл, обе получают одинаковый абсолютный путь — миграция не падает, в БД временно появляются две записи на один файл. Дальше при скане срабатывает дедуп по хэшу и relink (`createNewMedia`), но до первого скана это состояние возможно.
 - Есть ли метрика/счётчик непереразрешённых строк, или единственный способ узнать — grep по логам?
 
-> Verified ~2026-11: `runMigrationsV14` и `RunMigrationsWithRoots` присутствуют в `backend/internal/repository/db.go`.
+> Verified ~2026-12: `RunV14` живёт в `backend/internal/repository/migrations/v14.go`, `RunMigrationsWithRoots` — в `repository/db.go`; обе вызываются при старте через `repository.RunMigrations`.
 
 ## Appearances in Sources
 

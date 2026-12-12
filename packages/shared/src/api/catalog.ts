@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiFetch } from "./client";
+import { type Paged, parsePaged } from "./pagination";
 
 // Глобальный каталог (сериалы, фильмы, сезоны, франшизы): контракт общий
 // для web и mobile. Клиенты держат только query/mutation-хуки.
@@ -95,13 +96,6 @@ export const mediaCatalogContextSchema = z.object({
 });
 export type MediaCatalogContext = z.infer<typeof mediaCatalogContextSchema>;
 
-const workListSchema = z.array(catalogWorkSchema);
-const franchiseListSchema = z.array(catalogFranchiseSchema);
-
-function tagQuery(tagIDs: number[]): string {
-	return tagIDs.length > 0 ? `?tag_ids=${tagIDs.join(",")}` : "";
-}
-
 function write<T>(path: string, method: string, body?: unknown): Promise<T> {
 	return apiFetch<T>(path, {
 		method,
@@ -109,10 +103,12 @@ function write<T>(path: string, method: string, body?: unknown): Promise<T> {
 	});
 }
 
-export async function fetchWorks(
+export async function fetchWorksPage(
 	kind?: WorkKind,
 	tagIDs: number[] = [],
-): Promise<CatalogWork[]> {
+	limit?: number,
+	offset?: number,
+): Promise<Paged<CatalogWork>> {
 	const params = new URLSearchParams();
 	if (kind !== undefined) {
 		params.set("kind", kind);
@@ -120,22 +116,46 @@ export async function fetchWorks(
 	if (tagIDs.length > 0) {
 		params.set("tag_ids", tagIDs.join(","));
 	}
+	if (limit !== undefined) params.set("limit", String(limit));
+	if (offset !== undefined) params.set("offset", String(offset));
 	const query = params.toString();
-	return workListSchema.parse(
+	return parsePaged(
+		catalogWorkSchema,
 		await apiFetch<unknown>(`/works${query ? `?${query}` : ""}`),
 	);
+}
+
+export async function fetchWorks(
+	kind?: WorkKind,
+	tagIDs: number[] = [],
+): Promise<CatalogWork[]> {
+	return (await fetchWorksPage(kind, tagIDs)).items;
 }
 
 export async function fetchWork(id: number): Promise<CatalogWork> {
 	return catalogWorkSchema.parse(await apiFetch<unknown>(`/works/${id}`));
 }
 
+export async function fetchFranchisesPage(
+	tagIDs: number[] = [],
+	limit?: number,
+	offset?: number,
+): Promise<Paged<CatalogFranchise>> {
+	const params = new URLSearchParams();
+	if (tagIDs.length > 0) params.set("tag_ids", tagIDs.join(","));
+	if (limit !== undefined) params.set("limit", String(limit));
+	if (offset !== undefined) params.set("offset", String(offset));
+	const query = params.toString();
+	return parsePaged(
+		catalogFranchiseSchema,
+		await apiFetch<unknown>(`/franchises${query ? `?${query}` : ""}`),
+	);
+}
+
 export async function fetchFranchises(
 	tagIDs: number[] = [],
 ): Promise<CatalogFranchise[]> {
-	return franchiseListSchema.parse(
-		await apiFetch<unknown>(`/franchises${tagQuery(tagIDs)}`),
-	);
+	return (await fetchFranchisesPage(tagIDs)).items;
 }
 
 export async function fetchFranchise(id: number): Promise<CatalogFranchise> {
