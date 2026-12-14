@@ -6,7 +6,7 @@ import {
 	Text,
 	useWindowDimensions,
 } from "react-native";
-import { useWorks, type WorkKind } from "../api/catalog";
+import { useWorksInfinite, type WorkKind } from "../api/catalog";
 import { EmptyState } from "../components/EmptyState";
 import { t, useLanguage } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
@@ -25,7 +25,8 @@ export function WorksList({
 }) {
 	useLanguage();
 	const { colors, spacing } = useTheme();
-	const works = useWorks(kind, tagIDs);
+	const works = useWorksInfinite(kind, tagIDs);
+	const workItems = works.data?.pages.flatMap((page) => page.items) ?? [];
 	const { width } = useWindowDimensions();
 	const columns = catalogColumns(width);
 	// Отступы берём те же, что Screen: на TV они больше, иначе строка
@@ -44,7 +45,7 @@ export function WorksList({
 			</Pressable>
 		);
 	}
-	if ((works.data ?? []).length === 0) {
+	if (workItems.length === 0) {
 		return (
 			<EmptyState
 				title={
@@ -58,12 +59,23 @@ export function WorksList({
 	return (
 		<FlatList
 			key={`works-${columns}`}
-			data={works.data ?? []}
+			data={workItems}
 			keyExtractor={(work) => String(work.id)}
 			numColumns={columns}
 			style={{ flex: 1 }}
 			contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.lg }}
 			columnWrapperStyle={{ gap: spacing.md }}
+			onEndReached={() => {
+				if (works.hasNextPage && !works.isFetchingNextPage) {
+					void works.fetchNextPage();
+				}
+			}}
+			onEndReachedThreshold={0.4}
+			ListFooterComponent={
+				works.isFetchingNextPage ? (
+					<ActivityIndicator color={colors.accent} />
+				) : undefined
+			}
 			renderItem={({ item: work }) => (
 				<CatalogCard
 					style={{ width: cardWidth }}

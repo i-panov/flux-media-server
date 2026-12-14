@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import {
 	isCollectionMissing,
-	useCollectionItems,
+	useCollectionItemsInfinite,
 	useCollections,
 } from "../../src/api/collections";
 import type { CollectionDialog } from "../../src/collections/dialog";
@@ -57,13 +57,29 @@ function closeCollection(type: string | undefined): void {
 	router.replace(type === "audio" ? "/audio" : "/video");
 }
 
+// Футер списка: индикатор догрузки следующей страницы.
+function CollectionItemsFooter({ loading }: { loading: boolean }) {
+	const { colors, spacing } = useTheme();
+	if (!loading) {
+		return null;
+	}
+	return (
+		<View style={[styles.center, { paddingVertical: spacing.md }]}>
+			<ActivityIndicator color={colors.accent} />
+		</View>
+	);
+}
+
 function CollectionContent({ collectionId }: { collectionId: number | null }) {
 	useLanguage();
 	const { colors, spacing } = useTheme();
 	const valid = collectionId !== null;
 	const collections = useCollections();
-	const items = useCollectionItems(collectionId ?? 0, valid);
-	const media = useMemo(() => items.data ?? [], [items.data]);
+	const items = useCollectionItemsInfinite(collectionId ?? 0, valid);
+	const media = useMemo(
+		() => items.data?.pages.flatMap((page) => page.items) ?? [],
+		[items.data],
+	);
 	const availableIds = useMemo(
 		() => new Set(media.map((item) => item.id)),
 		[media],
@@ -137,7 +153,7 @@ function CollectionContent({ collectionId }: { collectionId: number | null }) {
 	const addableType = asMediaType(collection.type);
 	const canAddSubcollection = addableType !== null && addableType !== "image";
 	const typeLabel = collectionTypeLabel(collection.type);
-	const count = items.data?.length;
+	const count = items.data?.pages[0]?.total ?? media.length;
 	const subtitle =
 		count === undefined
 			? typeLabel
@@ -210,6 +226,15 @@ function CollectionContent({ collectionId }: { collectionId: number | null }) {
 						}}
 						tintColor={colors.accent}
 					/>
+				}
+				onEndReached={() => {
+					if (items.hasNextPage && !items.isFetchingNextPage) {
+						void items.fetchNextPage();
+					}
+				}}
+				onEndReachedThreshold={0.4}
+				ListFooterComponent={
+					<CollectionItemsFooter loading={items.isFetchingNextPage} />
 				}
 				renderItem={({ item }) => (
 					<CollectionItemRow

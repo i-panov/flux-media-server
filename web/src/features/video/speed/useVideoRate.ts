@@ -8,13 +8,16 @@ export function useVideoRate(
 	nonce: number,
 ) {
 	const [rate, setRate] = useState(initialVideoRate);
+	// nonce в зависимостях — намеренный триггер ремонта: новый элемент
+	// после ошибки потока должен получить текущую скорость. videoRef —
+	// стабильный ref-объект, лишних прогонов не даёт.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: nonce — триггер ремонта.
 	useEffect(() => {
 		const el = videoRef.current;
 		if (el !== null) {
 			el.playbackRate = Number(rate);
 		}
-	}, [rate, nonce]);
+	}, [rate, nonce, videoRef]);
 
 	const changeRate = useCallback((value: string | null) => {
 		if (value === null) {

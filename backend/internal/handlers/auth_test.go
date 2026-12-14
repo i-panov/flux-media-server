@@ -24,6 +24,7 @@ import (
 func newTestAppForAuth(t *testing.T) *app.App {
 	t.Helper()
 	cfg := &config.Config{
+		Storage:  config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"},
 		Server:   config.ServerConfig{Port: 0, Debug: true},
 		Database: config.DatabaseConfig{Path: ":memory:"},
 		Auth: config.AuthConfig{
@@ -181,7 +182,8 @@ func newAuthHandlerForTest(t *testing.T, cfg *config.Config) (*handlers.AuthHand
 
 func TestAuthRequestCodeNotAllowedEmail(t *testing.T) {
 	cfg := &config.Config{
-		Server: config.ServerConfig{Debug: true},
+		Storage: config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"},
+		Server:  config.ServerConfig{Debug: true},
 		Auth: config.AuthConfig{
 			AllowedEmails:     []string{"allowed@example.com"},
 			AllowUnknownEmail: false,
@@ -218,7 +220,8 @@ func TestAuthRequestCodeNotAllowedEmail(t *testing.T) {
 
 func TestAuthRequestCodeNormalizedEmail(t *testing.T) {
 	cfg := &config.Config{
-		Server: config.ServerConfig{Debug: true},
+		Storage: config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"},
+		Server:  config.ServerConfig{Debug: true},
 		Auth: config.AuthConfig{
 			AllowedEmails:     []string{"user@example.com"},
 			AllowUnknownEmail: false,

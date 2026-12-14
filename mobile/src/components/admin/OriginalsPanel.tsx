@@ -1,5 +1,5 @@
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { useDeleteOriginal, useOriginals } from "../../api/admin";
+import { useDeleteOriginal, useOriginalsInfinite } from "../../api/admin";
 import { formatFileSize } from "../../api/upload";
 import { t, useLanguage } from "../../i18n";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -30,7 +30,9 @@ function statusLabel(status: string): string {
 export function OriginalsPanel() {
 	useLanguage();
 	const { colors, radii, spacing } = useTheme();
-	const originals = useOriginals();
+	const originals = useOriginalsInfinite();
+	const originalItems =
+		originals.data?.pages.flatMap((page) => page.items) ?? [];
 	const remove = useDeleteOriginal();
 	const deleteLabel = t("admin.originals.delete");
 	if (originals.isPending) {
@@ -41,7 +43,7 @@ export function OriginalsPanel() {
 	if (originals.isError) {
 		return <Text style={{ color: colors.danger }}>{t("common.error")}</Text>;
 	}
-	if ((originals.data ?? []).length === 0) {
+	if (originalItems.length === 0) {
 		return (
 			<Text style={{ color: colors.textMuted }}>
 				{t("admin.originals.empty")}
@@ -50,7 +52,7 @@ export function OriginalsPanel() {
 	}
 	return (
 		<View style={{ gap: spacing.sm }}>
-			{(originals.data ?? []).map((row) => (
+			{originalItems.map((row) => (
 				<View
 					key={row.name}
 					style={[
@@ -94,6 +96,19 @@ export function OriginalsPanel() {
 					</Pressable>
 				</View>
 			))}
+			{originals.hasNextPage && (
+				<Pressable
+					testID="admin-originals-more"
+					disabled={originals.isFetchingNextPage}
+					onPress={() => void originals.fetchNextPage()}
+				>
+					<Text style={{ color: colors.accent }}>
+						{originals.isFetchingNextPage
+							? t("common.loading")
+							: t("common.showMore")}
+					</Text>
+				</Pressable>
+			)}
 		</View>
 	);
 }

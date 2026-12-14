@@ -37,6 +37,7 @@ func TestAppPurgesExpiredDeviceAuths(t *testing.T) {
 	require.NoError(t, seedSQL.Close())
 
 	cfg := &config.Config{
+		Storage:  config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"},
 		Server:   config.ServerConfig{Port: 0, Debug: true, MaxUploadSize: 100 << 20},
 		Database: config.DatabaseConfig{Path: dbPath},
 		Auth: config.AuthConfig{

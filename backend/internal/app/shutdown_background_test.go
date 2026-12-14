@@ -49,6 +49,7 @@ func TestShutdownStopsMediaLoaderJobs(t *testing.T) {
 	})
 
 	cfg := &config.Config{
+		Storage:  config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"},
 		Server:   config.ServerConfig{Port: 0, Debug: true, MaxUploadSize: 100 << 20},
 		Database: config.DatabaseConfig{Path: ":memory:"},
 		Auth: config.AuthConfig{

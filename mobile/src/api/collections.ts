@@ -9,10 +9,9 @@ import {
 	collectionSchema,
 	createCollection,
 	deleteCollection,
-	fetchCollectionItems,
+	fetchCollectionItemsPage,
 	fetchCollectionStats,
 	fetchCollections,
-	type Media,
 	type MediaType,
 	moveCollection,
 	removeFromCollection,
@@ -21,11 +20,13 @@ import {
 import {
 	type QueryClient,
 	queryOptions,
+	useInfiniteQuery,
 	useMutation,
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
 
+import { nextPageParam } from "./infinite";
 import { trashQueryKey } from "./trash";
 
 export const collectionsQueryKey = ["collections"] as const;
@@ -73,11 +74,17 @@ function collectionQueryKey(collectionId: number) {
 	return ["collections", collectionId] as const;
 }
 
-export function useCollectionItems(collectionId: number, enabled = true) {
-	return useQuery({
-		queryKey: collectionItemsQueryKey(collectionId),
-		queryFn: (): Promise<Media[]> => fetchCollectionItems(collectionId),
+export function useCollectionItemsInfinite(
+	collectionId: number,
+	enabled = true,
+) {
+	return useInfiniteQuery({
+		queryKey: [...collectionItemsQueryKey(collectionId), "infinite"],
+		queryFn: ({ pageParam }) =>
+			fetchCollectionItemsPage(collectionId, undefined, pageParam),
 		enabled,
+		initialPageParam: 0,
+		getNextPageParam: nextPageParam,
 		retry: false,
 		refetchOnWindowFocus: false,
 	});

@@ -27,6 +27,7 @@ import (
 func newTestApp(t *testing.T) *App {
 	t.Helper()
 	cfg := &config.Config{
+		Storage:  config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"},
 		Server:   config.ServerConfig{Port: 0, Debug: true, MaxUploadSize: 100 << 20},
 		Database: config.DatabaseConfig{Path: ":memory:"},
 		Auth: config.AuthConfig{
@@ -264,6 +265,7 @@ func TestCORSPreflightWithoutConfigNoHeader(t *testing.T) {
 
 func TestCORSWithConfigSetsHeader(t *testing.T) {
 	cfg := &config.Config{
+		Storage:  config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"},
 		Server:   config.ServerConfig{Port: 0, Debug: true, MaxUploadSize: 100 << 20, CORSOrigins: "https://example.com"},
 		Database: config.DatabaseConfig{Path: ":memory:"},
 		Auth: config.AuthConfig{
@@ -295,6 +297,7 @@ func TestCORSWithConfigSetsHeader(t *testing.T) {
 // переименования устройства в списке отсутствовал).
 func TestCORSPreflightAllowsEveryRegisteredMethod(t *testing.T) {
 	cfg := &config.Config{
+		Storage:  config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"},
 		Server:   config.ServerConfig{Port: 0, Debug: true, MaxUploadSize: 100 << 20, CORSOrigins: "https://example.com"},
 		Database: config.DatabaseConfig{Path: ":memory:"},
 		Auth: config.AuthConfig{
@@ -351,6 +354,7 @@ func TestAuthRequestCode(t *testing.T) {
 
 func TestAuthRequestCodeUnknownEmail(t *testing.T) {
 	cfg := &config.Config{
+		Storage:  config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"},
 		Database: config.DatabaseConfig{Path: ":memory:"},
 		Auth: config.AuthConfig{
 			JWTSecret:         "test-secret-that-is-at-least-32-characters-long",
@@ -606,6 +610,7 @@ func TestMetadataRoutesRequireAdmin(t *testing.T) {
 
 func TestOTPStoreFull(t *testing.T) {
 	cfg := &config.Config{
+		Storage:  config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"},
 		Database: config.DatabaseConfig{Path: ":memory:"},
 		Auth: config.AuthConfig{
 			JWTSecret:     "test-secret-that-is-at-least-32-characters-long",
@@ -632,6 +637,7 @@ func TestOTPStoreFull(t *testing.T) {
 
 func TestAuthRateLimiter(t *testing.T) {
 	cfg := &config.Config{
+		Storage:  config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"},
 		Server:   config.ServerConfig{Port: 0, Debug: true},
 		Database: config.DatabaseConfig{Path: ":memory:"},
 		Auth: config.AuthConfig{
@@ -668,6 +674,7 @@ func TestAuthRateLimiter(t *testing.T) {
 
 func TestUploadRateLimiter(t *testing.T) {
 	cfg := &config.Config{
+		Storage:  config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"},
 		Server:   config.ServerConfig{Port: 0, Debug: true, MaxUploadSize: 100 << 20},
 		Database: config.DatabaseConfig{Path: ":memory:"},
 		Auth: config.AuthConfig{
@@ -777,6 +784,7 @@ func TestUploadConcurrencyCap(t *testing.T) {
 	// Интеграция (конструкт зеркалит TestUploadRateLimiter): middleware висит
 	// на upload-роуте после uploadRateLimiter и не мешает одиночным запросам.
 	cfg := &config.Config{
+		Storage:  config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"},
 		Server:   config.ServerConfig{Port: 0, Debug: true, MaxUploadSize: 100 << 20},
 		Database: config.DatabaseConfig{Path: ":memory:"},
 		Auth: config.AuthConfig{
@@ -816,6 +824,7 @@ func TestUploadConcurrencyCap(t *testing.T) {
 
 func TestReadRateLimiter(t *testing.T) {
 	cfg := &config.Config{
+		Storage:  config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"},
 		Server:   config.ServerConfig{Port: 0, Debug: true, MaxUploadSize: 100 << 20},
 		Database: config.DatabaseConfig{Path: ":memory:"},
 		Auth: config.AuthConfig{

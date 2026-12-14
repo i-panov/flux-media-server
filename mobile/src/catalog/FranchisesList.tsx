@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { ActivityIndicator, FlatList, useWindowDimensions } from "react-native";
-import { useFranchises } from "../api/catalog";
+import { useFranchisesInfinite } from "../api/catalog";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { t, useLanguage } from "../i18n";
@@ -12,7 +12,9 @@ import { catalogCardWidth, catalogColumns, catalogPadding } from "./grid";
 export function FranchisesList({ tagIDs = [] }: { tagIDs?: number[] }) {
 	useLanguage();
 	const { colors, spacing } = useTheme();
-	const franchises = useFranchises(tagIDs);
+	const franchises = useFranchisesInfinite(tagIDs);
+	const franchiseItems =
+		franchises.data?.pages.flatMap((page) => page.items) ?? [];
 	const { width } = useWindowDimensions();
 	const columns = catalogColumns(width);
 	// Отступы берём те же, что Screen: на TV они больше, иначе строка
@@ -30,18 +32,29 @@ export function FranchisesList({ tagIDs = [] }: { tagIDs?: number[] }) {
 			/>
 		);
 	}
-	if ((franchises.data ?? []).length === 0) {
+	if (franchiseItems.length === 0) {
 		return <EmptyState title={t("catalog.emptyFranchises")} />;
 	}
 	return (
 		<FlatList
 			key={`franchises-${columns}`}
-			data={franchises.data ?? []}
+			data={franchiseItems}
 			keyExtractor={(franchise) => String(franchise.id)}
 			numColumns={columns}
 			style={{ flex: 1 }}
 			contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.lg }}
 			columnWrapperStyle={{ gap: spacing.md }}
+			onEndReached={() => {
+				if (franchises.hasNextPage && !franchises.isFetchingNextPage) {
+					void franchises.fetchNextPage();
+				}
+			}}
+			onEndReachedThreshold={0.4}
+			ListFooterComponent={
+				franchises.isFetchingNextPage ? (
+					<ActivityIndicator color={colors.accent} />
+				) : undefined
+			}
 			renderItem={({ item: franchise }) => (
 				<CatalogCard
 					style={{ width: cardWidth }}

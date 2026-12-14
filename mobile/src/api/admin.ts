@@ -4,15 +4,21 @@ import {
 	deleteUser,
 	getMaintenance,
 	getStorage,
-	listOriginals,
-	listTranscodes,
+	listOriginalsPage,
+	listTranscodesPage,
 	listUsers,
 	retryTranscode,
 	setAutoCleanup,
 	setUserAdmin,
 	startMaintenance,
 } from "@flux/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	useInfiniteQuery,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
+import { nextPageParam } from "./infinite";
 
 export function useAdminUsers() {
 	return useQuery({
@@ -59,12 +65,14 @@ export function useSetAutoCleanup() {
 	});
 }
 
-export function useTranscodes() {
-	return useQuery({
-		queryKey: ["admin", "transcodes"],
-		queryFn: listTranscodes,
+export function useTranscodesInfinite() {
+	return useInfiniteQuery({
+		queryKey: ["admin", "transcodes", "infinite"],
+		queryFn: ({ pageParam }) => listTranscodesPage(undefined, pageParam),
+		initialPageParam: 0,
+		getNextPageParam: nextPageParam,
 		refetchInterval: (query) =>
-			(query.state.data ?? []).some(
+			(query.state.data?.pages.flatMap((page) => page.items) ?? []).some(
 				(row) => row.status === "processing" || row.status === "queued",
 			)
 				? 3000
@@ -92,10 +100,12 @@ export function useRetryTranscode() {
 	});
 }
 
-export function useOriginals() {
-	return useQuery({
-		queryKey: ["admin", "originals"],
-		queryFn: () => listOriginals(),
+export function useOriginalsInfinite() {
+	return useInfiniteQuery({
+		queryKey: ["admin", "originals", "infinite"],
+		queryFn: ({ pageParam }) => listOriginalsPage(undefined, pageParam),
+		initialPageParam: 0,
+		getNextPageParam: nextPageParam,
 	});
 }
 

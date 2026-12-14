@@ -2,7 +2,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import {
 	useCancelTranscode,
 	useRetryTranscode,
-	useTranscodes,
+	useTranscodesInfinite,
 } from "../../api/admin";
 import { t, useLanguage } from "../../i18n";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -27,7 +27,8 @@ function statusLabel(status: string): string {
 export function TranscodesPanel() {
 	useLanguage();
 	const { colors, radii, spacing } = useTheme();
-	const rows = useTranscodes();
+	const rows = useTranscodesInfinite();
+	const rowItems = rows.data?.pages.flatMap((page) => page.items) ?? [];
 	const retry = useRetryTranscode();
 	const cancel = useCancelTranscode();
 	const errorLabel = t("common.error");
@@ -39,14 +40,14 @@ export function TranscodesPanel() {
 	if (rows.isError) {
 		return <Text style={{ color: colors.danger }}>{errorLabel}</Text>;
 	}
-	if ((rows.data ?? []).length === 0) {
+	if (rowItems.length === 0) {
 		return (
 			<Text style={{ color: colors.textMuted }}>{t("admin.queue.empty")}</Text>
 		);
 	}
 	return (
 		<View style={{ gap: spacing.sm }}>
-			{(rows.data ?? []).map((row) => (
+			{rowItems.map((row) => (
 				<View
 					key={row.id}
 					style={[
@@ -102,6 +103,19 @@ export function TranscodesPanel() {
 					)}
 				</View>
 			))}
+			{rows.hasNextPage && (
+				<Pressable
+					testID="admin-transcodes-more"
+					disabled={rows.isFetchingNextPage}
+					onPress={() => void rows.fetchNextPage()}
+				>
+					<Text style={{ color: colors.accent }}>
+						{rows.isFetchingNextPage
+							? t("common.loading")
+							: t("common.showMore")}
+					</Text>
+				</Pressable>
+			)}
 		</View>
 	);
 }

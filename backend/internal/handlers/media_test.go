@@ -281,7 +281,8 @@ func setupStreamTestApp(t *testing.T, libraryPath, filePath string) *fiber.App {
 		FilePath: filePath,
 	}))
 
-	cfg := &config.Config{Media: config.MediaConfig{VideoPath: libraryPath}}
+	cfg := &config.Config{
+		Storage: config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"}, Media: config.MediaConfig{VideoPath: libraryPath}}
 	streamer := services.NewStreamerService(cfg)
 	handler := NewMediaHandler(mediaRepo, streamer, services.NewThumbnailService(t.TempDir()))
 	app := fiber.New()
@@ -350,7 +351,8 @@ func TestMediaHandler_StreamIncrementsViews(t *testing.T) {
 	require.NoError(t, mediaRepo.Create(context.Background(), &models.Media{
 		Title: "Stream Me", Type: models.MediaTypeVideo, FilePath: filePath,
 	}))
-	cfg := &config.Config{Media: config.MediaConfig{VideoPath: libDir}}
+	cfg := &config.Config{
+		Storage: config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"}, Media: config.MediaConfig{VideoPath: libDir}}
 	handler := NewMediaHandler(mediaRepo, services.NewStreamerService(cfg), services.NewThumbnailService(t.TempDir()))
 	app := fiber.New()
 	app.Get("/api/media/:id/stream", handler.Stream)
@@ -379,7 +381,8 @@ func TestMediaHandler_StreamRangeDoesNotIncrementViews(t *testing.T) {
 	require.NoError(t, mediaRepo.Create(context.Background(), &models.Media{
 		Title: "Stream Me", Type: models.MediaTypeVideo, FilePath: filePath,
 	}))
-	cfg := &config.Config{Media: config.MediaConfig{VideoPath: libDir}}
+	cfg := &config.Config{
+		Storage: config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"}, Media: config.MediaConfig{VideoPath: libDir}}
 	handler := NewMediaHandler(mediaRepo, services.NewStreamerService(cfg), services.NewThumbnailService(t.TempDir()))
 	app := fiber.New()
 	app.Get("/api/media/:id/stream", handler.Stream)

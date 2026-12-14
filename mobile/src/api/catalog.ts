@@ -12,9 +12,11 @@ import {
 	deleteWork,
 	fetchFranchise,
 	fetchFranchises,
+	fetchFranchisesPage,
 	fetchMediaCatalogContext,
 	fetchWork,
 	fetchWorks,
+	fetchWorksPage,
 	type MediaCatalogContext,
 	removeEpisode,
 	removeFilm,
@@ -27,7 +29,13 @@ import {
 	updateWork,
 	type WorkKind,
 } from "@flux/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	useInfiniteQuery,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
+import { nextPageParam } from "./infinite";
 
 export type {
 	CatalogFranchise,
@@ -49,6 +57,16 @@ export function useWorks(kind: WorkKind, tagIDs: number[] = []) {
 	});
 }
 
+export function useWorksInfinite(kind: WorkKind, tagIDs: number[] = []) {
+	return useInfiniteQuery({
+		queryKey: ["works", kind, tagIDs.join(","), "infinite"],
+		queryFn: ({ pageParam }) =>
+			fetchWorksPage(kind, tagIDs, undefined, pageParam),
+		initialPageParam: 0,
+		getNextPageParam: nextPageParam,
+	});
+}
+
 export function useWork(id: number, enabled = true) {
 	return useQuery({
 		queryKey: ["works", id],
@@ -61,6 +79,16 @@ export function useFranchises(tagIDs: number[] = []) {
 	return useQuery({
 		queryKey: ["franchises", tagIDs.join(",")],
 		queryFn: () => fetchFranchises(tagIDs),
+	});
+}
+
+export function useFranchisesInfinite(tagIDs: number[] = []) {
+	return useInfiniteQuery({
+		queryKey: ["franchises", tagIDs.join(","), "infinite"],
+		queryFn: ({ pageParam }) =>
+			fetchFranchisesPage(tagIDs, undefined, pageParam),
+		initialPageParam: 0,
+		getNextPageParam: nextPageParam,
 	});
 }
 

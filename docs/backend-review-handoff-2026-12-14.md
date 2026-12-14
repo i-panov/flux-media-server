@@ -188,10 +188,18 @@
 которые после переключения остались без потребителей, удалены
 (`useCollectionItems`, `useImportJobs`, `useOriginalsQuery`); `knip` чист.
 
-**Не сделано (mobile):** экраны `CatalogRows`, `FranchisesList`,
-`WorksList`, `UploadDestination`, `AddToCollectionSheet`, коллекции,
-`TranscodesPanel`, `OriginalsPanel`, `SeriesImportCard` по-прежнему
-показывают первую страницу (кроме списков медиа, где infinite уже был).
+**Сделано (mobile):** `useWorksInfinite`, `useFranchisesInfinite`,
+`useCollectionItemsInfinite`, `useTranscodesInfinite`,
+`useOriginalsInfinite` (общий `nextPageParam` — `mobile/src/api/infinite.ts`).
+`WorksList`, `FranchisesList` и экран коллекции грузят следующую страницу
+по `onEndReached`; `TranscodesPanel` и `OriginalsPanel` — кнопкой
+«Показать ещё». `ImportJobsList` намеренно остаётся срезом «последние 5»,
+поэтому импорт не пагинируется.
+
+**Не сделано:** `UploadDestination`, `AddToCollectionSheet`, `CatalogRows`
+и `useCollections` — это пикеры и горизонтальные ряды, где первая страница
+(50) покрывает практический случай; при желании переключаются тем же
+`*Page`-хуком.
 
 Помнить: `GET /api/trash` — другой формат (`collections`, `media`,
 `media_total`, `collections_total`), не `Paginated`.
@@ -218,13 +226,15 @@
 
 ### 4.5 Мелкие хвосты
 
-- Тесты создают пустые `backend/internal/app/{data,Movies,TV}` и
-  `backend/internal/handlers/data` (относительные дефолты `New` при
-  неполном Config в тестах) — косметика.
-- В web-lint 2 предсуществующих предупреждения в нетронутых файлах:
-  `web/src/features/video/VideoDetailPage.tsx` (unused eslint-disable),
-  `web/src/features/video/speed/useVideoRate.ts` (missing dependency
-  `videoRef`).
+- ~~Тесты создают пустые `backend/internal/app/{data,Movies,TV}` и
+  `backend/internal/handlers/data`~~ — исправлено: тестовые конфиги
+  (`app_test.go`, `auth_purge_test.go`, `shutdown_background_test.go`,
+  `handlers/auth_test.go`, `handlers/media_test.go`) задают `Storage` с
+  `t.TempDir()`, каталоги больше не появляются в пакетах.
+- ~~2 предсуществующих предупреждения web-lint~~ — исправлены:
+  лишний `eslint-disable` в `VideoDetailPage.tsx` убран, в
+  `useVideoRate.ts` `videoRef` добавлен в зависимости. `npm run lint` web
+  теперь полностью чистый.
 - Semgrep/CodeQL/govulncheck локально не запускались (Semgrep не
   установлен; CodeQL/CI — по workflow). Перед релизом прогнать CI.
 

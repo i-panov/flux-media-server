@@ -284,9 +284,12 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
   `parsePaged` (принимает и старый массив). UI-пагинация (кнопка
   «Показать ещё», `useInfiniteQuery` + `getNextPageParam` по `total`)
   реализована в web для коллекций, элементов коллекции, произведений,
-  франшиз, импорта, originals/transcodes; в mobile — пока только списки
-  медиа (`useVideoList`/`useAudioList`/`useImageList`). Остальные экраны
-  mobile показывают первую страницу.
+  франшиз, импорта, originals/transcodes; в mobile — для медиа
+  (`useVideoList`/`useAudioList`/`useImageList`), произведений, франшиз,
+  элементов коллекции, originals/transcodes (общий хелпер
+  `mobile/src/api/infinite.ts`). Пикеры (`UploadDestination`,
+  `AddToCollectionSheet`) и горизонтальные ряды остаются на первой
+  странице.
 - Превью и обложки медиа: колонок `thumbnail_url`/`cover_url` в БД больше
   нет (миграция v16). Адрес — производное от id (`/api/media/<id>/thumb`,
   `/api/media/<id>/cover`), клиенты строят его сами, а наличие файла
