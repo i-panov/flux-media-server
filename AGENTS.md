@@ -281,7 +281,10 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
 - Растущие списки отдаются через `response.Paginated`
   (`{items,total,limit,offset}`, `limit`/`offset`, потолок
   `response.MaxPageSize`); клиенты разворачивают конверт через shared
-  `parsePaged` (принимает и старый массив).
+  `parsePaged` (принимает и старый массив). UI-пагинация (load-more /
+  infinite scroll) в клиентах **не реализована** — экраны показывают
+  первую страницу; для больших коллекций (>50 элементов) это ограничение.
+  План и список экранов — в `docs/backend-review-remaining-2026-12-12.md` §1.
 - Web-запросы — только через `apiFetch`/`apiFetchBlob`; сырой `fetch` в
   компонентах запрещён (кроме транспорта).
 - Mobile-токены (access/refresh) — только SecureStore; `AuthGate` защищает
