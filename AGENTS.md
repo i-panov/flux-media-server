@@ -208,13 +208,16 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
 - `handlers/` — Fiber-хендлеры, `response.Error()`/`response.OK()`.
 - `services/` — фасад над подпакетами: `auth/` (OTP, JWT), `library/`
   (сканер, watcher, streamer, превью, метаданные файлов, проверки путей и
-  диска), `jobs/` (очереди upload/transcode/extract, клипы, media-loader,
-  импорт), `svcutils/` (recover фоновых задач). Новый код импортирует
-  конкретный подпакет напрямую; корневой `services` — совместимость.
+  диска), `jobs/` (очереди upload/transcode/extract на общем каркасе
+  `queue.go`: контракт `Claim → Execute → Finish`, `RequeueStale`, `Stop`,
+  клипы, media-loader, импорт), `svcutils/` (recover фоновых задач). Новый
+  код импортирует конкретный подпакет напрямую; корневой `services` —
+  совместимость.
 - `repository/` — доступ к данным; интерфейсы в `repository/interfaces.go`,
-  ad-hoc миграции в `repository/migrations/` (каждая версия через общий
-  `runVersion`, актуальная — `migrations.LatestVersion`) с версией в
-  `schema_migrations`; `db.go` — bootstrap, `AutoMigrate`, триггеры, индексы.
+  миграции на goose (`repository/migrations/`: идемпотентные Go-версии
+  v01…v16 и SQL-baseline v17 через `embed`; формат `schema_migrations`
+  сохранён, актуальная версия — `migrations.LatestVersion = 17`); `db.go` —
+  bootstrap, `AutoMigrate`, триггеры, индексы.
 - `models/` — GORM-модели.
 - `models/setting.go`, `repository/setting.go` — key/value-настройки
   инстанса в таблице `settings`; persisted-значение
@@ -287,9 +290,9 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
   франшиз, импорта, originals/transcodes; в mobile — для медиа
   (`useVideoList`/`useAudioList`/`useImageList`), произведений, франшиз,
   элементов коллекции, originals/transcodes (общий хелпер
-  `mobile/src/api/infinite.ts`). Пикеры (`UploadDestination`,
-  `AddToCollectionSheet`) и горизонтальные ряды остаются на первой
-  странице.
+  `mobile/src/api/infinite.ts`), а также пикеров (`UploadDestination`,
+  `AddToCollectionSheet` — те же infinite-хуки и `onEndReached`);
+  горизонтальные ряды остаются на первой странице.
 - Превью и обложки медиа: колонок `thumbnail_url`/`cover_url` в БД больше
   нет (миграция v16). Адрес — производное от id (`/api/media/<id>/thumb`,
   `/api/media/<id>/cover`), клиенты строят его сами, а наличие файла

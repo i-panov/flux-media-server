@@ -23,9 +23,10 @@ cd backend && docker compose up -d       # прод-путь, host :${HOST_PORT:
 
 ## 2. Состояние на 2026-12-14
 
-- Ветка `master`, HEAD `ad51c67`, всё запушено, дерево чистое.
-- Версии: backend **1.0.44**, web **0.1.54**, mobile **0.1.54**
-  (versionCode 72), shared **0.2.0**.
+- Ветка `master`; изменения этого цикла (каркас очередей, goose-миграции,
+  пикеры mobile) закоммичены и запушены.
+- Версии: backend **1.0.45**, web **0.1.54**, mobile **0.1.55**
+  (versionCode 73), shared **0.2.0**.
 - Гейты зелёные: backend 13 пакетов, shared 183 теста, web 252 теста
   (`lint` без ошибок и предупреждений, `knip` чист), mobile 383 теста,
   `golangci-lint` 0 issues, `gofmt`/`go vet` чисто.
@@ -35,9 +36,19 @@ cd backend && docker compose up -d       # прод-путь, host :${HOST_PORT:
 Подробности — на страницах вики, здесь только навигация:
 
 - Бэкенд: composition root в `internal/app`, подпакеты `services`
-  (`auth`, `library`, `jobs`, `svcutils`), репозитории и ad-hoc миграции —
-  [mod-backend](wiki/wiki/pages/mod-backend.md),
-  [dec-sqlite-cgo](wiki/wiki/pages/dec-sqlite-cgo.md).
+  (`auth`, `library`, `jobs`, `svcutils`), репозитории —
+  [mod-backend](wiki/wiki/pages/mod-backend.md).
+- Очереди upload/transcode/extract переведены на общий каркас
+  `services/jobs/queue.go`: `Claim → Execute → Finish`, recover паники,
+  `RequeueStale`/восстановление после рестарта, `Stop` (при остановке задание
+  возвращается в queued), sweep терминальных; доменные ветвления остались в
+  конкретных очередях. Тесты — `queue_test.go` и существующие persistence/
+  recovery-тесты, `go test ./internal/services/jobs -race` зелёный.
+- Миграции переведены на `github.com/pressly/goose/v3` без CLI: Go-версии
+  v01…v16 сохранены с номерами и идемпотентностью, SQL-baseline v17 через
+  `embed` создаёт текущую схему с нуля, существующие установки помечают его
+  применённым без выполнения SQL; `schema_migrations` прежнего формата
+  сохранена кастомным `goose.Store` — [dec-sqlite-cgo](wiki/wiki/pages/dec-sqlite-cgo.md).
 - Контракт API, авторизация по JWT-кукам и device-code вход —
   [api-surface](wiki/wiki/pages/api-surface.md),
   [api-auth-device](wiki/wiki/pages/api-auth-device.md),
@@ -60,42 +71,13 @@ cd backend && docker compose up -d       # прод-путь, host :${HOST_PORT:
   [mod-web](wiki/wiki/pages/mod-web.md),
   [mod-mobile](wiki/wiki/pages/mod-mobile.md),
   [dec-shared-first](wiki/wiki/pages/dec-shared-first.md).
+- Пагинация пикеров mobile: `UploadDestination` (произведения, франшизы)
+  и `AddToCollectionSheet` переведены на infinite-хуки и `FlatList` с
+  `onEndReached`; коллекции фильтруются по типу после дозагрузки страниц.
 
 ## 4. Что осталось (по приоритету)
 
-### 4.1. Общий каркас очередей — главный долг backend
-
-Upload, extract и transcode независимо повторяют цикл: воркер, sweep,
-восстановление после рестарта, отмена, `Stop`.
-
-Файлы: `services/jobs/{upload_queue,extract,transcode_scheduler,transcode_worker}.go`,
-тесты `*_test.go` рядом.
-
-1. Специфицировать контракт `Claim → Execute → Finish` + `RequeueStale`
-   (что делать с `processing` после падения) + `Stop` (дренаж без потери).
-2. Вынести каркас в `services/jobs/queue.go` — без доменных ветвлений.
-3. Переводить по одной: `extract` → `transcode` → `upload`, после каждой
-   `go test ./internal/services/jobs -race`.
-4. Ручная проверка рестарта: сервер → заливка/нарезка → `kill -9` →
-   подъём. Задача не должна пропасть или задвоиться.
-
-Не трогать `transcode_plan.go`/`transcode_ffmpeg.go` — это ffmpeg.
-
-### 4.2. Библиотека миграций
-
-16 ad-hoc версий в `repository/migrations/` (`runVersion` +
-`schema_migrations`, `LatestVersion = 16`).
-
-1. Выбрать библиотеку (ориентир goose): SQL через `embed`, без CLI, SQLite.
-2. Baseline — одна миграция с текущей схемой; существующие установки
-   получают её как применённую, чистая БД применяет с нуля.
-3. Перенести `v01`…`v16`, сохранив номера и идемпотентность
-   (`tableHasColumn`/`dropColumnIfExists` уже есть).
-4. Прогнать чистую и легаси-БД (`repository/metadata_legacy_test.go`).
-
-Down-миграций нет и не планируется: откат — из бэкапа.
-
-### 4.3. Device-smoke mobile (Task 25 открыт)
+### 4.1. Device-smoke mobile (Task 25 открыт)
 
 Проверено статически и юнит-тестами, на устройстве — нет: вход (OTP и
 QR/device-code) и перезапуск, видео (play/seek/скорость/fullscreen/PiP),
@@ -107,42 +89,38 @@ QR/device-code) и перезапуск, видео (play/seek/скорость/
 Нужен эмулятор/устройство с доступным backend (`EXPO_PUBLIC_API_BASE`);
 APK собирает `make mobile-maestro`.
 
-### 4.4. Maestro-job'ы в CI
+### 4.2. Maestro-job'ы в CI
 
 `.github/workflows/mobile-e2e.yml` (`maestro-android`, `maestro-android-tv`,
 `maestro-ios`) на раннере не запускались. Локально 22 flow зелёные
 (18 телефонных на bot34, 4 TV на tv36).
 
-### 4.5. iOS-края
+### 4.3. iOS-края
 
 Keychain переживает `clearState`; PiP и background audio требуют
 dev/release-сборки (в Expo Go не работают); security-scoped URL при выборе
 файлов из «Файлов»; категория audio session.
 
-### 4.6. TV: реальное железо
+### 4.4. TV: реальное железо
 
 Android TV покрыт 4 flow только на эмуляторе `tv36`; поведение реального
 пульта не подтверждено (раздельные `MEDIA_PLAY`/`MEDIA_PAUSE` в эмуляторе
 доходят, одиночная `MEDIA_PLAY_PAUSE` — нет). Fire TV не проверялся.
 Web-TV (`?tv=1`) покрыт Playwright, на реальном ТВ-браузере не открывался.
 
-### 4.7. Загрузка в фоне (mobile, вариант B)
+### 4.5. Загрузка в фоне (mobile, вариант B)
 
 Очередь привязана к экрану: уход отменяет пачку. Нужен Android
 foreground-service — отдельная задача.
 
-### 4.8. Пагинация пикеров mobile
-
-`UploadDestination` и `AddToCollectionSheet` берут первую страницу. При
->50 произведениях часть списка не видна; лечится теми же `*Page`-хуками и
-`onEndReached`.
-
-### 4.9. Проверки, которые локально не запускались
+### 4.6. Проверки, которые локально не запускались
 
 `make semgrep` (нет Semgrep), `make codeql` (идёт в CI),
 `make backend-vulncheck` (нужна сеть до proxy.golang.org),
-Playwright e2e (нужен свободный :8080), Maestro (нужен эмулятор + APK).
-Перед релизом закрывает CI.
+Playwright e2e (нужен свободный :8080), Maestro (нужен эмулятор + APK),
+ручной kill -9 рестарт очередей после рефакторинга каркаса (сценарий
+покрыт persistence/recovery-тестами `upload_queue_persistence_test.go` и
+`extract_test.go`, живой процесс не убивался). Перед релизом закрывает CI.
 
 ## 5. Как проверять
 
@@ -173,6 +151,11 @@ E2E и production build — перед крупными изменениями w
 5. Фильм в двух сериях фильмов — не баг.
 6. `GET /api/trash` — свой конверт, не `Paginated`.
 7. `parsePaged` принимает и конверт, и старый массив — не ломать.
+8. Очереди jobs используют общий каркас `services/jobs/queue.go`; новую
+   очередь/воркер не писать отдельным циклом lifecycle.
+9. Миграции — только через goose (`migrations/run.go`); baseline v17 на
+   существующих установках (есть таблица `media`) не выполняется, а
+   помечается применённым. Down-миграций нет, откат — из бэкапа.
 
 ## 7. Грабли окружения
 

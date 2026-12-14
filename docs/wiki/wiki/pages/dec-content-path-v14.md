@@ -47,7 +47,7 @@ updated: 2026-12-12
 ## Related Concepts
 
 - [[mod-backend](pages/mod-backend.md)] — старт, `resolveContentPaths`, слой repository
-- [[dec-sqlite-cgo](pages/dec-sqlite-cgo.md)] — ad-hoc миграции и `schema_migrations`
+- [[dec-sqlite-cgo](pages/dec-sqlite-cgo.md)] — goose-миграции и `schema_migrations`
 - [[dec-write-limiter](pages/dec-write-limiter.md)] — второе решение того же отчёта про устойчивость
 - [[dec-session-epoch](pages/dec-session-epoch.md)] — третье решение отчёта
 
