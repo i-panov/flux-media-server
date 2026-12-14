@@ -350,7 +350,7 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 
 	// Handlers
 	authHandler := handlers.NewAuthHandler(userRepo, refreshTokenRepo, deviceAuthRepo, otpStore, jwtService, smtpClient, trustedProxies, cfg)
-	mediaHandler := handlers.NewMediaHandler(mediaRepo, streamer, thumbSvc, cfg.Media.ThumbnailPath)
+	mediaHandler := handlers.NewMediaHandler(mediaRepo, streamer, thumbSvc)
 	thumbHandler := handlers.NewThumbHandler(mediaRepo, thumbSvc)
 	uploadHandler := handlers.NewUploadHandler(mediaRepo, uploadQueue, transcodeQueue, cfg.Media, cfg.Storage, handlers.UploadConfig{
 		MaxFileSize: cfg.Server.MaxUploadSize,

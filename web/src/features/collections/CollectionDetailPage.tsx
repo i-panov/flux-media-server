@@ -11,7 +11,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-	useCollectionItems,
+	useCollectionItemsInfinite,
 	useCollections,
 	useRemoveFromCollection,
 } from "../../api/collections";
@@ -45,12 +45,18 @@ function CollectionMediaGrid({
 	selected,
 	onToggle,
 	readOnly,
+	hasMore,
+	loadingMore,
+	onLoadMore,
 }: {
 	items: Media[];
 	type: MediaType;
 	isPending: boolean;
 	isError: boolean;
 	onRetry: () => void;
+	hasMore?: boolean;
+	loadingMore?: boolean;
+	onLoadMore?: () => void;
 	onRemove: (mediaId: number) => void;
 	onMove: (mediaId: number) => void;
 	selected: ReadonlySet<number>;
@@ -78,20 +84,32 @@ function CollectionMediaGrid({
 		);
 	}
 	return (
-		<SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 5, xl: 6 }} spacing="md">
-			{items.map((media) => (
-				<CollectionCard
-					key={media.id}
-					media={media}
-					type={type}
-					onRemove={() => onRemove(media.id)}
-					onMove={() => onMove(media.id)}
-					selected={selected.has(media.id)}
-					onToggle={() => onToggle(media.id)}
-					readOnly={readOnly}
-				/>
-			))}
-		</SimpleGrid>
+		<Stack gap="sm">
+			<SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 5, xl: 6 }} spacing="md">
+				{items.map((media) => (
+					<CollectionCard
+						key={media.id}
+						media={media}
+						type={type}
+						onRemove={() => onRemove(media.id)}
+						onMove={() => onMove(media.id)}
+						selected={selected.has(media.id)}
+						onToggle={() => onToggle(media.id)}
+						readOnly={readOnly}
+					/>
+				))}
+			</SimpleGrid>
+			{hasMore && (
+				<Button
+					variant="light"
+					w="fit-content"
+					loading={loadingMore}
+					onClick={onLoadMore}
+				>
+					{t("collections.showMore")}
+				</Button>
+			)}
+		</Stack>
 	);
 }
 
@@ -116,7 +134,7 @@ export function CollectionDetailPage() {
 	const collectionId = Number(id);
 	const valid = Number.isInteger(collectionId) && collectionId > 0;
 	const collections = useCollections();
-	const items = useCollectionItems(collectionId, valid);
+	const items = useCollectionItemsInfinite(collectionId, valid);
 	const remove = useRemoveFromCollection();
 	const notifyError = useCollectionError();
 	const [renameOpened, setRenameOpened] = useState(false);
@@ -181,7 +199,7 @@ export function CollectionDetailPage() {
 		);
 	}
 
-	const mediaItems = items.data ?? [];
+	const mediaItems = items.data?.pages.flatMap((page) => page.items) ?? [];
 	const children = (collections.data ?? []).filter(
 		(child) => child.parent_id === collectionId,
 	);
@@ -245,6 +263,9 @@ export function CollectionDetailPage() {
 					isPending={items.isPending}
 					isError={items.isError}
 					onRetry={() => void items.refetch()}
+					hasMore={items.hasNextPage}
+					loadingMore={items.isFetchingNextPage}
+					onLoadMore={() => void items.fetchNextPage()}
 					onRemove={(mediaId) => {
 						setSelectedIds((prev) => {
 							const next = new Set(prev);

@@ -189,7 +189,6 @@ func (r *MediaStore) FindMissingThumbnails(ctx context.Context, limit int) ([]mo
 	var rows []models.Media
 	err := r.db.WithContext(ctx).
 		Where("type IN ?", []models.MediaType{models.MediaTypeVideo, models.MediaTypeImage}).
-		Where("(thumbnail_url IS NULL OR thumbnail_url = '')").
 		Order("id ASC").Limit(limit).Find(&rows).Error
 	return rows, err
 }
@@ -199,7 +198,7 @@ func (r *MediaStore) FindMissingThumbnails(ctx context.Context, limit int) ([]mo
 func (r *MediaStore) FindAudioCoverCandidates(ctx context.Context, lastID uint, limit int) ([]models.Media, error) {
 	var rows []models.Media
 	err := r.db.WithContext(ctx).
-		Where("id > ? AND type = ? AND (cover_url IS NULL OR cover_url = '') AND cover_attempted = ?",
+		Where("id > ? AND type = ? AND cover_attempted = ?",
 			lastID, models.MediaTypeAudio, false).
 		Order("id ASC").Limit(limit).Find(&rows).Error
 	return rows, err
@@ -213,8 +212,7 @@ func (r *MediaStore) SetClipSourceMediaID(ctx context.Context, id, sourceID uint
 func (r *MediaStore) CountMissingThumbnails(ctx context.Context) (int64, error) {
 	var count int64
 	err := r.db.WithContext(ctx).Model(&models.Media{}).
-		Where("type IN ?", []models.MediaType{models.MediaTypeVideo, models.MediaTypeImage}).
-		Where("(thumbnail_url IS NULL OR thumbnail_url = '')").Count(&count).Error
+		Where("type IN ?", []models.MediaType{models.MediaTypeVideo, models.MediaTypeImage}).Count(&count).Error
 	return count, err
 }
 
@@ -222,13 +220,8 @@ func (r *MediaStore) CountMissingCovers(ctx context.Context) (int64, error) {
 	var count int64
 	err := r.db.WithContext(ctx).Model(&models.Media{}).
 		Where("type = ?", models.MediaTypeAudio).
-		Where("(cover_url IS NULL OR cover_url = '')").Count(&count).Error
+		Where("cover_attempted = ?", false).Count(&count).Error
 	return count, err
-}
-
-func (r *MediaStore) UpdateCoverURL(ctx context.Context, id uint, url string) error {
-	return r.db.WithContext(ctx).Model(&models.Media{}).Where("id = ?", id).
-		Update("cover_url", url).Error
 }
 
 func (r *MediaStore) SetCoverAttempted(ctx context.Context, id uint, attempted bool) error {
@@ -242,11 +235,6 @@ func (r *MediaStore) FindThumbnailCandidates(ctx context.Context, afterID uint, 
 		Where("id > ? AND type IN ?", afterID, []models.MediaType{models.MediaTypeVideo, models.MediaTypeImage}).
 		Order("id ASC").Limit(limit).Find(&rows).Error
 	return rows, err
-}
-
-func (r *MediaStore) UpdateThumbnailURL(ctx context.Context, id uint, url string) error {
-	return r.db.WithContext(ctx).Model(&models.Media{}).Where("id = ?", id).
-		Update("thumbnail_url", url).Error
 }
 
 // FindVideosMissingDimensions отдаёт живые видео без размеров кадра.
@@ -590,12 +578,6 @@ func updateMediaTx(tx *gorm.DB, media *models.Media) error {
 	}
 	if media.QuickHash != "" {
 		updates["quick_hash"] = media.QuickHash
-	}
-	if media.ThumbnailURL != "" {
-		updates["thumbnail_url"] = media.ThumbnailURL
-	}
-	if media.CoverURL != "" {
-		updates["cover_url"] = media.CoverURL
 	}
 	if len(updates) > 0 {
 		if err := tx.Model(media).Updates(updates).Error; err != nil {

@@ -281,10 +281,17 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
 - Растущие списки отдаются через `response.Paginated`
   (`{items,total,limit,offset}`, `limit`/`offset`, потолок
   `response.MaxPageSize`); клиенты разворачивают конверт через shared
-  `parsePaged` (принимает и старый массив). UI-пагинация (load-more /
-  infinite scroll) в клиентах **не реализована** — экраны показывают
-  первую страницу; для больших коллекций (>50 элементов) это ограничение.
-  План и список экранов — в `docs/backend-review-remaining-2026-12-12.md` §1.
+  `parsePaged` (принимает и старый массив). UI-пагинация (кнопка
+  «Показать ещё», `useInfiniteQuery` + `getNextPageParam` по `total`)
+  реализована в web для коллекций, элементов коллекции, произведений,
+  франшиз, импорта, originals/transcodes; в mobile — пока только списки
+  медиа (`useVideoList`/`useAudioList`/`useImageList`). Остальные экраны
+  mobile показывают первую страницу.
+- Превью и обложки медиа: колонок `thumbnail_url`/`cover_url` в БД больше
+  нет (миграция v16). Адрес — производное от id (`/api/media/<id>/thumb`,
+  `/api/media/<id>/cover`), клиенты строят его сами, а наличие файла
+  отдают вычисляемые `has_thumbnail`/`has_cover` (заполняет
+  `MediaHandler` одним `filepath.Glob` по каталогу превью).
 - Web-запросы — только через `apiFetch`/`apiFetchBlob`; сырой `fetch` в
   компонентах запрещён (кроме транспорта).
 - Mobile-токены (access/refresh) — только SecureStore; `AuthGate` защищает

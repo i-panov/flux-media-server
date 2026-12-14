@@ -72,7 +72,7 @@ func (s *ThumbnailQueueService) EnqueueMissing(ctx context.Context, kind string)
 			lastID = media.ID
 			// Файл есть и URL на месте — задача не нужна. Если URL пуст,
 			// задача восстановит ссылку, даже когда файл уже существует.
-			if s.thumb != nil && s.thumb.Exists(media.ID) && media.ThumbnailURL != "" {
+			if s.thumb != nil && s.thumb.Exists(media.ID) {
 				continue
 			}
 			if err := s.tasks.Enqueue(ctx, media.ID, kind); err != nil {
@@ -143,13 +143,6 @@ func (s *ThumbnailQueueService) Run(ctx context.Context, kind string) (int, int)
 
 func (s *ThumbnailQueueService) processThumbnail(ctx context.Context, media *models.Media) bool {
 	if s.thumb.Exists(media.ID) {
-		// Файл есть, но URL потерян — восстанавливаем ссылку.
-		if media.ThumbnailURL == "" {
-			if err := s.media.UpdateThumbnailURL(ctx, media.ID, models.ThumbURL(media.ID)); err != nil {
-				log.Printf("thumbnail queue: restore url %d: %v", media.ID, err)
-				return false
-			}
-		}
 		return true
 	}
 	// GenerateWithContext возвращает путь ФС — в БД лежит только API-адрес.
@@ -157,22 +150,17 @@ func (s *ThumbnailQueueService) processThumbnail(ctx context.Context, media *mod
 		log.Printf("thumbnail queue: generation failed for %d", media.ID)
 		return false
 	}
-	if err := s.media.UpdateThumbnailURL(ctx, media.ID, models.ThumbURL(media.ID)); err != nil {
-		log.Printf("thumbnail queue: save url for %d: %v", media.ID, err)
-		return false
-	}
+	// Превью сохранено на диске; URL вычисляется через models.ThumbURL.
+	_ = media
 	return true
 }
 
 func (s *ThumbnailQueueService) processCover(ctx context.Context, media *models.Media) bool {
-	if media.CoverURL != "" {
+	if s.thumb.FindCoverPath(media.ID) != "" {
 		return true
 	}
 	if s.thumb.ExtractCoverContext(ctx, media.ID, media.FilePath) == "" {
 		_ = s.media.SetCoverAttempted(ctx, media.ID, true)
-		return false
-	}
-	if err := s.media.UpdateCoverURL(ctx, media.ID, models.CoverURL(media.ID)); err != nil {
 		return false
 	}
 	_ = s.media.SetCoverAttempted(ctx, media.ID, true)

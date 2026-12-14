@@ -1,4 +1,4 @@
-import { listTranscodesPage } from "@flux/shared";
+import { type Paged, pageQuery, parsePaged } from "@flux/shared";
 import {
 	useInfiniteQuery,
 	useMutation,
@@ -41,6 +41,19 @@ const transcodeStatusSchema = z.object({
 });
 
 export type TranscodeStatus = z.infer<typeof transcodeStatusSchema>;
+
+async function listTranscodesPage(
+	signal?: AbortSignal,
+	limit?: number,
+	offset?: number,
+): Promise<Paged<TranscodeItem>> {
+	return parsePaged(
+		transcodeItemSchema,
+		await apiFetch<unknown>(`/admin/transcodes${pageQuery(limit, offset)}`, {
+			signal,
+		}),
+	);
+}
 
 export async function listTranscodes(
 	signal?: AbortSignal,

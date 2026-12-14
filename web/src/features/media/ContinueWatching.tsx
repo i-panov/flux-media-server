@@ -47,7 +47,7 @@ function ContinueCard({ entry }: { entry: ContinueEntry }) {
 								// biome-ignore lint/a11y/noNoninteractiveElementInteractions: onError здесь — ошибка загрузки, а не интеракция.
 								<img
 									key={reload.nonce}
-									src={media.thumbnail_url}
+									src={`/api/media/${media.id}/thumb`}
 									alt=""
 									loading="lazy"
 									onError={reload.handleError}

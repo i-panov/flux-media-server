@@ -14,7 +14,6 @@ import {
 	type Collection,
 	createCollection,
 	deleteCollection,
-	fetchCollectionItems,
 	fetchCollectionItemsPage,
 	fetchCollectionStats,
 	fetchCollections,
@@ -52,16 +51,6 @@ export function useCollectionsInfinite() {
 			lastPage.offset + lastPage.items.length < lastPage.total
 				? lastPage.offset + lastPage.items.length
 				: undefined,
-		retry: false,
-		refetchOnWindowFocus: false,
-	});
-}
-
-export function useCollectionItems(collectionId: number, enabled = true) {
-	return useQuery({
-		queryKey: ["collections", collectionId, "items"],
-		queryFn: () => fetchCollectionItems(collectionId),
-		enabled,
 		retry: false,
 		refetchOnWindowFocus: false,
 	});

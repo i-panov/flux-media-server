@@ -47,16 +47,6 @@ export function useStorageQuery(options?: { enabled?: boolean }) {
 	});
 }
 
-export function useOriginalsQuery(options?: { enabled?: boolean }) {
-	return useQuery({
-		queryKey: ["admin", "originals"],
-		queryFn: ({ signal }) => listOriginals(signal),
-		retry: false,
-		refetchOnWindowFocus: false,
-		enabled: options?.enabled ?? true,
-	});
-}
-
 export function useOriginalsInfinite(options?: { enabled?: boolean }) {
 	return useInfiniteQuery({
 		queryKey: ["admin", "originals", "infinite"],

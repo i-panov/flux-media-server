@@ -58,7 +58,9 @@ export function useAudioMediaSession({
 			title: current.title,
 			artist: current.artists.map((artist) => artist.name).join(", "),
 			album: current.album,
-			artwork: current.cover_url === "" ? [] : [{ src: current.cover_url }],
+			artwork: current.has_cover
+				? [{ src: `/api/media/${current.id}/cover` }]
+				: [],
 		});
 		return () => {
 			navigator.mediaSession.metadata = null;

@@ -339,7 +339,6 @@ func (q *TranscodeQueue) process(task *models.TranscodeTask) {
 	// 10. Превью. Генерация без превью — не ошибка (как в upload),
 	// а вот сбой записи URL — да.
 	if thumbPath := q.thumbSvc.GenerateWithContext(jobCtx, media.ID, resultPath); thumbPath != "" {
-		media.ThumbnailURL = models.ThumbURL(media.ID)
 		if err := q.media.Update(context.Background(), media); err != nil {
 			// Результат создан, но состояние не записалось. Если исходник
 			// ещё на месте — ретрай возможен, чистим результат. Если исходник

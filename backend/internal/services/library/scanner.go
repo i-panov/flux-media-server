@@ -575,9 +575,6 @@ func (s *ScannerService) updateChangedFile(ctx context.Context, path string, inf
 	// Regenerate thumbnail for changed file. В БД сохраняем
 	// относительный URL — фронтенд строит полный адрес сам.
 	thumbPath := s.thumbService.GenerateWithContext(ctx, existing.ID, path)
-	if thumbPath != "" {
-		existing.ThumbnailURL = models.ThumbURL(existing.ID)
-	}
 	if existing.Type == models.MediaTypeImage {
 		if thumbPath == "" {
 			// ffmpeg при раннем сбое декодирования оставляет старый
@@ -594,9 +591,8 @@ func (s *ScannerService) updateChangedFile(ctx context.Context, path string, inf
 	// Extract embedded cover art (if file has one). У картинки «обложка» —
 	// это сам файл, отдельный арт из неё извлекать не нужно.
 	if existing.Type != models.MediaTypeImage {
-		if coverPath := s.thumbService.ExtractCoverContext(ctx, existing.ID, path); coverPath != "" {
-			existing.CoverURL = models.CoverURL(existing.ID)
-		}
+		// Обложка кладётся на диск; признак наличия считает хендлер.
+		s.thumbService.ExtractCoverContext(ctx, existing.ID, path)
 		if err := s.mediaRepo.SetCoverAttempted(ctx, existing.ID, true); err != nil {
 			log.Printf("Error marking cover attempt for %s: %v", path, err)
 		}
@@ -751,7 +747,6 @@ func (s *ScannerService) createNewMedia(ctx context.Context, path string, info o
 	// строит полный адрес сам.
 	thumbPath := s.thumbService.GenerateWithContext(ctx, media.ID, path)
 	if thumbPath != "" {
-		media.ThumbnailURL = models.ThumbURL(media.ID)
 		if err := s.mediaRepo.Update(ctx, media); err != nil {
 			log.Printf("Error updating media thumbnail for %s: %v", path, err)
 		}
@@ -761,12 +756,8 @@ func (s *ScannerService) createNewMedia(ctx context.Context, path string, info o
 	// извлечь. Отмечаем попытку даже при отсутствии арта, чтобы не
 	// запускать ffmpeg на каждом старте.
 	if detectedType.IsAudio() {
-		if coverPath := s.thumbService.ExtractCoverContext(ctx, media.ID, path); coverPath != "" {
-			media.CoverURL = models.CoverURL(media.ID)
-			if err := s.mediaRepo.UpdateCoverURL(ctx, media.ID, media.CoverURL); err != nil {
-				log.Printf("Error updating media cover for %s: %v", path, err)
-			}
-		}
+		// Обложка кладётся на диск; признак наличия считает хендлер.
+		s.thumbService.ExtractCoverContext(ctx, media.ID, path)
 		if err := s.mediaRepo.SetCoverAttempted(ctx, media.ID, true); err != nil {
 			log.Printf("Error marking cover attempt for %s: %v", path, err)
 		}

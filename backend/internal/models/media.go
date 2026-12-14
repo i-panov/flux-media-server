@@ -64,13 +64,11 @@ type Media struct {
 	QuickHash  string `gorm:"index" json:"quick_hash"`
 	// ViewCount — счётчик стартов стриминга. Только для сортировки
 	// в админке (чистка оригиналов), не для пользовательских топов.
-	ViewCount    uint64 `json:"view_count"`
-	ThumbnailURL string `json:"thumbnail_url"`
-	CoverURL     string `json:"cover_url"`
+	ViewCount uint64 `json:"view_count"`
 	// HasThumbnail/HasCover — признаки наличия превью/обложки на диске.
 	// Заполняются хендлером (stat по папкам), не хранятся в БД. Клиенты
-	// проверяют их вместо thumbnail_url/cover_url: те хранят путь ФС
-	// (или пустую строку) и не годятся как признак наличия файла.
+	// проверяют их и строят URL через models.ThumbURL/CoverURL.
+	// (Колонки thumbnail_url/cover_url удалены миграцией v16.)
 	HasThumbnail bool `gorm:"-" json:"has_thumbnail"`
 	HasCover     bool `gorm:"-" json:"has_cover"`
 	// CoverAttempted — встроенную обложку уже пытались извлечь.

@@ -7,7 +7,7 @@ import { authSource, coverPath } from "../media/source";
 export async function lockScreenArtwork(
 	media: Media,
 ): Promise<string | undefined> {
-	if (media.cover_url === "") return undefined;
+	if (!media.has_cover) return undefined;
 	const cache = FileSystem.cacheDirectory;
 	if (cache === null) return undefined;
 	const target = `${cache}flux-lock-cover-${media.id}.jpg`;

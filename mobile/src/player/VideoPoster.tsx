@@ -25,7 +25,7 @@ export function VideoPoster({
 		coverVersion === 0
 			? coverPath(media.id)
 			: `${coverPath(media.id)}?v=${coverVersion}`;
-	const preferred = media.cover_url === "" ? thumbnail : cover;
+	const preferred = media.has_cover ? cover : thumbnail;
 	// Cover и thumbnail могут отсутствовать/биться: fallback привязан к
 	// preferred, поэтому смена версии обложки сама возвращает новый путь.
 	const [fallback, setFallback] = useState<{

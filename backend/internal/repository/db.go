@@ -303,6 +303,7 @@ func RunMigrationsWithRoots(db *gorm.DB, contentRoots []string) error {
 		migrations.RunV13,
 		func(db *gorm.DB) error { return migrations.RunV14(db, contentRoots) },
 		migrations.RunV15,
+		migrations.RunV16,
 	}
 	for _, run := range steps {
 		if err := run(db); err != nil {

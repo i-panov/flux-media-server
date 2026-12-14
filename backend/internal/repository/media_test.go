@@ -25,20 +25,18 @@ func TestMediaStore_UpdatePartialFields(t *testing.T) {
 	ctx := context.Background()
 
 	media := &models.Media{
-		Title:        "Full Title",
-		Filename:     "full.mkv",
-		Year:         2001,
-		Description:  "Full description",
-		Type:         models.MediaTypeVideo,
-		Album:        "Album",
-		Genre:        "Genre",
-		Duration:     100,
-		FilePath:     "/media/full.mkv",
-		FileSize:     1024,
-		FileHash:     "abc",
-		QuickHash:    "q1",
-		ThumbnailURL: "/api/media/1/thumb",
-		CoverURL:     "/api/media/1/cover",
+		Title:       "Full Title",
+		Filename:    "full.mkv",
+		Year:        2001,
+		Description: "Full description",
+		Type:        models.MediaTypeVideo,
+		Album:       "Album",
+		Genre:       "Genre",
+		Duration:    100,
+		FilePath:    "/media/full.mkv",
+		FileSize:    1024,
+		FileHash:    "abc",
+		QuickHash:   "q1",
 	}
 	require.NoError(t, store.Create(ctx, media))
 
@@ -57,8 +55,6 @@ func TestMediaStore_UpdatePartialFields(t *testing.T) {
 	assert.Equal(t, "/media/full.mkv", got.FilePath)
 	assert.Equal(t, int64(1024), got.FileSize)
 	assert.Equal(t, "abc", got.FileHash)
-	assert.Equal(t, "/api/media/1/thumb", got.ThumbnailURL)
-	assert.Equal(t, "/api/media/1/cover", got.CoverURL)
 }
 
 // Regression test (CRITICAL): пустые имена артистов не должны попадать в

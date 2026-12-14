@@ -1,7 +1,6 @@
 import {
 	cancelImport,
 	fetchImportJob,
-	fetchImportJobs,
 	fetchImportJobsPage,
 	probeImport,
 	startImport,
@@ -28,22 +27,6 @@ export function useStartImport() {
 			void queryClient.invalidateQueries({ queryKey: ["works"] });
 			void queryClient.invalidateQueries({ queryKey: ["media"] });
 		},
-	});
-}
-
-export function useImportJobs() {
-	return useQuery({
-		queryKey: ["import", "list"],
-		queryFn: fetchImportJobs,
-		refetchInterval: (query) =>
-			(Array.isArray(query.state.data) ? query.state.data : []).some(
-				(job) =>
-					job.status !== "done" &&
-					job.status !== "error" &&
-					job.status !== "partial",
-			)
-				? 3000
-				: false,
 	});
 }
 

@@ -1,6 +1,7 @@
 import {
 	Alert,
 	Badge,
+	Button,
 	Card,
 	Group,
 	MultiSelect,
@@ -13,7 +14,7 @@ import { Link } from "@tanstack/react-router";
 import { Clapperboard } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFranchises } from "../../api/catalog";
+import { useFranchisesInfinite } from "../../api/catalog";
 import { useSession } from "../../api/session";
 import { useTags } from "../../api/tags";
 import { clickFirstLink, useTVFocusable } from "../tv/tvFocus";
@@ -82,7 +83,9 @@ export function FranchisesPage({ embedded = false }: { embedded?: boolean }) {
 	const filterTags = (tags.data ?? [])
 		.filter((tag) => tag.group === "genre")
 		.map((tag) => ({ value: String(tag.id), label: tag.name }));
-	const franchises = useFranchises(tagIDs.map(Number));
+	const franchises = useFranchisesInfinite(tagIDs.map(Number));
+	const franchiseItems =
+		franchises.data?.pages.flatMap((page) => page.items) ?? [];
 	const session = useSession();
 	const { capabilities } = useTVMode();
 	const canManage =
@@ -137,20 +140,32 @@ export function FranchisesPage({ embedded = false }: { embedded?: boolean }) {
 				<Text c="dimmed">{t("common.loading")}</Text>
 			) : franchises.isError ? (
 				<Alert color="red">{t("catalog.error")}</Alert>
-			) : (franchises.data ?? []).length === 0 ? (
+			) : franchiseItems.length === 0 ? (
 				<Text c="dimmed">{t("catalog.emptyFranchises")}</Text>
 			) : (
-				<SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 5 }} spacing="md">
-					{franchises.data?.map((franchise) => (
-						<FranchiseCard
-							key={franchise.id}
-							id={franchise.id}
-							name={franchise.name}
-							coverURL={franchise.cover_url}
-							tags={franchise.tags ?? []}
-						/>
-					))}
-				</SimpleGrid>
+				<Stack gap="sm">
+					<SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 5 }} spacing="md">
+						{franchiseItems.map((franchise) => (
+							<FranchiseCard
+								key={franchise.id}
+								id={franchise.id}
+								name={franchise.name}
+								coverURL={franchise.cover_url}
+								tags={franchise.tags ?? []}
+							/>
+						))}
+					</SimpleGrid>
+					{franchises.hasNextPage && (
+						<Button
+							variant="light"
+							w="fit-content"
+							loading={franchises.isFetchingNextPage}
+							onClick={() => void franchises.fetchNextPage()}
+						>
+							{t("catalog.showMore")}
+						</Button>
+					)}
+				</Stack>
 			)}
 		</Stack>
 	);

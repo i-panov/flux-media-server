@@ -629,7 +629,6 @@ func (q *ExtractService) process(job *ExtractJob) {
 
 	// Обложка из встроенного арта — как у обычных аудиозагрузок.
 	if coverPath := q.thumbSvc.ExtractCoverContext(jobCtx, media.ID, finalPath); coverPath != "" {
-		media.CoverURL = models.CoverURL(media.ID)
 		if err := q.media.Update(jobCtx, media); err != nil {
 			q.fail(job, err, "Failed to update media cover")
 			return

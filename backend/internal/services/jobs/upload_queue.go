@@ -717,7 +717,6 @@ func (q *UploadQueue) continueWithMedia(job *UploadJob, media *models.Media) {
 	// URL — фронтенд строит полный адрес сам.
 	thumbPath := q.thumbSvc.GenerateWithContext(ctx, media.ID, job.filePath)
 	if thumbPath != "" {
-		media.ThumbnailURL = models.ThumbURL(media.ID)
 		if err := q.media.Update(ctx, media); err != nil {
 			q.fail(job, err, "Failed to update media thumbnail")
 			return
@@ -761,7 +760,6 @@ func (q *UploadQueue) continueWithMedia(job *UploadJob, media *models.Media) {
 	// Обложка из встроенного арта — для аудио и видео.
 	if !job.mediaType.IsImage() {
 		if coverPath := q.thumbSvc.ExtractCoverContext(ctx, media.ID, job.filePath); coverPath != "" {
-			media.CoverURL = models.CoverURL(media.ID)
 			if err := q.media.Update(ctx, media); err != nil {
 				q.fail(job, err, "Failed to update media cover")
 				return

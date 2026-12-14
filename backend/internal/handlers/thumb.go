@@ -76,18 +76,12 @@ func (h *ThumbHandler) GetCover(c *fiber.Ctx) error {
 	}
 
 	ctx := c.UserContext()
-	media, err := h.mediaRepo.FindByID(ctx, mediaID)
-	if err != nil {
+	if _, err := h.mediaRepo.FindByID(ctx, mediaID); err != nil {
 		return repoError(c, err, "Media not found", "Failed to fetch media")
 	}
 
-	// Check if cover URL is set (флаг непустоты).
-	if media.CoverURL == "" {
-		return response.Error(c, fiber.StatusNotFound, "Cover not available")
-	}
-
-	// Файл ищем по известным расширениям, а не по значению CoverURL —
-	// в БД теперь хранится относительный URL, а не путь ФС.
+	// Проверяем наличие файла обложки на диске (колонки cover_url больше
+	// нет: URL вычисляется через models.CoverURL).
 	coverPath := h.thumbSvc.FindCoverPath(mediaID)
 	if coverPath == "" {
 		return response.Error(c, fiber.StatusNotFound, "Cover not available")
@@ -151,8 +145,7 @@ func (h *ThumbHandler) UploadCover(c *fiber.Ctx) error {
 	}
 
 	ctx := c.UserContext()
-	media, err := h.mediaRepo.FindByID(ctx, mediaID)
-	if err != nil {
+	if _, err := h.mediaRepo.FindByID(ctx, mediaID); err != nil {
 		return repoError(c, err, "Media not found", "Failed to fetch media")
 	}
 
@@ -229,11 +222,7 @@ func (h *ThumbHandler) UploadCover(c *fiber.Ctx) error {
 
 	// В БД сохраняем относительный URL, а не путь ФС.
 	coverURL := models.CoverURL(mediaID)
-	media.CoverURL = coverURL
-	if err := h.mediaRepo.Update(ctx, media); err != nil {
-		log.Printf("UploadCover: update media: %v", err)
-		return response.Error(c, fiber.StatusInternalServerError, "Failed to update cover")
-	}
-
+	// Колонки cover_url больше нет: URL вычисляется из id, файл лежит
+	// на диске в thumbnails/<id>_cover.<ext>.
 	return response.OK(c, fiber.Map{"cover_url": coverURL})
 }

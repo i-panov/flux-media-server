@@ -88,13 +88,10 @@ type MediaRepository interface {
 	// FindThumbnailCandidates — все видео/картинки после ID для проверки
 	// не только URL, но и фактического файла превью.
 	FindThumbnailCandidates(ctx context.Context, afterID uint, limit int) ([]models.Media, error)
-	// UpdateThumbnailURL пишет только URL превью.
-	UpdateThumbnailURL(ctx context.Context, id uint, url string) error
 	// FindAudioCoverCandidates — аудио без обложки с курсором по id.
 	FindAudioCoverCandidates(ctx context.Context, lastID uint, limit int) ([]models.Media, error)
 	// SetCoverAttempted фиксирует попытку извлечения встроенной обложки.
 	SetCoverAttempted(ctx context.Context, id uint, attempted bool) error
-	UpdateCoverURL(ctx context.Context, id uint, url string) error
 	// SetClipSourceMediaID помечает медиа как фрагмент другого медиа.
 	SetClipSourceMediaID(ctx context.Context, id, sourceID uint) error
 	CountMissingThumbnails(ctx context.Context) (int64, error)

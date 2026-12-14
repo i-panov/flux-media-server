@@ -107,9 +107,9 @@ export function ClipDialog({
 						src={`/api/media/${media.id}/stream`}
 						poster={
 							media.has_cover
-								? media.cover_url
+								? `/api/media/${media.id}/cover`
 								: media.has_thumbnail
-									? media.thumbnail_url
+									? `/api/media/${media.id}/thumb`
 									: undefined
 						}
 						controls

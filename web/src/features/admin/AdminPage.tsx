@@ -14,13 +14,13 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import {
 	useAdminUsersQuery,
-	useOriginalsQuery,
+	useOriginalsInfinite,
 	useRetryTranscode,
 	useStorageQuery,
 } from "../../api/admin";
 import { ApiError } from "../../api/client";
 import { useSession } from "../../api/session";
-import { useCancelTranscode, useTranscodesQuery } from "../../api/transcode";
+import { useCancelTranscode, useTranscodesInfinite } from "../../api/transcode";
 import { TagsAdmin } from "../tags/TagsAdmin";
 import { MediaMaintenanceCard } from "./MediaMaintenanceCard";
 import { OriginalsTable } from "./OriginalsTable";
@@ -44,8 +44,12 @@ export function AdminPage() {
 	const session = useSession();
 	const isAdmin = session.data?.is_admin === true;
 	const storage = useStorageQuery({ enabled: isAdmin });
-	const transcodes = useTranscodesQuery({ enabled: isAdmin });
-	const originals = useOriginalsQuery({ enabled: isAdmin });
+	const transcodes = useTranscodesInfinite({ enabled: isAdmin });
+	const originals = useOriginalsInfinite({ enabled: isAdmin });
+	const transcodeItems =
+		transcodes.data?.pages.flatMap((page) => page.items) ?? [];
+	const originalItems =
+		originals.data?.pages.flatMap((page) => page.items) ?? [];
 	const users = useAdminUsersQuery({ enabled: isAdmin });
 	const retry = useRetryTranscode();
 	const cancel = useCancelTranscode();
@@ -112,7 +116,7 @@ export function AdminPage() {
 						<SectionError onRetry={() => void transcodes.refetch()} />
 					) : (
 						<TranscodeQueueTable
-							items={transcodes.data ?? []}
+							items={transcodeItems}
 							retryPending={retry.isPending}
 							cancelPending={cancel.isPending}
 							onRetry={(id) => {
@@ -128,6 +132,16 @@ export function AdminPage() {
 								cancel.mutate(id, { onError: notifyError });
 							}}
 						/>
+					)}
+					{transcodes.hasNextPage && (
+						<Button
+							variant="light"
+							w="fit-content"
+							loading={transcodes.isFetchingNextPage}
+							onClick={() => void transcodes.fetchNextPage()}
+						>
+							{t("admin.showMore")}
+						</Button>
 					)}
 				</Stack>
 			</section>
@@ -150,7 +164,17 @@ export function AdminPage() {
 					) : originals.isError ? (
 						<SectionError onRetry={() => void originals.refetch()} />
 					) : (
-						<OriginalsTable items={originals.data ?? []} />
+						<OriginalsTable items={originalItems} />
+					)}
+					{originals.hasNextPage && (
+						<Button
+							variant="light"
+							w="fit-content"
+							loading={originals.isFetchingNextPage}
+							onClick={() => void originals.fetchNextPage()}
+						>
+							{t("admin.showMore")}
+						</Button>
 					)}
 				</Stack>
 			</section>

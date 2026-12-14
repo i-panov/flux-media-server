@@ -415,6 +415,7 @@ export function AudioPlayerPage() {
 	}
 
 	const artists = current.artists.map((artist) => artist.name).join(", ");
+	const coverSrc = current.has_cover ? `/api/media/${current.id}/cover` : "";
 
 	return (
 		<Stack
@@ -442,7 +443,7 @@ export function AudioPlayerPage() {
 
 				<Group align="flex-start" gap="xl" wrap="wrap">
 					<div className="grid h-60 w-60 shrink-0 place-items-center overflow-hidden rounded-lg bg-[var(--mantine-color-default-hover)]">
-						<CoverImage src={current.cover_url} iconSize={48} />
+						<CoverImage src={coverSrc} iconSize={48} />
 					</div>
 					<Stack
 						gap="sm"

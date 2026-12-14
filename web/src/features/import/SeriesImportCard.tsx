@@ -17,7 +17,7 @@ import {
 	type ImportProbe,
 	useCancelImport,
 	useImportJob,
-	useImportJobs,
+	useImportJobsInfinite,
 	useImportProbe,
 	useStartImport,
 } from "../../api/import";
@@ -88,7 +88,8 @@ export function SeriesImportCard() {
 	const probeMutation = useImportProbe();
 	const start = useStartImport();
 	const cancel = useCancelImport();
-	const jobs = useImportJobs();
+	const jobs = useImportJobsInfinite();
+	const jobItems = jobs.data?.pages.flatMap((page) => page.items) ?? [];
 
 	const seasons = useMemo(() => {
 		const map = new Map<number, ImportProbe["episodes"]>();
@@ -250,17 +251,28 @@ export function SeriesImportCard() {
 						</Button>
 					</>
 				)}
-				{(jobs.data ?? []).length > 0 && (
+				{jobItems.length > 0 && (
 					<Stack gap={4}>
 						<Text size="sm" fw={600}>
 							{t("import.recent")}
 						</Text>
-						{(jobs.data ?? []).map((job) => (
+						{jobItems.map((job) => (
 							<Text key={job.id} size="xs" c="dimmed">
 								{job.title || `#${job.id}`} · {t(`import.status.${job.status}`)}{" "}
 								· {job.episodes_done}/{job.episodes_total}
 							</Text>
 						))}
+						{jobs.hasNextPage && (
+							<Button
+								variant="light"
+								size="xs"
+								w="fit-content"
+								loading={jobs.isFetchingNextPage}
+								onClick={() => void jobs.fetchNextPage()}
+							>
+								{t("import.showMore")}
+							</Button>
+						)}
 					</Stack>
 				)}
 			</Stack>

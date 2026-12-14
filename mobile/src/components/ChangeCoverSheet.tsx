@@ -144,7 +144,7 @@ export function ChangeCoverSheet({
 	// URL обложки на сервере не меняется, а expo-image кэширует его по URI.
 	// После загрузки добавляем версию, чтобы превью не осталось старым.
 	const [version, setVersion] = useState(0);
-	const hasCover = media.cover_url !== "" || version > 0;
+	const hasCover = media.has_cover || version > 0;
 	const previewPath = hasCover ? `${coverPath(media.id)}?v=${version}` : null;
 	const preview = useAuthImageSource(previewPath);
 	const busy = upload.isPending || fromFrame.isPending;

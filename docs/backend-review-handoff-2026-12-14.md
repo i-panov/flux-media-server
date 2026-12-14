@@ -10,13 +10,14 @@
   (отдельных веток больше не заводить — указание пользователя).
 - HEAD на момент передачи: **`1024b9e`**, запушен в `origin/master`.
   Предыдущие коммиты цикла: `befdf7d`, `49ac33b`.
-- Версия backend: **1.0.43** (`backend/cmd/server/main.go`).
+- Версия backend: **1.0.44** (`backend/cmd/server/main.go`).
 - Все проверки, которые реально запускались, зелёные (раздел 5).
-- Главные незакрытые пункты: UI-пагинация в web/mobile (начата —
-  use*Infinite хуки и load-more в CollectionsSection), общий каркас
-  очередей, библиотека миграций, удаление колонок `thumbnail_url`/
-  `cover_url` (признаки has_thumbnail/has_cover добавлены в backend +
-  клиенты, миграция v16 — следующий шаг). Подробно — раздел 4.
+- Закрыто в этом цикле: колонки `thumbnail_url`/`cover_url` удалены
+  (миграция v16), признаки `has_thumbnail`/`has_cover` добавлены, UI-пагинация
+  в web сделана для коллекций/элементов/произведений/франшиз/импорта/
+  originals/transcodes.
+- Главные незакрытые пункты: UI-пагинация в mobile (кроме списков медиа),
+  общий каркас очередей, библиотека миграций. Подробно — раздел 4.
 
 ## 1. Контекст задачи
 
@@ -144,16 +145,23 @@
 1. **Таблица `metadata` в старых БД остаётся.** В старых базах
    `media.metadata_id` создан AutoMigrate как внешний ключ; после
    `DROP TABLE metadata` SQLite валит `INSERT INTO media` (проверено
-   тестом, миграция v16 была написана и откатена). На свежих базах
+   тестом; пробная миграция с `DROP TABLE` была написана и откатена —
+   номер 16 в итоге занят другой задачей, см. решение 2). На свежих базах
    таблицы нет. Безопасная чистка старых баз — только перестройка
    таблицы `media` без колонки `metadata_id` (новая таблица + `INSERT
    SELECT` + rename), не `DROP TABLE`. Решение закреплено
    `repository/metadata_legacy_test.go`.
-2. **Колонки `thumbnail_url`/`cover_url` оставлены.** Значение —
-   производное от id, но пустая строка кодирует «превью ещё нет»;
-   безусловное вычисление URL заставит клиента грузить несуществующие
-   картинки. Для удаления колонок нужен дешёвый признак наличия превью
-   (например, `has_thumb` из `thumbnail_tasks`) — отдельная задача.
+2. **Колонки `thumbnail_url`/`cover_url` удалены (миграция v16).**
+   Раньше они хранили производное от id значение, а пустая строка
+   кодировала «превью ещё нет». Вместо этого введены вычисляемые
+   `has_thumbnail`/`has_cover`: `MediaHandler.List/Get` делает один
+   `filepath.Glob` по каталогу превью на запрос (как `artistCoverIndex`
+   у артистов), а адрес клиент строит сам из id. Миграция `v16.go`
+   перестраивает `media` (новая таблица + `INSERT SELECT` + `RENAME`),
+   потому что `ALTER TABLE … DROP COLUMN` недоступен на старых SQLite;
+   идемпотентна, тесты — `migrations/v16_test.go`. Внешний ключ
+   `metadata_id → metadata` при перестройке сохраняется (переносятся все
+   колонки, кроме двух удаляемых).
 3. **Двойного кодирования клипов нет.** Выход нарезки — H.264/yuv420p + AAC
    в MP4; `ClassifyPlan` возвращает `NormalizeDirect` (файл берётся как
    есть). Тест `jobs/transcode_plan_test.go::TestClassifyClipOutputIsDirectWithoutReencode`.
@@ -164,34 +172,35 @@
 6. **Общий каркас очередей и библиотека миграций** отложены: высокий
    регрессионный риск/продуктовый выбор. Текущая схема миграций —
    `migrations.runVersion` + `schema_migrations` + `migrations.LatestVersion`
-   (=15).
+   (=16).
 
 ## 4. Что осталось (в порядке приоритета)
 
-### 4.1 UI-пагинация в web/mobile
+### 4.1 UI-пагинация в web/mobile — web готов, mobile нет
 
-Бэкенд отдаёт страницы, shared умеет их разворачивать. Экраны показывают
-первую страницу (дефолт 50; клипы/импорт раньше — 30 последних). Нужно:
+**Сделано (web):** `useInfiniteQuery` + `getNextPageParam` по `total` и
+кнопка «Показать ещё»: `CollectionsSection` и `CollectionDetailPage`
+(коллекции и элементы), `SeriesPage` (сериалы и фильмы), `FranchisesPage`,
+`SeriesImportCard` (импорт), `AdminPage` (originals/transcodes).
+Хуки: `useCollectionsInfinite`, `useCollectionItemsInfinite`,
+`useWorksInfinite`, `useFranchisesInfinite`, `useImportJobsInfinite`,
+`useOriginalsInfinite`, `useTranscodesInfinite`. Старые «массивные» хуки,
+которые после переключения остались без потребителей, удалены
+(`useCollectionItems`, `useImportJobs`, `useOriginalsQuery`); `knip` чист.
 
-- использовать `*Page`-функции (`fetchCollectionsPage`,
-  `fetchCollectionItemsPage`, `fetchWorksPage`, `fetchFranchisesPage`,
-  `fetchImportJobsPage`, `listOriginalsPage`, `listTranscodesPage`) в
-  TanStack Query (`useInfiniteQuery` или ручные limit/offset);
-- сначала `packages/shared`, затем web, затем mobile; после каждого слоя —
-  typecheck/lint/tests;
-- помнить: `GET /api/trash` — другой формат (`collections`, `media`,
-  `media_total`, `collections_total`), не `Paginated`.
+**Не сделано (mobile):** экраны `CatalogRows`, `FranchisesList`,
+`WorksList`, `UploadDestination`, `AddToCollectionSheet`, коллекции,
+`TranscodesPanel`, `OriginalsPanel`, `SeriesImportCard` по-прежнему
+показывают первую страницу (кроме списков медиа, где infinite уже был).
 
-Файлы-ориентиры: `packages/shared/src/api/pagination.ts`,
-`web/src/api/{collections,catalog,import,admin,transcode}.ts`,
-`mobile/src/api/{collections,catalog,importSeries}.ts`.
+Помнить: `GET /api/trash` — другой формат (`collections`, `media`,
+`media_total`, `collections_total`), не `Paginated`.
 
-### 4.2 Колонки `thumbnail_url`/`cover_url`
+### 4.2 Колонки `thumbnail_url`/`cover_url` — сделано
 
-См. решение 2. Шаги: ввести признак наличия превью (не stat на каждую
-строку), перевести API на вычисляемый URL, затем миграция с перестройкой
-`media` и удалением колонок. Клиенты используют `thumbnail_url` как src —
-менять синхронно с ними.
+См. решение 2. Признаки `has_thumbnail`/`has_cover` вычисляются, колонки
+удалены миграцией v16, web и mobile строят адрес из id. Осталось
+проверить миграцию на реальной базе (у пользователя единственный сервер).
 
 ### 4.3 Общий каркас очередей
 
@@ -282,6 +291,9 @@ backend/internal/repository/
 
 - **Не выполнять `DROP TABLE metadata`** — сломает вставку в `media` в
   старых БД (доказано тестом).
+- **`thumbnail_url`/`cover_url` в коде больше нет** — не возвращать их в
+  модель/ответ: адрес строит клиент, наличие отдают `has_thumbnail`/
+  `has_cover`.
 - **Не менять сигнатуры `*Page`-функций shared** без обновления web/mobile:
   они возвращают `{items,total,limit,offset}`, а не массив.
 - **Не перекладывать `metadata_id` обратно в модель** без пересмотра

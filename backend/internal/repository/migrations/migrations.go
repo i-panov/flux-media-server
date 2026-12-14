@@ -15,4 +15,4 @@ package migrations
 // LatestVersion — номер последней миграции. repository.RunMigrationsWithRoots
 // обязан выполнять версии 1…LatestVersion без пропусков: тесты сверяют
 // с ним число строк в schema_migrations после прогона на чистой базе.
-const LatestVersion uint = 15
+const LatestVersion uint = 16

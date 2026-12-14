@@ -109,7 +109,7 @@ export function AudioTrackRow({
 						// biome-ignore lint/a11y/noNoninteractiveElementInteractions: onError здесь — ошибка загрузки, а не интеракция.
 						<img
 							key={reload.nonce}
-							src={media.cover_url}
+							src={`/api/media/${media.id}/cover`}
 							alt=""
 							loading="lazy"
 							onError={reload.handleError}

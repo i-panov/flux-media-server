@@ -1,5 +1,6 @@
 import {
 	Alert,
+	Button,
 	Group,
 	MultiSelect,
 	SimpleGrid,
@@ -9,7 +10,7 @@ import {
 } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useWorks, type WorkKind } from "../../api/catalog";
+import { useWorksInfinite, type WorkKind } from "../../api/catalog";
 import { useSession } from "../../api/session";
 import { useTags } from "../../api/tags";
 import { useTVFocusable } from "../tv/tvFocus";
@@ -32,8 +33,10 @@ export function SeriesPage({
 	const filterTags = (tags.data ?? [])
 		.filter((tag) => tag.group === "genre")
 		.map((tag) => ({ value: String(tag.id), label: tag.name }));
-	const series = useWorks("series", true, selectedTags);
-	const films = useWorks("film_series", true, selectedTags);
+	const series = useWorksInfinite("series", selectedTags);
+	const films = useWorksInfinite("film_series", selectedTags);
+	const seriesItems = series.data?.pages.flatMap((page) => page.items) ?? [];
+	const filmItems = films.data?.pages.flatMap((page) => page.items) ?? [];
 	const session = useSession();
 	const { capabilities } = useTVMode();
 	const canManage =
@@ -115,21 +118,33 @@ export function SeriesPage({
 							)}
 							{series.isPending ? (
 								<Text c="dimmed">{t("common.loading")}</Text>
-							) : (series.data ?? []).length === 0 ? (
+							) : seriesItems.length === 0 ? (
 								<Text c="dimmed">{t("catalog.emptySeries")}</Text>
 							) : (
-								<SimpleGrid
-									cols={{ base: 2, sm: 3, md: 4, lg: 5 }}
-									spacing="md"
-								>
-									{series.data?.map((work) => (
-										<WorkCard
-											key={work.id}
-											work={work}
-											focusPrefix="series-card"
-										/>
-									))}
-								</SimpleGrid>
+								<Stack gap="sm">
+									<SimpleGrid
+										cols={{ base: 2, sm: 3, md: 4, lg: 5 }}
+										spacing="md"
+									>
+										{seriesItems.map((work) => (
+											<WorkCard
+												key={work.id}
+												work={work}
+												focusPrefix="series-card"
+											/>
+										))}
+									</SimpleGrid>
+									{series.hasNextPage && (
+										<Button
+											variant="light"
+											w="fit-content"
+											loading={series.isFetchingNextPage}
+											onClick={() => void series.fetchNextPage()}
+										>
+											{t("catalog.showMore")}
+										</Button>
+									)}
+								</Stack>
 							)}
 						</Stack>
 					)}
@@ -142,21 +157,33 @@ export function SeriesPage({
 							)}
 							{films.isPending ? (
 								<Text c="dimmed">{t("common.loading")}</Text>
-							) : (films.data ?? []).length === 0 ? (
+							) : filmItems.length === 0 ? (
 								<Text c="dimmed">{t("catalog.emptyFilms")}</Text>
 							) : (
-								<SimpleGrid
-									cols={{ base: 2, sm: 3, md: 4, lg: 5 }}
-									spacing="md"
-								>
-									{films.data?.map((work) => (
-										<WorkCard
-											key={work.id}
-											work={work}
-											focusPrefix="film-series-card"
-										/>
-									))}
-								</SimpleGrid>
+								<Stack gap="sm">
+									<SimpleGrid
+										cols={{ base: 2, sm: 3, md: 4, lg: 5 }}
+										spacing="md"
+									>
+										{filmItems.map((work) => (
+											<WorkCard
+												key={work.id}
+												work={work}
+												focusPrefix="film-series-card"
+											/>
+										))}
+									</SimpleGrid>
+									{films.hasNextPage && (
+										<Button
+											variant="light"
+											w="fit-content"
+											loading={films.isFetchingNextPage}
+											onClick={() => void films.fetchNextPage()}
+										>
+											{t("catalog.showMore")}
+										</Button>
+									)}
+								</Stack>
 							)}
 						</Stack>
 					)}

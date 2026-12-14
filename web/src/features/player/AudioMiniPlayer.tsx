@@ -43,7 +43,10 @@ export function AudioMiniPlayer() {
 					className="flex min-w-0 flex-1 items-center gap-3 no-underline [color:inherit]"
 				>
 					<div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded bg-[var(--mantine-color-default-hover)]">
-						<CoverImage src={current.cover_url} iconSize={18} />
+						<CoverImage
+							src={current.has_cover ? `/api/media/${current.id}/cover` : ""}
+							iconSize={18}
+						/>
 					</div>
 					<Stack gap={0} className="min-w-0">
 						<Group gap={4} wrap="nowrap" className="min-w-0">

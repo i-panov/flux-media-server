@@ -206,9 +206,9 @@ export function VideoDetailPage() {
 
 	const item = media.data;
 	const posterURL = item.has_cover
-		? item.cover_url
+		? `/api/media/${item.id}/cover`
 		: item.has_thumbnail
-			? item.thumbnail_url
+			? `/api/media/${item.id}/thumb`
 			: "";
 
 	return (

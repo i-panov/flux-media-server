@@ -48,8 +48,12 @@ export const mediaSchema = z.object({
 	width: z.number(),
 	height: z.number(),
 	file_size: z.number(),
-	thumbnail_url: z.string(),
-	cover_url: z.string(),
+	// thumbnail_url/cover_url удалены из API (миграция v16): адреса
+	// вычисляются из id (`/api/media/<id>/thumb|cover`), а наличие файла
+	// отдают has_thumbnail/has_cover. Оставлены optional — старые ответы
+	// и тестовые фикстуры их ещё содержат.
+	thumbnail_url: z.string().optional(),
+	cover_url: z.string().optional(),
 	has_thumbnail: z.boolean().optional(),
 	has_cover: z.boolean().optional(),
 	view_count: z.number(),

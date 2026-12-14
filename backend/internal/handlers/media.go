@@ -23,15 +23,13 @@ type MediaHandler struct {
 	mediaRepo repository.MediaRepository
 	streamer  services.StreamerInterface
 	thumbSvc  *services.ThumbnailService
-	coverDir  string
 }
 
-func NewMediaHandler(mediaRepo repository.MediaRepository, streamer services.StreamerInterface, thumbSvc *services.ThumbnailService, coverDir string) *MediaHandler {
+func NewMediaHandler(mediaRepo repository.MediaRepository, streamer services.StreamerInterface, thumbSvc *services.ThumbnailService) *MediaHandler {
 	return &MediaHandler{
 		mediaRepo: mediaRepo,
 		streamer:  streamer,
 		thumbSvc:  thumbSvc,
-		coverDir:  coverDir,
 	}
 }
 
@@ -161,9 +159,8 @@ func (h *MediaHandler) CoverFromFrame(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnprocessableEntity, "Failed to generate cover from frame")
 	}
 	coverURL := models.CoverURL(media.ID)
-	if err := h.mediaRepo.UpdateCoverURL(c.UserContext(), media.ID, coverURL); err != nil {
-		return response.Error(c, fiber.StatusInternalServerError, "Failed to save cover")
-	}
+	// Колонки cover_url больше нет: URL вычисляется из id, файл лежит на
+	// диске в thumbnails/<id>_cover.<ext>.
 	return response.OK(c, fiber.Map{"cover_url": coverURL})
 }
 

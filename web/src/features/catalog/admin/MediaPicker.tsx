@@ -101,7 +101,7 @@ export function MediaPicker({
 								>
 									{media.has_thumbnail ? (
 										<img
-											src={media.thumbnail_url}
+											src={`/api/media/${media.id}/thumb`}
 											alt=""
 											loading="lazy"
 											className="aspect-video w-full rounded object-cover"

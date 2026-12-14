@@ -5,7 +5,7 @@ summary: Go-сервис на Fiber + GORM + SQLite: composition root, слои 
 tags: [module, backend, go, fiber, gorm, sqlite]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-12
+updated: 2026-12-14
 ---
 
 # mod-backend — Go API, очереди и хранилище
@@ -35,6 +35,7 @@ Backend — слой, владеющий данными и отдающий API 
 - **Мутации под лимитером:** write-лимитер по пользователю с отдельными бюджетами у upload/extract/cover/clip — см. [[dec-write-limiter](pages/dec-write-limiter.md)].[^16]
 - **Статические проверки:** golangci-lint (bug/security), `govulncheck` с пином `toolchain go1.27.4`, CodeQL extended, локальный Semgrep и `deslop` — см. [[dec-static-analysis](pages/dec-static-analysis.md)].
 - **Инвариант авторизации проверяется тестом:** обход всех зарегистрированных `/api`-роутов требует 401 без токена, кроме health и публичного auth.[^17]
+- **Признак наличия превью/обложки вычисляется, а не хранится:** колонки `media.thumbnail_url`/`cover_url` удалены миграцией v16; адрес превью — производное от id (`/api/media/<id>/thumb|cover`), а `has_thumbnail`/`has_cover` в JSON заполняет `MediaHandler` одним `filepath.Glob` по каталогу превью на запрос (как `artistCoverIndex` у артистов). Клиенты проверяют флаги и строят URL сами — см. [[dec-sqlite-cgo](pages/dec-sqlite-cgo.md)].
 - **Фоновые задачи защищены от паники и остановки:** `services.recoverPanic` переводит задачу в ошибку (процесс живёт), у `ImportService`, `MediaLoader`, `ClipService` и `MediaMaintenanceService` есть `Stop()`; `Shutdown` останавливает их до закрытия БД, чтобы горутина не писала в уже закрытую базу.
 
 ## Авторизация и устройства
