@@ -12,7 +12,11 @@ import {
 import { Folder, FolderPlus, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type Collection, useCollections } from "../../api/collections";
+import {
+	type Collection,
+	useCollections,
+	useCollectionsInfinite,
+} from "../../api/collections";
 import type { MediaType } from "../../core/media";
 import { useTVMode } from "../tv/useTVMode";
 import { CollectionTile } from "./CollectionTile";
@@ -37,8 +41,15 @@ export function CollectionsSection({ type }: { type: MediaType }) {
 	const { capabilities } = useTVMode();
 	const [createOpened, setCreateOpened] = useState(false);
 	const collections = useCollections();
-	const roots = rootCollections(collections.data ?? [], type);
-	if (collections.isPending) {
+	const infinite = useCollectionsInfinite();
+	const roots = rootCollections(
+		infinite.data?.pages.flatMap((page) => page.items) ??
+			collections.data ??
+			[],
+		type,
+	);
+	const isLoading = collections.isPending && infinite.isPending;
+	if (isLoading) {
 		return null;
 	}
 	return (
@@ -61,7 +72,7 @@ export function CollectionsSection({ type }: { type: MediaType }) {
 					</ActionIcon>
 				)}
 			</Group>
-			{collections.isError ? (
+			{collections.isError && (infinite.data?.pages ?? []).length === 0 ? (
 				<Alert color="red" variant="light" title={t("collections.loadError")}>
 					<Button
 						variant="light"
@@ -85,11 +96,26 @@ export function CollectionsSection({ type }: { type: MediaType }) {
 					</Group>
 				</Card>
 			) : (
-				<SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 5, xl: 6 }} spacing="md">
-					{roots.map((collection) => (
-						<CollectionTile key={collection.id} collection={collection} />
-					))}
-				</SimpleGrid>
+				<Stack gap="sm">
+					<SimpleGrid
+						cols={{ base: 2, sm: 3, md: 4, lg: 5, xl: 6 }}
+						spacing="md"
+					>
+						{roots.map((collection) => (
+							<CollectionTile key={collection.id} collection={collection} />
+						))}
+					</SimpleGrid>
+					{infinite.hasNextPage && (
+						<Button
+							variant="light"
+							w="fit-content"
+							loading={infinite.isFetchingNextPage}
+							onClick={() => void infinite.fetchNextPage()}
+						>
+							{t("collections.showMore")}
+						</Button>
+					)}
+				</Stack>
 			)}
 			{capabilities.canManageCollections && (
 				<CreateCollectionModal

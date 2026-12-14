@@ -87,7 +87,6 @@ export function SubTrack({
 }
 
 // eslint-disable-next-line max-lines-per-function -- экран собран из секций, рефакторинг вне этапа.
-// eslint-disable-next-line max-lines-per-function -- экран собран из секций, рефакторинг вне этапа.
 export function VideoDetailPage() {
 	const { t } = useTranslation();
 	const navigate = useNavigate();

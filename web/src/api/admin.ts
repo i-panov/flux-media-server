@@ -4,13 +4,19 @@ import {
 	getMaintenance,
 	getStorage,
 	listOriginals,
+	listOriginalsPage,
 	listUsers,
 	retryTranscode,
 	setAutoCleanup,
 	setUserAdmin,
 	startMaintenance,
 } from "@flux/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	useInfiniteQuery,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 
 export type { AdminUser, OriginalItem, StorageInfo } from "@flux/shared";
 
@@ -48,6 +54,22 @@ export function useOriginalsQuery(options?: { enabled?: boolean }) {
 		retry: false,
 		refetchOnWindowFocus: false,
 		enabled: options?.enabled ?? true,
+	});
+}
+
+export function useOriginalsInfinite(options?: { enabled?: boolean }) {
+	return useInfiniteQuery({
+		queryKey: ["admin", "originals", "infinite"],
+		queryFn: ({ pageParam, signal }) =>
+			listOriginalsPage(signal, undefined, pageParam),
+		enabled: options?.enabled ?? true,
+		initialPageParam: 0,
+		getNextPageParam: (lastPage) =>
+			lastPage.offset + lastPage.items.length < lastPage.total
+				? lastPage.offset + lastPage.items.length
+				: undefined,
+		retry: false,
+		refetchOnWindowFocus: false,
 	});
 }
 

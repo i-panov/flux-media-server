@@ -1,5 +1,6 @@
 import {
 	queryOptions,
+	useInfiniteQuery,
 	useMutation,
 	useQuery,
 	useQueryClient,
@@ -14,8 +15,10 @@ import {
 	createCollection,
 	deleteCollection,
 	fetchCollectionItems,
+	fetchCollectionItemsPage,
 	fetchCollectionStats,
 	fetchCollections,
+	fetchCollectionsPage,
 	moveCollection,
 	moveCollectionItem,
 	removeFromCollection,
@@ -38,11 +41,46 @@ export function useCollections(enabled = true) {
 	return useQuery({ ...collectionsQueryOptions(), enabled });
 }
 
+// Постраничный список коллекций: useInfiniteQuery с getNextPageParam по total.
+// fetchCollections возвращает массив (parsePaged разворачивает конверт).
+export function useCollectionsInfinite() {
+	return useInfiniteQuery({
+		queryKey: ["collections", "infinite"],
+		queryFn: ({ pageParam }) => fetchCollectionsPage(undefined, pageParam),
+		initialPageParam: 0,
+		getNextPageParam: (lastPage) =>
+			lastPage.offset + lastPage.items.length < lastPage.total
+				? lastPage.offset + lastPage.items.length
+				: undefined,
+		retry: false,
+		refetchOnWindowFocus: false,
+	});
+}
+
 export function useCollectionItems(collectionId: number, enabled = true) {
 	return useQuery({
 		queryKey: ["collections", collectionId, "items"],
 		queryFn: () => fetchCollectionItems(collectionId),
 		enabled,
+		retry: false,
+		refetchOnWindowFocus: false,
+	});
+}
+
+export function useCollectionItemsInfinite(
+	collectionId: number,
+	enabled = true,
+) {
+	return useInfiniteQuery({
+		queryKey: ["collections", collectionId, "items", "infinite"],
+		queryFn: ({ pageParam }) =>
+			fetchCollectionItemsPage(collectionId, undefined, pageParam),
+		enabled,
+		initialPageParam: 0,
+		getNextPageParam: (lastPage) =>
+			lastPage.offset + lastPage.items.length < lastPage.total
+				? lastPage.offset + lastPage.items.length
+				: undefined,
 		retry: false,
 		refetchOnWindowFocus: false,
 	});

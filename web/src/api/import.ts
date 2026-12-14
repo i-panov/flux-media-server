@@ -2,10 +2,16 @@ import {
 	cancelImport,
 	fetchImportJob,
 	fetchImportJobs,
+	fetchImportJobsPage,
 	probeImport,
 	startImport,
 } from "@flux/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	useInfiniteQuery,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 
 export type { ImportProbe } from "@flux/shared";
 
@@ -31,6 +37,27 @@ export function useImportJobs() {
 		queryFn: fetchImportJobs,
 		refetchInterval: (query) =>
 			(Array.isArray(query.state.data) ? query.state.data : []).some(
+				(job) =>
+					job.status !== "done" &&
+					job.status !== "error" &&
+					job.status !== "partial",
+			)
+				? 3000
+				: false,
+	});
+}
+
+export function useImportJobsInfinite() {
+	return useInfiniteQuery({
+		queryKey: ["import", "list", "infinite"],
+		queryFn: ({ pageParam }) => fetchImportJobsPage(undefined, pageParam),
+		initialPageParam: 0,
+		getNextPageParam: (lastPage) =>
+			lastPage.offset + lastPage.items.length < lastPage.total
+				? lastPage.offset + lastPage.items.length
+				: undefined,
+		refetchInterval: (query) =>
+			(query.state.data?.pages.flatMap((page) => page.items) ?? []).some(
 				(job) =>
 					job.status !== "done" &&
 					job.status !== "error" &&

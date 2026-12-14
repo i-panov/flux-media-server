@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { listTranscodesPage } from "@flux/shared";
+import {
+	useInfiniteQuery,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { z } from "zod";
 import { apiFetch } from "./client";
 
@@ -67,6 +73,27 @@ export function useTranscodesQuery(options?: { enabled?: boolean }) {
 				? 2000
 				: false,
 		enabled: options?.enabled ?? true,
+	});
+}
+
+export function useTranscodesInfinite(options?: { enabled?: boolean }) {
+	return useInfiniteQuery({
+		queryKey: ["admin", "transcodes", "infinite"],
+		queryFn: ({ pageParam }) => listTranscodesPage(undefined, pageParam),
+		enabled: options?.enabled ?? true,
+		initialPageParam: 0,
+		getNextPageParam: (lastPage) =>
+			lastPage.offset + lastPage.items.length < lastPage.total
+				? lastPage.offset + lastPage.items.length
+				: undefined,
+		retry: false,
+		refetchOnWindowFocus: false,
+		refetchInterval: (query) =>
+			(query.state.data?.pages.flatMap((page) => page.items) ?? []).some(
+				(item) => isTranscodeActive(item.status),
+			)
+				? 2000
+				: false,
 	});
 }
 
