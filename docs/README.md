@@ -8,18 +8,21 @@
 |---|---|---|
 | [../README.md](../README.md) | актуальный | запуск, Docker, клиенты, проверки |
 | [../AGENTS.md](../AGENTS.md) | актуальный | структура, команды, конвенции, версии |
-| [backend-review-handoff-2026-12-14.md](backend-review-handoff-2026-12-14.md) | актуальный handoff | полный контекст бэкенд-ревью 2026-12-12: что сделано и почему, проверки, что осталось, подводные камни для следующего агента |
-| [backend-review-remaining-2026-12-12.md](backend-review-remaining-2026-12-12.md) | актуальный | детальный остаток бэкенд-ревью: UI-пагинация, очередь, миграции, мелкие хвосты |
-| [review-2026-11-09.md](review-2026-11-09.md) | итоговый отчёт | ревью, закрытые находки, осознанные ограничения, журнал коммитов |
-| [fixes-2026-11-25.md](fixes-2026-11-25.md) | актуальный | исправления по ревью 2026-11-25: целостность библиотеки, сессия, DoS, web/mobile |
-| [mobile-parity-plan-2026-11-09.md](mobile-parity-plan-2026-11-09.md) | Tasks 1–24 + поиск/сортировка; APK 0.1.33; DoD открыт из-за device-smoke | дорожная карта mobile до паритета с Flutter: фазы, файлы, тесты, риски |
-| [mobile-parity-handoff-2026-11-10.md](mobile-parity-handoff-2026-11-10.md) | исторический снимок + статус | состояние на 2026-11-10, фактический статус, APK 0.1.33 собран, остался device-smoke |
-| [mobile-release-notes-2026-11-11.md](mobile-release-notes-2026-11-11.md) | актуальный | mobile 0.1.33: мемы, TV-каркас, APK собран, device-smoke ждёт устройства |
-| [web-release-notes-2026-11-11.md](web-release-notes-2026-11-11.md) | исторический | web 0.1.35: TV-OSD, TV-вход, read-only, фикс карточек и «Продолжить просмотр»; реальный ТВ не проверялся |
-| [admin-release-notes-2026-11-11.md](admin-release-notes-2026-11-11.md) | актуальный | web 0.1.36, backend 1.0.30: авточистка из админки, `used_bytes`, подсказка в пользователях |
-| [device-code-auth-2026-11-12.md](device-code-auth-2026-11-12.md) | QR/device-code вход, подтверждение, устройства |
-| [tv-roadmap-2026-11-11.md](tv-roadmap-2026-11-11.md) | план + статус | Android TV, web-TV, read-only, QR/device-code, Fire TV; web 0.1.35 закрыл web-TV P1/P2; реальные ТВ не проверялись |
+| [handoff-remaining-2026-12-14.md](handoff-remaining-2026-12-14.md) | **актуальный** | единственный источник правды об открытых задачах: каркас очередей, библиотека миграций, device-smoke, iOS/TV-железо, проверки, решения, подводные камни |
+| [review-2026-11-09.md](review-2026-11-09.md) | исторический отчёт | ревью, закрытые находки, осознанные ограничения, журнал коммитов |
+| [fixes-2026-11-25.md](fixes-2026-11-25.md) | исторический отчёт | исправления по ревью 2026-11-25: целостность библиотеки, сессия, DoS, web/mobile |
+| [device-code-auth-2026-11-12.md](device-code-auth-2026-11-12.md) | спецификация | QR/device-code вход: flow, эндпоинты, безопасность, конфиг |
+| [mobile-e2e-android.md](mobile-e2e-android.md) | инструкция | как гонять Maestro-flow на Android-эмуляторе |
+| [mobile-release-notes-2026-11-11.md](mobile-release-notes-2026-11-11.md) | исторические | mobile: мемы, TV-каркас, сборка APK |
+| [web-release-notes-2026-11-11.md](web-release-notes-2026-11-11.md) | исторические | web 0.1.35: TV-OSD, TV-вход, read-only |
+| [admin-release-notes-2026-11-11.md](admin-release-notes-2026-11-11.md) | исторические | web 0.1.36, backend 1.0.30: авточистка, `used_bytes` |
 | `superpowers/` | локальный архив | старые планы и спеки, **не коммитятся** (`.gitignore`) |
+
+Планы и handoff'ы предыдущих циклов (`backend-review-*`,
+`mobile-parity-*`, `tv-roadmap-*`, `frontend-legacy-parity-*`,
+`implementation-plan-*`, `remediation-plan-*`) удалены: их незакрытые
+пункты перенесены в [handoff-remaining-2026-12-14.md](handoff-remaining-2026-12-14.md),
+история — в git.
 
 ## Правила
 

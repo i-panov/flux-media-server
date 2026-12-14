@@ -5,8 +5,8 @@
 Self-hosted media streaming server: Go backend (Fiber + GORM + SQLite),
 React web client и Expo mobile client. Общий код — `packages/shared`.
 Легаси-клиент на Flutter удалён из репозитория (2026-12-09): его функции
-перенесены в web и mobile, неперенесённые паритетные гэпы зафиксированы
-в `docs/frontend-legacy-parity-2026-12-09.md`.
+перенесены в web и mobile. Открытые задачи по проекту собраны в
+`docs/handoff-remaining-2026-12-14.md`.
 
 ## Структура
 
@@ -361,11 +361,12 @@ E2E и production build — перед крупными изменениями w
 - `README.md` — быстрый старт и обзор.
 - `AGENTS.md` — этот файл.
 - `docs/README.md` — индекс документов.
+- `docs/handoff-remaining-2026-12-14.md` — **единственный источник правды
+  об открытых задачах** (очередь, миграции, device-smoke, TV, проверки).
+  Планы и handoff'ы предыдущих циклов удалены: история — в git.
 - `docs/review-2026-11-09.md` — итоговый отчёт ревью и журнал.
-- `docs/mobile-parity-plan-2026-11-09.md` — план паритета mobile.
-- `docs/mobile-parity-handoff-2026-11-10.md` — исторический handoff и
-  актуальный статус mobile.
-- `docs/mobile-release-notes-2026-11-11.md` — release notes mobile 0.1.36.
+- `docs/fixes-2026-11-25.md` — исправления по ревью 2026-11-25.
+- `docs/mobile-release-notes-2026-11-11.md` — release notes mobile.
 
 ## База знаний проекта (Project Wiki)
 

@@ -180,12 +180,11 @@ cd web && npm run test:e2e && npm run build && npm run size
 
 - [AGENTS.md](AGENTS.md) — команды, архитектура, конвенции, версии.
 - [docs/README.md](docs/README.md) — индекс документов.
+- [docs/handoff-remaining-2026-12-14.md](docs/handoff-remaining-2026-12-14.md)
+  — **что осталось по проекту**: очередь, миграции, device-smoke,
+  iOS/TV-железо, решения и подводные камни.
 - [docs/review-2026-11-09.md](docs/review-2026-11-09.md) — итоговое ревью,
   решения, ограничения и журнал коммитов.
-- [docs/mobile-parity-plan-2026-11-09.md](docs/mobile-parity-plan-2026-11-09.md)
-  — план доведения mobile до паритета с Flutter.
-- [docs/mobile-parity-handoff-2026-11-10.md](docs/mobile-parity-handoff-2026-11-10.md)
-  — исторический handoff mobile-задач и актуальный статус.
 - [docs/mobile-release-notes-2026-11-11.md](docs/mobile-release-notes-2026-11-11.md)
   — что вошло в mobile 0.1.44 и известные ограничения (исторические).
 - [docs/web-release-notes-2026-11-11.md](docs/web-release-notes-2026-11-11.md)
@@ -198,8 +197,6 @@ cd web && npm run test:e2e && npm run build && npm run size
   — вход по QR/device-code для ТВ: flow, эндпоинты, безопасность, конфиг.
 - [docs/fixes-2026-11-25.md](docs/fixes-2026-11-25.md) — исправления по ревью:
   целостность библиотеки, сессия, DoS-лимиты, web/mobile и список непроверенного.
-- [docs/tv-roadmap-2026-11-11.md](docs/tv-roadmap-2026-11-11.md)
-  — Android TV, web-TV, read-only, QR-вход и порядок работ.
 
 ## Лицензия
 
