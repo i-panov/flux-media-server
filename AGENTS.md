@@ -199,12 +199,22 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
 
 ### Backend (`backend/internal/`)
 
-- `app/app.go` — DI, маршруты, lifecycle (composition root).
+- `app/` — composition root: `app.go` (DI, `New`), `routes.go` (маршруты),
+  `middleware.go` (security headers, CORS, body-size, логгер, IP),
+  `limiters.go` (бюджеты лимитеров), `background.go` (watcher, сканы,
+  чистка токенов, backfill миниатюр), `lifecycle.go` (`Listen`, `Shutdown`),
+  `bodylimits.go`, `repositories.go`.
 - `config/` — YAML-конфиг и дефолты.
 - `handlers/` — Fiber-хендлеры, `response.Error()`/`response.OK()`.
-- `services/` — бизнес-логика; интерфейсы в `services/interfaces.go`.
+- `services/` — фасад над подпакетами: `auth/` (OTP, JWT), `library/`
+  (сканер, watcher, streamer, превью, метаданные файлов, проверки путей и
+  диска), `jobs/` (очереди upload/transcode/extract, клипы, media-loader,
+  импорт), `svcutils/` (recover фоновых задач). Новый код импортирует
+  конкретный подпакет напрямую; корневой `services` — совместимость.
 - `repository/` — доступ к данным; интерфейсы в `repository/interfaces.go`,
-  ad-hoc миграции в `db.go` с версией в `schema_migrations`.
+  ad-hoc миграции в `repository/migrations/` (каждая версия через общий
+  `runVersion`, актуальная — `migrations.LatestVersion`) с версией в
+  `schema_migrations`; `db.go` — bootstrap, `AutoMigrate`, триггеры, индексы.
 - `models/` — GORM-модели.
 - `models/setting.go`, `repository/setting.go` — key/value-настройки
   инстанса в таблице `settings`; persisted-значение
@@ -216,7 +226,9 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
 - `response/` — JSON-хелперы.
 
 Очереди upload/transcode/extract стартуют после создания каталогов и
-валидации `contentDirs`; `Shutdown` ждёт скан и backfill dimensions.
+валидации `contentDirs`; `Shutdown` отменяет скан/watcher до дренажа HTTP,
+затем останавливает импорт, media-loader, обслуживание и очереди, и только
+после этого закрывает БД (фоновые задачи защищены `recoverPanic`).
 
 ### Web (`web/src/`)
 
@@ -266,6 +278,10 @@ maestro test .maestro/tabs.yaml # нужны Maestro CLI + adb + эмулято�
 - Backend-хендлеры принимают `*fiber.Ctx`, репозитории — `c.UserContext()`.
 - Конструкторы: `NewXxx(deps) *Xxx`.
 - Ошибки API: `response.Error`; ошибки репозитория мапятся `repoError`.
+- Растущие списки отдаются через `response.Paginated`
+  (`{items,total,limit,offset}`, `limit`/`offset`, потолок
+  `response.MaxPageSize`); клиенты разворачивают конверт через shared
+  `parsePaged` (принимает и старый массив).
 - Web-запросы — только через `apiFetch`/`apiFetchBlob`; сырой `fetch` в
   компонентах запрещён (кроме транспорта).
 - Mobile-токены (access/refresh) — только SecureStore; `AuthGate` защищает
