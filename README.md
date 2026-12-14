@@ -180,9 +180,8 @@ cd web && npm run test:e2e && npm run build && npm run size
 
 - [AGENTS.md](AGENTS.md) — команды, архитектура, конвенции, версии.
 - [docs/README.md](docs/README.md) — индекс документов.
-- [docs/handoff-remaining-2026-12-14.md](docs/handoff-remaining-2026-12-14.md)
-  — **что осталось по проекту**: очередь, миграции, device-smoke,
-  iOS/TV-железо, решения и подводные камни.
+- [docs/STATE.md](docs/STATE.md) — **где мы и что дальше**: состояние,
+  что осталось по приоритету, как проверять, решения и грабли.
 - [docs/review-2026-11-09.md](docs/review-2026-11-09.md) — итоговое ревью,
   решения, ограничения и журнал коммитов.
 - [docs/mobile-release-notes-2026-11-11.md](docs/mobile-release-notes-2026-11-11.md)
