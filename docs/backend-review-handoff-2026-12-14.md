@@ -156,12 +156,13 @@
    кодировала «превью ещё нет». Вместо этого введены вычисляемые
    `has_thumbnail`/`has_cover`: `MediaHandler.List/Get` делает один
    `filepath.Glob` по каталогу превью на запрос (как `artistCoverIndex`
-   у артистов), а адрес клиент строит сам из id. Миграция `v16.go`
-   перестраивает `media` (новая таблица + `INSERT SELECT` + `RENAME`),
-   потому что `ALTER TABLE … DROP COLUMN` недоступен на старых SQLite;
-   идемпотентна, тесты — `migrations/v16_test.go`. Внешний ключ
-   `metadata_id → metadata` при перестройке сохраняется (переносятся все
-   колонки, кроме двух удаляемых).
+   у артистов), а адрес клиент строит сам из id. Миграция `v16.go` удаляет
+   колонки нативным `ALTER TABLE media DROP COLUMN` — драйвер
+   `mattn/go-sqlite3` несёт SQLite 3.54, а `DROP COLUMN` (с 3.35)
+   сохраняет индексы, внешние ключи и триггеры, поэтому перестройка
+   таблицы не нужна. Идемпотентна; тесты `migrations/v16_test.go`
+   проверяют GORM-DDL с обратными кавычками, сохранность данных, индекса
+   и дочерних строк `favorites`.
 3. **Двойного кодирования клипов нет.** Выход нарезки — H.264/yuv420p + AAC
    в MP4; `ClassifyPlan` возвращает `NormalizeDirect` (файл берётся как
    есть). Тест `jobs/transcode_plan_test.go::TestClassifyClipOutputIsDirectWithoutReencode`.
