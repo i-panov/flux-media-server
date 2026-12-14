@@ -32,7 +32,10 @@ module.exports = function withReleaseSigning(config) {
 				}
 			}
 		}
-		const releaseRe = /(\n\s*release\s*\{[\s\S]*?)signingConfig signingConfigs\.debug([\s\S]*?\n\s*\})/;
+		// Ищем signingConfig именно внутри buildTypes → release, а не в
+		// signingConfigs.release: нежадный поиск от первого "release {" иначе
+		// захватывает блок signingConfigs.release и правит debug-ветку.
+		const releaseRe = /(buildTypes\s*\{[\s\S]*?\n\s*release\s*\{[\s\S]*?)signingConfig signingConfigs\.debug/;
 		if (!releaseRe.test(contents)) {
 			throw new Error("withReleaseSigning: release buildType block not found");
 		}
@@ -41,7 +44,7 @@ module.exports = function withReleaseSigning(config) {
 			`$1signingConfig System.getenv("FLUX_KEYSTORE_PATH") ? signingConfigs.release : signingConfigs.debug
             if (!System.getenv("FLUX_KEYSTORE_PATH")) {
                 logger.warn("fluxReleaseSigning: FLUX_KEYSTORE_PATH is not set; release is signed with debug.keystore")
-            }$2`,
+            }`,
 		);
 		if (!contents.includes('System.getenv("FLUX_KEYSTORE_PATH") ? signingConfigs.release')) {
 			throw new Error("withReleaseSigning: failed to replace release signingConfig");
