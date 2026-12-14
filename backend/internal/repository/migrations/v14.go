@@ -21,7 +21,11 @@ import (
 // а createNewMedia считает файл новым и упирается в дедуп по хэшу.
 // Миграция идемпотентна: абсолютные пути не трогаем.
 func RunV14(db *gorm.DB, contentRoots []string) error {
-	return runVersion(db, 14, func(tx *gorm.DB) error {
+	return runVersion(db, 14, v14(contentRoots))
+}
+
+func v14(contentRoots []string) func(tx *gorm.DB) error {
+	return func(tx *gorm.DB) error {
 		targets := []struct {
 			table  string
 			column string
@@ -38,7 +42,7 @@ func RunV14(db *gorm.DB, contentRoots []string) error {
 			}
 		}
 		return nil
-	})
+	}
 }
 
 // makeStoredPathsAbsolute переписывает неабсолютные значения колонки в

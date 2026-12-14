@@ -105,12 +105,10 @@ type OriginalInfo struct {
 // в БД (переживают рестарт). Файл сохраняется синхронно в хендлере,
 // probe/ffmpeg — в фоне.
 type TranscodeQueue struct {
+	*queueRuntime
 	mu          sync.Mutex
 	running     map[uint64]context.CancelFunc
 	wake        chan struct{}
-	ctx         context.Context
-	cancel      context.CancelFunc
-	wg          sync.WaitGroup
 	cfg         TranscodeWorkerConfig
 	autoCleanup atomic.Bool
 	tasks       repository.TranscodeTaskRepository
@@ -151,25 +149,21 @@ func NewTranscodeQueue(
 	if cfg.MaxAttempts < 1 {
 		cfg.MaxAttempts = 3
 	}
-	qctx, cancel := context.WithCancel(ctx)
 	q := &TranscodeQueue{
-		running:   make(map[uint64]context.CancelFunc),
-		wake:      make(chan struct{}, 1),
-		ctx:       qctx,
-		cancel:    cancel,
-		cfg:       cfg,
-		tasks:     tasks,
-		media:     media,
-		subs:      subs,
-		thumbSvc:  thumbSvc,
-		runner:    runner,
-		freeBytes: library.DiskFreeBytes,
+		queueRuntime: newQueueRuntime(ctx),
+		running:      make(map[uint64]context.CancelFunc),
+		wake:         make(chan struct{}, 1),
+		cfg:          cfg,
+		tasks:        tasks,
+		media:        media,
+		subs:         subs,
+		thumbSvc:     thumbSvc,
+		runner:       runner,
+		freeBytes:    library.DiskFreeBytes,
 	}
 	q.autoCleanup.Store(cfg.AutoCleanup)
-	q.wg.Add(1)
-	go q.worker()
-	q.wg.Add(1)
-	go q.sweepLoop()
+	q.start(q.worker)
+	q.startPeriodic(transcodeSweepInterval, q.sweepTerminal)
 	return q
 }
 
@@ -356,8 +350,7 @@ func (q *TranscodeQueue) RequeueInterrupted(ctx context.Context) (int64, error) 
 // Stop останавливает воркера: отменяет контекст (прерывая текущий
 // ffmpeg) и ждёт завершения.
 func (q *TranscodeQueue) Stop() {
-	q.cancel()
-	q.wg.Wait()
+	q.stop()
 }
 
 func (q *TranscodeQueue) wakeWorker() {
@@ -367,30 +360,17 @@ func (q *TranscodeQueue) wakeWorker() {
 	}
 }
 
-// worker разбирает очередь до остановки: drain-цикл после каждого
-// сигнала, чтобы пачка Enqueue во время обработки не ждала тика.
+// worker разбирает очередь до остановки общим каркасом: wake/таймер +
+// drain-цикл через claimNext (Claim → Execute → Finish).
 func (q *TranscodeQueue) worker() {
-	defer q.wg.Done()
-	ticker := time.NewTicker(transcodePollInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-q.wake:
-		case <-ticker.C:
-		case <-q.ctx.Done():
-			return
-		}
-		for {
-			if q.ctx.Err() != nil {
-				return
-			}
-			task, ok := q.claimNext()
-			if !ok {
-				break
-			}
-			q.safeProcess(task)
-		}
-	}
+	runClaimWorker(
+		q.ctx, q.wake, transcodePollInterval,
+		func(ctx context.Context) (*models.TranscodeTask, bool) {
+			return q.claimNext()
+		},
+		q.process,
+		q.handlePanic,
+	)
 }
 
 // claimNext атомарно забирает старейшее queued-задание. Нет заданий —
@@ -546,21 +526,6 @@ func (q *TranscodeQueue) OriginalsStatus() ([]OriginalInfo, error) {
 		return infos[i].Name < infos[j].Name
 	})
 	return infos, nil
-}
-
-// sweepLoop периодически удаляет старую историю терминальных заданий.
-func (q *TranscodeQueue) sweepLoop() {
-	defer q.wg.Done()
-	ticker := time.NewTicker(transcodeSweepInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ticker.C:
-			q.sweepTerminal()
-		case <-q.ctx.Done():
-			return
-		}
-	}
 }
 
 // sweepTerminal удаляет терминальную историю старше TTL, но done-задания

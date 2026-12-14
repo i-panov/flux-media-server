@@ -20,16 +20,11 @@ import (
 	"flux/internal/services/library"
 )
 
-// safeProcess перехватывает панику воркера: задание уходит в error,
+// handlePanic перехватывает панику воркера: задание уходит в error,
 // процесс живёт.
-func (q *TranscodeQueue) safeProcess(task *models.TranscodeTask) {
-	defer func() {
-		if r := recover(); r != nil {
-			log.Printf("transcode: worker panic for task %d: %v", task.ID, r)
-			q.fail(task, fmt.Errorf("worker panic: %v", r), "Failed to process file", true)
-		}
-	}()
-	q.process(task)
+func (q *TranscodeQueue) handlePanic(task *models.TranscodeTask, r any) {
+	log.Printf("transcode: worker panic for task %d: %v", task.ID, r)
+	q.fail(task, fmt.Errorf("worker panic: %v", r), "Failed to process file", true)
 }
 
 // saveTask пишет строку, только если она всё ещё processing. false —
@@ -105,7 +100,7 @@ func (q *TranscodeQueue) process(task *models.TranscodeTask) {
 		q.cancelCleanupSource(task)
 	}
 	// Backstop: чистка temp на любом выходе (включая fail-ветки и панику
-	// до safeProcess) — идемпотентна, повторные вызовы безвредны.
+	// до executeSafely) — идемпотентна, повторные вызовы безвредны.
 	defer cleanupTempFiles()
 
 	// 1. Исходник на месте? Админ мог удалить оригинал из карантина.

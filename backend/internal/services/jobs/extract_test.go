@@ -365,7 +365,9 @@ func TestExtractProcessCopiesAudioStream(t *testing.T) {
 		"-f", "lavfi", "-i", "sine=frequency=440:duration=2",
 		"-c:v", "libx264", "-c:a", "aac", "-shortest", "-y", srcPath,
 	)
-	require.NoError(t, gen.Run())
+	if err := gen.Run(); err != nil {
+		t.Skipf("ffmpeg не смог создать тестовое видео (нет кодека libx264?): %v", err)
+	}
 
 	source := &models.Media{
 		Title:    "Clip",
@@ -423,7 +425,9 @@ func TestExtractProcessNoAudioStream(t *testing.T) {
 		"-f", "lavfi", "-i", "testsrc=duration=1:size=64x64:rate=10",
 		"-c:v", "libx264", "-an", "-y", srcPath,
 	)
-	require.NoError(t, gen.Run())
+	if err := gen.Run(); err != nil {
+		t.Skipf("ffmpeg не смог создать тестовое видео (нет кодека libx264?): %v", err)
+	}
 
 	source := &models.Media{
 		Title:    "Silent",

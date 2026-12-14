@@ -12,7 +12,13 @@
 // только runMigrationsVN переименованы в экспортируемые RunVN.
 package migrations
 
-// LatestVersion — номер последней миграции. repository.RunMigrationsWithRoots
-// обязан выполнять версии 1…LatestVersion без пропусков: тесты сверяют
-// с ним число строк в schema_migrations после прогона на чистой базе.
-const LatestVersion uint = 16
+// LegacyVersion — последняя ad-hoc версия до перехода на goose.
+const LegacyVersion int64 = 16
+
+// BaselineVersion — SQL-baseline текущей схемы (00017_baseline_current_schema.sql).
+// На существующих установках помечается применённой без выполнения SQL.
+const BaselineVersion int64 = 17
+
+// LatestVersion — номер последней миграции. Тесты сверяют с ним число
+// строк в schema_migrations после прогона на чистой базе.
+const LatestVersion uint = uint(BaselineVersion)

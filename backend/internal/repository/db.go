@@ -296,21 +296,7 @@ func RunMigrationsWithRoots(db *gorm.DB, contentRoots []string) error {
 	if err := guardLegacyCatalogSchema(db); err != nil {
 		return err
 	}
-	steps := []func(*gorm.DB) error{
-		migrations.RunV1, migrations.RunV2, migrations.RunV3, migrations.RunV4,
-		migrations.RunV5, migrations.RunV6, migrations.RunV7, migrations.RunV8,
-		migrations.RunV9, migrations.RunV10, migrations.RunV11, migrations.RunV12,
-		migrations.RunV13,
-		func(db *gorm.DB) error { return migrations.RunV14(db, contentRoots) },
-		migrations.RunV15,
-		migrations.RunV16,
-	}
-	for _, run := range steps {
-		if err := run(db); err != nil {
-			return err
-		}
-	}
-	return nil
+	return migrations.Run(db, contentRoots)
 }
 
 // mediaSourceLinks — колонки media со ссылкой «произведено из медиа X» и

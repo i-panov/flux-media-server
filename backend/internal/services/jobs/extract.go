@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -124,17 +123,11 @@ type ExtractJob struct {
 // + отмена): семантика другая (вход — mediaId, а не файл), поэтому общая
 // абстракция дала бы ложную общность.
 type ExtractService struct {
-	mu    sync.Mutex
-	jobs  map[uint]*ExtractJob
-	queue chan *ExtractJob
-	limit int
+	*channelQueue[ExtractJob, uint]
 	// enqueueMu сериализует постановки: без него параллельные Enqueue
 	// одного источника одновременно проходят проверку дедупа и плодят
 	// дубли (check-then-act на карте + БД).
 	enqueueMu sync.Mutex
-	ctx       context.Context
-	cancel    context.CancelFunc
-	wg        sync.WaitGroup
 	media     repository.MediaRepository
 	tasks     repository.ExtractTaskRepository
 	thumbSvc  *library.ThumbnailService
@@ -158,13 +151,6 @@ func NewExtractService(
 	audioPath string,
 	workers, limit int,
 ) *ExtractService {
-	if workers < 0 {
-		workers = DefaultExtractQueueWorkers
-	}
-	if limit <= 0 {
-		limit = DefaultExtractQueueLimit
-	}
-	qctx, cancel := context.WithCancel(ctx)
 	// Наличие бинарников — флагом, а не fail-fast конструктора: сервер
 	// обязан стартовать и без ffmpeg (библиотека работает), а хендлер
 	// отдаёт 503 по Available(). Fail-fast в app.go уронил бы и app-тесты
@@ -175,11 +161,10 @@ func NewExtractService(
 		log.Printf("extract queue: ffmpeg/ffprobe not in PATH, extraction jobs will fail")
 	}
 	q := &ExtractService{
-		jobs:      make(map[uint]*ExtractJob),
-		queue:     make(chan *ExtractJob, limit),
-		limit:     limit,
-		ctx:       qctx,
-		cancel:    cancel,
+		channelQueue: newChannelQueue[ExtractJob, uint](
+			ctx, "extract", workers, limit,
+			DefaultExtractQueueWorkers, DefaultExtractQueueLimit,
+		),
 		media:     mediaRepo,
 		tasks:     tasks,
 		thumbSvc:  thumbSvc,
@@ -187,12 +172,8 @@ func NewExtractService(
 		audioPath: audioPath,
 		available: ffmpegErr == nil && ffprobeErr == nil,
 	}
-	for i := 0; i < workers; i++ {
-		q.wg.Add(1)
-		go q.worker()
-	}
-	q.wg.Add(1)
-	go q.sweepLoop()
+	q.startWorkers(q.workers, q.process, q.handlePanic)
+	q.startSweepLoop(extractSweepInterval, q.sweep)
 	q.recoverInterrupted()
 	return q
 }
@@ -230,25 +211,15 @@ func (q *ExtractService) recoverInterrupted() {
 		return
 	}
 	log.Printf("extract queue: recovered %d interrupted job(s)", len(ids))
-	q.wg.Add(1)
-	go q.recoverQueue(ids)
-}
-
-func (q *ExtractService) recoverQueue(ids []uint) {
-	defer q.wg.Done()
+	jobs := make([]*ExtractJob, 0, len(ids))
+	q.mu.Lock()
 	for _, id := range ids {
-		q.mu.Lock()
-		job, ok := q.jobs[id]
-		q.mu.Unlock()
-		if !ok {
-			continue
-		}
-		select {
-		case q.queue <- job:
-		case <-q.ctx.Done():
-			return
+		if job, ok := q.jobs[id]; ok {
+			jobs = append(jobs, job)
 		}
 	}
+	q.mu.Unlock()
+	q.requeueRecovered(jobs)
 }
 
 // Available сообщает, есть ли ffmpeg+ffprobe: без них извлечение
@@ -308,18 +279,16 @@ func (q *ExtractService) Enqueue(sourceID uint) (uint, error) {
 	q.jobs[job.ID] = job
 	q.mu.Unlock()
 
-	select {
-	case q.queue <- job:
+	if q.tryPush(job) {
 		return job.ID, nil
-	default:
-		q.mu.Lock()
-		delete(q.jobs, job.ID)
-		q.mu.Unlock()
-		if err := q.tasks.Delete(context.Background(), job.ID); err != nil {
-			log.Printf("extract queue: delete overflowed job %d: %v", job.ID, err)
-		}
-		return 0, ErrExtractQueueFull
 	}
+	q.mu.Lock()
+	delete(q.jobs, job.ID)
+	q.mu.Unlock()
+	if err := q.tasks.Delete(context.Background(), job.ID); err != nil {
+		log.Printf("extract queue: delete overflowed job %d: %v", job.ID, err)
+	}
+	return 0, ErrExtractQueueFull
 }
 
 // Get возвращает копию статуса задания. ok=false — задания нет.
@@ -379,30 +348,12 @@ func (q *ExtractService) Cancel(id uint) error {
 }
 
 func (q *ExtractService) Stop() {
-	q.cancel()
-	q.wg.Wait()
+	q.stop()
 }
 
-func (q *ExtractService) worker() {
-	defer q.wg.Done()
-	for {
-		select {
-		case job := <-q.queue:
-			q.safeProcess(job)
-		case <-q.ctx.Done():
-			return
-		}
-	}
-}
-
-func (q *ExtractService) safeProcess(job *ExtractJob) {
-	defer func() {
-		if r := recover(); r != nil {
-			log.Printf("extract queue: worker panic for job %d: %v", job.ID, r)
-			q.fail(job, fmt.Errorf("worker panic: %v", r), "Failed to extract audio")
-		}
-	}()
-	q.process(job)
+func (q *ExtractService) handlePanic(job *ExtractJob, r any) {
+	log.Printf("extract queue: worker panic for job %d: %v", job.ID, r)
+	q.fail(job, fmt.Errorf("worker panic: %v", r), "Failed to extract audio")
 }
 
 // process выполняет цепочку: видео → аудиокодек → ffmpeg во временный
@@ -812,7 +763,7 @@ func (q *ExtractService) fail(job *ExtractJob, err error, errMsg string) {
 	// пишем, иначе управляемый рестарт терял бы задание вопреки контракту
 	// recovery (поднимаются только queued/processing). Возвращаем в queued —
 	// следующий старт подхватит задание как после краха.
-	if q.ctx.Err() != nil {
+	if q.stopping() {
 		job.Status = ExtractJobQueued
 		job.Error = ""
 		q.mu.Unlock()
@@ -854,60 +805,15 @@ func (q *ExtractService) cleanupJob(filePath string, mediaID uint) {
 	}
 }
 
-func (q *ExtractService) sweepLoop() {
-	defer q.wg.Done()
-	ticker := time.NewTicker(extractSweepInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ticker.C:
-			q.sweep()
-		case <-q.ctx.Done():
-			return
-		}
-	}
-}
-
 func (q *ExtractService) sweep() {
-	type agedJob struct {
-		id        uint
-		createdAt time.Time
-	}
-
-	var evicted []uint
-	func() {
-		q.mu.Lock()
-		defer q.mu.Unlock()
-
-		now := time.Now()
-		for id, job := range q.jobs {
-			if job.Status == ExtractJobQueued || job.Status == ExtractJobProcessing {
-				continue
-			}
-			if now.Sub(job.createdAt) > extractJobTTL {
-				delete(q.jobs, id)
-				evicted = append(evicted, id)
-			}
-		}
-
-		if len(q.jobs) <= maxKeptExtractJobs {
-			return
-		}
-		var terminal []agedJob
-		for id, job := range q.jobs {
-			if job.Status != ExtractJobQueued && job.Status != ExtractJobProcessing {
-				terminal = append(terminal, agedJob{id: id, createdAt: job.createdAt})
-			}
-		}
-		sort.Slice(terminal, func(i, j int) bool {
-			return terminal[i].createdAt.Before(terminal[j].createdAt)
-		})
-		overflow := len(q.jobs) - maxKeptExtractJobs
-		for i := 0; i < overflow && i < len(terminal); i++ {
-			delete(q.jobs, terminal[i].id)
-			evicted = append(evicted, terminal[i].id)
-		}
-	}()
+	evicted := sweepTerminalJobs(
+		&q.mu, q.jobs,
+		func(job *ExtractJob) bool {
+			return job.Status != ExtractJobQueued && job.Status != ExtractJobProcessing
+		},
+		func(job *ExtractJob) time.Time { return job.createdAt },
+		extractJobTTL, maxKeptExtractJobs, time.Now(),
+	)
 	for _, id := range evicted {
 		if err := q.tasks.Delete(context.Background(), id); err != nil {
 			log.Printf("extract queue: delete swept job %d: %v", id, err)

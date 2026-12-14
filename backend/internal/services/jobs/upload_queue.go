@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"sort"
 	"sync"
 	"time"
 
@@ -112,7 +111,7 @@ type UploadJobStatus struct {
 // Незавершённые строки переживают рестарт и перевыставляются в очередь
 // при старте (см. recoverInterrupted).
 type UploadQueue struct {
-	mu sync.Mutex
+	*channelQueue[UploadJob, uint64]
 	// phashMu сериализует проверку похожести и решение duplicate:
 	// иначе два воркера видят друг друга и удаляют обе загрузки.
 	phashMu sync.Mutex
@@ -122,16 +121,10 @@ type UploadQueue struct {
 	// pHash-пути: первый создаёт, второй видит запись и уходит в тот же
 	// failDuplicateUpload. Ранняя проверка остаётся fast-path оптимизацией.
 	fileHashMu sync.Mutex
-	jobs       map[uint64]*UploadJob
-	queue      chan *UploadJob
-	limit      int
 	// enqueueMu сериализует постановки: без него параллельные Enqueue
 	// одного файла одновременно проходят проверку дедупа и плодят
 	// дубли (check-then-act на карте + БД).
 	enqueueMu sync.Mutex
-	ctx       context.Context
-	cancel    context.CancelFunc
-	wg        sync.WaitGroup
 	media     repository.MediaRepository
 	tasks     repository.UploadTaskRepository
 	thumbSvc  *library.ThumbnailService
@@ -149,32 +142,20 @@ func NewUploadQueue(
 	thumbSvc *library.ThumbnailService,
 	workers, limit int,
 ) *UploadQueue {
-	if workers < 0 {
-		workers = DefaultUploadQueueWorkers
-	}
-	if limit <= 0 {
-		limit = DefaultUploadQueueLimit
-	}
-	qctx, cancel := context.WithCancel(ctx)
 	q := &UploadQueue{
-		jobs:     make(map[uint64]*UploadJob),
-		queue:    make(chan *UploadJob, limit),
-		limit:    limit,
-		ctx:      qctx,
-		cancel:   cancel,
+		channelQueue: newChannelQueue[UploadJob, uint64](
+			ctx, "upload", workers, limit,
+			DefaultUploadQueueWorkers, DefaultUploadQueueLimit,
+		),
 		media:    mediaRepo,
 		tasks:    tasks,
 		thumbSvc: thumbSvc,
 		extract:  library.NewMetadataExtractor(),
 	}
-	for i := 0; i < workers; i++ {
-		q.wg.Add(1)
-		go q.worker()
-	}
+	q.startWorkers(q.workers, q.process, q.handlePanic)
 	// Фоновая очистка терминальных заданий: без неё карта jobs росла бы
 	// монотонно — Cancel чистит только отменённые, done/error копятся.
-	q.wg.Add(1)
-	go q.sweepLoop()
+	q.startSweepLoop(uploadSweepInterval, q.sweep)
 	q.recoverInterrupted()
 	return q
 }
@@ -232,25 +213,15 @@ func (q *UploadQueue) recoverInterrupted() {
 		return
 	}
 	log.Printf("upload queue: recovered %d interrupted job(s)", len(ids))
-	q.wg.Add(1)
-	go q.recoverQueue(ids)
-}
-
-func (q *UploadQueue) recoverQueue(ids []uint64) {
-	defer q.wg.Done()
+	jobs := make([]*UploadJob, 0, len(ids))
+	q.mu.Lock()
 	for _, id := range ids {
-		q.mu.Lock()
-		job, ok := q.jobs[id]
-		q.mu.Unlock()
-		if !ok {
-			continue
-		}
-		select {
-		case q.queue <- job:
-		case <-q.ctx.Done():
-			return
+		if job, ok := q.jobs[id]; ok {
+			jobs = append(jobs, job)
 		}
 	}
+	q.mu.Unlock()
+	q.requeueRecovered(jobs)
 }
 
 // saveStatus пишет переход в БД best-effort: недоступная БД ломает
@@ -375,18 +346,16 @@ func (q *UploadQueue) Enqueue(in UploadJobInput) (uint64, error) {
 	q.jobs[job.ID] = job
 	q.mu.Unlock()
 
-	select {
-	case q.queue <- job:
+	if q.tryPush(job) {
 		return job.ID, nil
-	default:
-		q.mu.Lock()
-		delete(q.jobs, job.ID)
-		q.mu.Unlock()
-		if err := q.tasks.Delete(context.Background(), job.ID); err != nil {
-			log.Printf("upload queue: delete overflowed job %d: %v", job.ID, err)
-		}
-		return 0, ErrUploadQueueFull
 	}
+	q.mu.Lock()
+	delete(q.jobs, job.ID)
+	q.mu.Unlock()
+	if err := q.tasks.Delete(context.Background(), job.ID); err != nil {
+		log.Printf("upload queue: delete overflowed job %d: %v", job.ID, err)
+	}
+	return 0, ErrUploadQueueFull
 }
 
 // Get возвращает копию статуса задания. ok=false — задания нет.
@@ -504,33 +473,14 @@ func snapshotJobLocked(job *UploadJob) jobResources {
 // Stop останавливает воркеров: отменяет контекст (прерывая текущие
 // операции) и ждёт завершения обработки текущих заданий.
 func (q *UploadQueue) Stop() {
-	q.cancel()
-	q.wg.Wait()
+	q.stop()
 }
 
-// worker обрабатывает задания из канала до остановки очереди.
-func (q *UploadQueue) worker() {
-	defer q.wg.Done()
-	for {
-		select {
-		case job := <-q.queue:
-			q.safeProcess(job)
-		case <-q.ctx.Done():
-			return
-		}
-	}
-}
-
-// safeProcess перехватывает панику воркера: паника не должна ронять
+// handlePanic перехватывает панику воркера: паника не должна ронять
 // процесс, а задание получает статус error.
-func (q *UploadQueue) safeProcess(job *UploadJob) {
-	defer func() {
-		if r := recover(); r != nil {
-			log.Printf("upload queue: worker panic for job %d: %v", job.ID, r)
-			q.fail(job, fmt.Errorf("worker panic: %v", r), "Failed to process file")
-		}
-	}()
-	q.process(job)
+func (q *UploadQueue) handlePanic(job *UploadJob, r any) {
+	log.Printf("upload queue: worker panic for job %d: %v", job.ID, r)
+	q.fail(job, fmt.Errorf("worker panic: %v", r), "Failed to process file")
 }
 
 // process выполняет цепочку обработки: hash → дубль-проверка → запись
@@ -878,7 +828,7 @@ func (q *UploadQueue) fail(job *UploadJob, err error, errMsg string) {
 	// пишем, иначе управляемый рестарт терял бы задание вопреки контракту
 	// recovery (поднимаются только queued/processing). Возвращаем в queued —
 	// следующий старт подхватит задание как после краха.
-	if q.ctx.Err() != nil {
+	if q.stopping() {
 		job.Status = UploadJobQueued
 		job.Error = ""
 		q.mu.Unlock()
@@ -897,67 +847,19 @@ func (q *UploadQueue) fail(job *UploadJob, err error, errMsg string) {
 	log.Printf("upload queue: job %d failed: %v", job.ID, err)
 }
 
-// sweepLoop периодически удаляет терминальные задания старше TTL и
-// следит за жёстким потолком размера карты.
-func (q *UploadQueue) sweepLoop() {
-	defer q.wg.Done()
-	ticker := time.NewTicker(uploadSweepInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ticker.C:
-			q.sweep()
-		case <-q.ctx.Done():
-			return
-		}
-	}
-}
-
 // sweep удаляет терминальные (done/error/duplicate) задания старше
-// uploadJobTTL. Активные (queued/processing) не трогаются независимо
-// от возраста. Если после этого карта всё ещё больше maxKeptJobs,
-// удаляются старейшие терминальные — карта не может расти бесконечно
-// даже при интенсивных загрузках. Выметенные строки удаляются и из БД.
+// uploadJobTTL и следит за жёстким потолком размера карты. Активные
+// (queued/processing) не трогаются независимо от возраста. Выметенные
+// строки удаляются и из БД.
 func (q *UploadQueue) sweep() {
-	type agedJob struct {
-		id        uint64
-		createdAt time.Time
-	}
-
-	var evicted []uint64
-	func() {
-		q.mu.Lock()
-		defer q.mu.Unlock()
-
-		now := time.Now()
-		for id, job := range q.jobs {
-			if job.Status == UploadJobQueued || job.Status == UploadJobProcessing {
-				continue
-			}
-			if now.Sub(job.createdAt) > uploadJobTTL {
-				delete(q.jobs, id)
-				evicted = append(evicted, id)
-			}
-		}
-
-		if len(q.jobs) <= maxKeptJobs {
-			return
-		}
-		var terminal []agedJob
-		for id, job := range q.jobs {
-			if job.Status != UploadJobQueued && job.Status != UploadJobProcessing {
-				terminal = append(terminal, agedJob{id: id, createdAt: job.createdAt})
-			}
-		}
-		sort.Slice(terminal, func(i, j int) bool {
-			return terminal[i].createdAt.Before(terminal[j].createdAt)
-		})
-		overflow := len(q.jobs) - maxKeptJobs
-		for i := 0; i < overflow && i < len(terminal); i++ {
-			delete(q.jobs, terminal[i].id)
-			evicted = append(evicted, terminal[i].id)
-		}
-	}()
+	evicted := sweepTerminalJobs(
+		&q.mu, q.jobs,
+		func(job *UploadJob) bool {
+			return job.Status != UploadJobQueued && job.Status != UploadJobProcessing
+		},
+		func(job *UploadJob) time.Time { return job.createdAt },
+		uploadJobTTL, maxKeptJobs, time.Now(),
+	)
 	if q.tasks == nil {
 		return
 	}
