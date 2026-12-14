@@ -12,6 +12,7 @@ import {
 	fetchCollectionItemsPage,
 	fetchCollectionStats,
 	fetchCollections,
+	fetchCollectionsPage,
 	type MediaType,
 	moveCollection,
 	removeFromCollection,
@@ -43,23 +44,29 @@ function collectionsQueryOptions() {
 	});
 }
 
-// Один и тот же список делят экшены добавления и ряды на главных; фильтр
-// по типу живёт в select, поэтому query-ключ остаётся общим с библиотекой.
-function typedCollectionsQueryOptions(type: AddableCollectionType) {
-	return queryOptions({
-		...collectionsQueryOptions(),
-		select: (collections: Collection[]) =>
-			collections.filter((collection) => collection.type === type),
-	});
-}
-
 export function useCollections() {
 	return useQuery(collectionsQueryOptions());
 }
 
-// Общий хук для sheet добавления: тип приходит из экрана (видео/аудио).
-export function useCollectionsByType(type: AddableCollectionType) {
-	return useQuery(typedCollectionsQueryOptions(type));
+// Постраничная версия для пикеров: фильтр по типу применяется к уже
+// загруженным страницам (сервер отдаёт все типы одним списком), поэтому
+// дозагрузка идёт по total последней страницы.
+export function useCollectionsByTypeInfinite(type: AddableCollectionType) {
+	return useInfiniteQuery({
+		queryKey: [...collectionsQueryKey, "infinite"],
+		queryFn: ({ pageParam }) => fetchCollectionsPage(undefined, pageParam),
+		initialPageParam: 0,
+		getNextPageParam: nextPageParam,
+		retry: false,
+		refetchOnWindowFocus: false,
+		select: (data) => ({
+			...data,
+			pages: data.pages.map((page) => ({
+				...page,
+				items: page.items.filter((collection) => collection.type === type),
+			})),
+		}),
+	});
 }
 
 export function collectionItemsQueryKey(collectionId: number) {

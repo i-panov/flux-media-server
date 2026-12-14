@@ -1,12 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Collection } from "@flux/shared";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
 	ActivityIndicator,
 	Alert,
+	FlatList,
 	Modal,
 	Pressable,
-	ScrollView,
 	StyleSheet,
 	Text,
 	View,
@@ -16,7 +16,7 @@ import {
 	type AddableCollectionType,
 	isAlreadyInCollection,
 	useAddMediaToCollection,
-	useCollectionsByType,
+	useCollectionsByTypeInfinite,
 } from "../api/collections";
 import { t, useLanguage } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
@@ -42,10 +42,19 @@ export function AddToCollectionSheet({
 	useLanguage();
 	const { colors, radii, spacing } = useTheme();
 	const insets = useSafeAreaInsets();
-	const collections = useCollectionsByType(type);
+	const collections = useCollectionsByTypeInfinite(type);
 	const add = useAddMediaToCollection();
 	const [createOpen, setCreateOpen] = useState(false);
-	const items = collections.data ?? [];
+	const items = collections.data?.pages.flatMap((page) => page.items) ?? [];
+	// Сервер отдаёт коллекции всех типов одной лентой. Если в загруженных
+	// страницах нужного типа ещё нет, догружаем, чтобы не показать пустой
+	// список при реально существующих коллекциях этого типа.
+	const { hasNextPage, isFetchingNextPage, fetchNextPage } = collections;
+	useEffect(() => {
+		if (visible && items.length === 0 && hasNextPage && !isFetchingNextPage) {
+			void fetchNextPage();
+		}
+	}, [visible, items.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
 	const choose = (collectionId: number) => {
 		add.mutate(
@@ -126,40 +135,14 @@ export function AddToCollectionSheet({
 							{t("collections.emptyForType")}
 						</Text>
 					) : (
-						<ScrollView
-							style={styles.list}
-							contentContainerStyle={{ gap: spacing.xs }}
-						>
-							{items.map((collection) => (
-								<Pressable
-									key={collection.id}
-									accessibilityRole="button"
-									accessibilityLabel={collection.name}
-									disabled={add.isPending}
-									onPress={() => choose(collection.id)}
-									testID={`add-to-collection-${collection.id}`}
-									style={({ pressed }) => [
-										styles.collectionRow,
-										{
-											backgroundColor: colors.surfaceMuted,
-											borderRadius: radii.sm,
-											paddingHorizontal: spacing.md,
-											paddingVertical: spacing.md,
-										},
-										(pressed || add.isPending) && styles.pressed,
-									]}
-								>
-									<Ionicons
-										name="folder-open-outline"
-										size={18}
-										color={colors.text}
-									/>
-									<Text style={[styles.collectionName, { color: colors.text }]}>
-										{collection.name}
-									</Text>
-								</Pressable>
-							))}
-						</ScrollView>
+						<CollectionChoices
+							items={items}
+							pending={add.isPending}
+							hasNextPage={hasNextPage}
+							isFetchingNextPage={isFetchingNextPage}
+							onLoadMore={() => void fetchNextPage()}
+							onChoose={choose}
+						/>
 					)}
 
 					<Pressable
@@ -212,6 +195,67 @@ export function AddToCollectionSheet({
 				/>
 			)}
 		</Modal>
+	);
+}
+
+function CollectionChoices({
+	items,
+	pending,
+	hasNextPage,
+	isFetchingNextPage,
+	onLoadMore,
+	onChoose,
+}: {
+	items: Collection[];
+	pending: boolean;
+	hasNextPage: boolean;
+	isFetchingNextPage: boolean;
+	onLoadMore: () => void;
+	onChoose: (collectionId: number) => void;
+}) {
+	const { colors, radii, spacing } = useTheme();
+	return (
+		<FlatList
+			data={items}
+			keyExtractor={(collection) => String(collection.id)}
+			style={styles.list}
+			contentContainerStyle={{ gap: spacing.xs }}
+			onEndReached={() => {
+				if (hasNextPage && !isFetchingNextPage) {
+					onLoadMore();
+				}
+			}}
+			onEndReachedThreshold={0.4}
+			ListFooterComponent={
+				isFetchingNextPage ? (
+					<ActivityIndicator color={colors.accent} />
+				) : undefined
+			}
+			renderItem={({ item: collection }) => (
+				<Pressable
+					accessibilityRole="button"
+					accessibilityLabel={collection.name}
+					disabled={pending}
+					onPress={() => onChoose(collection.id)}
+					testID={`add-to-collection-${collection.id}`}
+					style={({ pressed }) => [
+						styles.collectionRow,
+						{
+							backgroundColor: colors.surfaceMuted,
+							borderRadius: radii.sm,
+							paddingHorizontal: spacing.md,
+							paddingVertical: spacing.md,
+						},
+						(pressed || pending) && styles.pressed,
+					]}
+				>
+					<Ionicons name="folder-open-outline" size={18} color={colors.text} />
+					<Text style={[styles.collectionName, { color: colors.text }]}>
+						{collection.name}
+					</Text>
+				</Pressable>
+			)}
+		/>
 	);
 }
 

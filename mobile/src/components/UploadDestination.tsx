@@ -1,7 +1,18 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useFranchises, useWork, useWorks } from "../api/catalog";
+import {
+	ActivityIndicator,
+	FlatList,
+	Pressable,
+	StyleSheet,
+	Text,
+	View,
+} from "react-native";
+import {
+	useFranchisesInfinite,
+	useWork,
+	useWorksInfinite,
+} from "../api/catalog";
 import { t, useLanguage } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
 import type {
@@ -24,9 +35,9 @@ export function UploadDestination({
 	useLanguage();
 	const { colors, spacing } = useTheme();
 	const [picker, setPicker] = useState<Picker>(null);
-	const series = useWorks("series");
-	const filmSeries = useWorks("film_series");
-	const franchises = useFranchises();
+	const series = useWorksInfinite("series");
+	const filmSeries = useWorksInfinite("film_series");
+	const franchises = useFranchisesInfinite();
 	const work = useWork(value.workID ?? 0, value.workID !== null);
 	const labels = {
 		standalone: t("upload.destination.standalone"),
@@ -36,8 +47,12 @@ export function UploadDestination({
 		season: t("upload.destination.season"),
 	};
 
-	const works = value.kind === "series" ? series.data : filmSeries.data;
-	const selectedWork = (works ?? []).find((item) => item.id === value.workID);
+	const activeWorksQuery = value.kind === "series" ? series : filmSeries;
+	const works =
+		activeWorksQuery.data?.pages.flatMap((page) => page.items) ?? [];
+	const franchiseItems =
+		franchises.data?.pages.flatMap((page) => page.items) ?? [];
+	const selectedWork = works.find((item) => item.id === value.workID);
 	const season = (work.data?.seasons ?? []).find(
 		(item) => item.id === value.seasonID,
 	);
@@ -62,7 +77,7 @@ export function UploadDestination({
 
 	const rows =
 		picker === "work"
-			? (works ?? []).map((item) => ({
+			? works.map((item) => ({
 					id: item.id,
 					label: item.title,
 				}))
@@ -73,10 +88,36 @@ export function UploadDestination({
 							item.title ||
 							`${t("upload.destination.season")} ${item.season_number}`,
 					}))
-				: (franchises.data ?? []).map((item) => ({
+				: franchiseItems.map((item) => ({
 						id: item.id,
 						label: item.name,
 					}));
+	const pickerHasNextPage =
+		picker === "work"
+			? activeWorksQuery.hasNextPage
+			: picker === "franchise"
+				? franchises.hasNextPage
+				: false;
+	const pickerFetchingNextPage =
+		picker === "work"
+			? activeWorksQuery.isFetchingNextPage
+			: picker === "franchise"
+				? franchises.isFetchingNextPage
+				: false;
+	const loadMore = () => {
+		if (picker === "work") {
+			if (
+				activeWorksQuery.hasNextPage &&
+				!activeWorksQuery.isFetchingNextPage
+			) {
+				void activeWorksQuery.fetchNextPage();
+			}
+		} else if (picker === "franchise") {
+			if (franchises.hasNextPage && !franchises.isFetchingNextPage) {
+				void franchises.fetchNextPage();
+			}
+		}
+	};
 
 	return (
 		<View style={{ gap: spacing.sm }}>
@@ -90,8 +131,7 @@ export function UploadDestination({
 				workTitle={selectedWork?.title}
 				season={season}
 				franchiseName={
-					(franchises.data ?? []).find((item) => item.id === value.franchiseID)
-						?.name
+					franchiseItems.find((item) => item.id === value.franchiseID)?.name
 				}
 				onOpen={setPicker}
 			/>
@@ -99,6 +139,9 @@ export function UploadDestination({
 				<DestinationPicker
 					title={pickerTitle}
 					rows={rows}
+					hasNextPage={pickerHasNextPage}
+					isFetchingNextPage={pickerFetchingNextPage}
+					onLoadMore={loadMore}
 					onPick={(id) => {
 						if (picker === "work") {
 							onChange({ ...value, workID: id, seasonID: null });
@@ -235,11 +278,17 @@ function KindChips({
 function DestinationPicker({
 	title,
 	rows,
+	hasNextPage,
+	isFetchingNextPage,
+	onLoadMore,
 	onPick,
 	onClose,
 }: {
 	title: string;
 	rows: { id: number; label: string }[];
+	hasNextPage: boolean;
+	isFetchingNextPage: boolean;
+	onLoadMore: () => void;
 	onPick: (id: number) => void;
 	onClose: () => void;
 }) {
@@ -257,23 +306,37 @@ function DestinationPicker({
 					<Ionicons name="close" size={18} color={colors.textMuted} />
 				</Pressable>
 			</View>
-			<ScrollView style={{ maxHeight: 220 }}>
-				{rows.length === 0 && (
-					<Text style={{ color: colors.textMuted, padding: 8 }}>
+			<FlatList
+				data={rows}
+				keyExtractor={(row) => String(row.id)}
+				style={{ maxHeight: 220 }}
+				contentContainerStyle={rows.length === 0 ? { padding: 8 } : undefined}
+				ListEmptyComponent={
+					<Text style={{ color: colors.textMuted }}>
 						{t("search.noResults")}
 					</Text>
-				)}
-				{rows.map((row) => (
+				}
+				onEndReached={() => {
+					if (hasNextPage && !isFetchingNextPage) {
+						onLoadMore();
+					}
+				}}
+				onEndReachedThreshold={0.4}
+				ListFooterComponent={
+					isFetchingNextPage ? (
+						<ActivityIndicator color={colors.accent} style={{ padding: 8 }} />
+					) : undefined
+				}
+				renderItem={({ item: row }) => (
 					<Pressable
-						key={row.id}
 						testID={`upload-pick-${row.id}`}
 						onPress={() => onPick(row.id)}
 						style={styles.row}
 					>
 						<Text style={{ color: colors.text }}>{row.label}</Text>
 					</Pressable>
-				))}
-			</ScrollView>
+				)}
+			/>
 		</View>
 	);
 }
