@@ -99,19 +99,19 @@ export function MediaPicker({
 									}
 									style={{ cursor: "pointer" }}
 								>
-									{media.thumbnail_url === "" ? (
-										<div className="grid aspect-video w-full place-items-center rounded bg-[var(--mantine-color-default-hover)]">
-											<Text size="xs" c="dimmed">
-												{t("common.emptyFallback")}
-											</Text>
-										</div>
-									) : (
+									{media.has_thumbnail ? (
 										<img
 											src={media.thumbnail_url}
 											alt=""
 											loading="lazy"
 											className="aspect-video w-full rounded object-cover"
 										/>
+									) : (
+										<div className="grid aspect-video w-full place-items-center rounded bg-[var(--mantine-color-default-hover)]">
+											<Text size="xs" c="dimmed">
+												{t("common.emptyFallback")}
+											</Text>
+										</div>
 									)}
 									<Text size="sm" fw={600} lineClamp={2} mt={4}>
 										{media.title || `#${media.id}`}

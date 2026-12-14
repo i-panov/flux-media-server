@@ -24,6 +24,10 @@ func NewThumbnailService(thumbnailsDir string) *ThumbnailService {
 	return &ThumbnailService{thumbnailsDir: thumbnailsDir}
 }
 
+// ThumbnailsDir возвращает каталог превью/обложек (нужен хендлерам для
+// дешёвого признака наличия файла).
+func (s *ThumbnailService) ThumbnailsDir() string { return s.thumbnailsDir }
+
 // Generate creates a thumbnail for the given media file.
 // For video: extracts a frame using ffmpeg.
 // For audio: does nothing — the frontend shows a programmatic placeholder.

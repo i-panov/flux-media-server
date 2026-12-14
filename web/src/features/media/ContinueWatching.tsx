@@ -29,7 +29,7 @@ function ContinueCard({ entry }: { entry: ContinueEntry }) {
 	);
 	// Превью — кадр видео. Плейсхолдер при пустом URL и окончательно
 	// битой картинке выглядит одинаково.
-	const hasPreview = media.thumbnail_url !== "" && !reload.failed;
+	const hasPreview = media.has_thumbnail && !reload.failed;
 	// Длительность прогресса точнее карточки: она пишется плеером.
 	const total = entry.duration > 0 ? entry.duration : media.duration;
 	const percent = total > 0 ? Math.min(100, (entry.position / total) * 100) : 0;

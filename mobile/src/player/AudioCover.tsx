@@ -24,7 +24,7 @@ export function AudioCover({
 	useLanguage();
 	const { colors, radii } = useTheme();
 	// У аудио нет thumbnail: единственный источник обложки — cover_url.
-	const path = media.cover_url === "" ? null : coverPath(media.id);
+	const path = media.has_cover ? coverPath(media.id) : null;
 	const [loaded, setLoaded] = useState<{
 		path: string;
 		source: Awaited<ReturnType<typeof authSource>>;

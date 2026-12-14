@@ -105,7 +105,13 @@ export function ClipDialog({
 							mediaRef.current = node;
 						}}
 						src={`/api/media/${media.id}/stream`}
-						poster={media.cover_url || media.thumbnail_url || undefined}
+						poster={
+							media.has_cover
+								? media.cover_url
+								: media.has_thumbnail
+									? media.thumbnail_url
+									: undefined
+						}
 						controls
 						onTimeUpdate={onTimeUpdate}
 						className="aspect-video w-full rounded bg-black"

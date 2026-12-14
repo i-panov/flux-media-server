@@ -20,7 +20,7 @@ export function VideoPoster({
 	const { colors } = useTheme();
 	// Cover есть не у всех видео, а файл cover мог быть удалён отдельно:
 	// при ошибке загрузки откатываемся на thumbnail.
-	const thumbnail = media.thumbnail_url === "" ? null : thumbPath(media.id);
+	const thumbnail = media.has_thumbnail ? thumbPath(media.id) : null;
 	const cover =
 		coverVersion === 0
 			? coverPath(media.id)

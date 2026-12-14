@@ -67,6 +67,12 @@ type Media struct {
 	ViewCount    uint64 `json:"view_count"`
 	ThumbnailURL string `json:"thumbnail_url"`
 	CoverURL     string `json:"cover_url"`
+	// HasThumbnail/HasCover — признаки наличия превью/обложки на диске.
+	// Заполняются хендлером (stat по папкам), не хранятся в БД. Клиенты
+	// проверяют их вместо thumbnail_url/cover_url: те хранят путь ФС
+	// (или пустую строку) и не годятся как признак наличия файла.
+	HasThumbnail bool `gorm:"-" json:"has_thumbnail"`
+	HasCover     bool `gorm:"-" json:"has_cover"`
 	// CoverAttempted — встроенную обложку уже пытались извлечь.
 	CoverAttempted bool `gorm:"not null;default:false" json:"-"`
 	// SourceURL — ссылка на источник (например, страница YouTube).

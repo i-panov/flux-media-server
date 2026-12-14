@@ -73,7 +73,7 @@ export function AudioTrackRow({
 		undefined,
 		{ secondary: true },
 	);
-	const hasCover = media.cover_url !== "" && !reload.failed;
+	const hasCover = media.has_cover && !reload.failed;
 	const artists = media.artists.map((artist) => artist.name).join(", ");
 
 	const stop = (event: { stopPropagation: () => void }) => {

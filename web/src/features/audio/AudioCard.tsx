@@ -21,7 +21,7 @@ export function AudioCard({ media }: { media: Media }) {
 		clickFirstLink,
 	);
 	// Обложки может не быть (mp3 без тегов): сразу плейсхолдер, без <img src="">.
-	const hasCover = media.cover_url !== "" && !reload.failed;
+	const hasCover = media.has_cover && !reload.failed;
 	const artists = media.artists.map((artist) => artist.name).join(", ");
 	return (
 		<div

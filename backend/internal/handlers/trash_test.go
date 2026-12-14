@@ -40,7 +40,7 @@ func setupTrashTestApp(t *testing.T) (*fiber.App, string, *gorm.DB) {
 		services.NewThumbnailService(t.TempDir()),
 		repository.NewSubtitleRepository(db),
 	)
-	mediaHandler := NewMediaHandler(mediaRepo, &fakeStreamer{allowedPaths: []string{libraryPath}}, services.NewThumbnailService(t.TempDir()))
+	mediaHandler := NewMediaHandler(mediaRepo, &fakeStreamer{allowedPaths: []string{libraryPath}}, services.NewThumbnailService(t.TempDir()), t.TempDir())
 	colHandler := NewCollectionHandler(colRepo, repository.NewCollectionItemRepository(db), mediaRepo)
 
 	app := fiber.New()

@@ -24,7 +24,7 @@ export function MemeCard({ media }: { media: Media }) {
 		clickFirstLink,
 	);
 	// Нет превью — показываем заглушку, а не дёргаем оригинал/thumb.
-	const src = media.thumbnail_url;
+	const src = media.has_thumbnail ? media.thumbnail_url : "";
 	return (
 		<div
 			ref={tvRef}

@@ -44,9 +44,8 @@ function RowCard({
 	// Cover есть не у всех записей: миниатюра — дешёвый fallback, а
 	// битую картинку MediaCard заменит заглушкой. Обложка меняется по тому
 	// же URL, поэтому кеш для неё отключён.
-	const hasCover = item.media.cover_url !== "";
-	const hasThumb =
-		item.media.type !== "audio" && item.media.thumbnail_url !== "";
+	const hasCover = item.media.has_cover;
+	const hasThumb = item.media.type !== "audio" && item.media.has_thumbnail;
 	const path = hasCover
 		? coverPath(item.media.id)
 		: hasThumb

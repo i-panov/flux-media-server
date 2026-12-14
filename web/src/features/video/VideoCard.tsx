@@ -78,7 +78,11 @@ export function VideoCard({
 	);
 	// Пустой URL (превью ещё не сгенерировано) и окончательно битая
 	// картинка: вместо <img src=""> — плейсхолдер без лишних запросов.
-	const imageURL = media.cover_url || media.thumbnail_url;
+	const imageURL = media.has_cover
+		? media.cover_url
+		: media.has_thumbnail
+			? media.thumbnail_url
+			: "";
 	const hasThumb = imageURL !== "" && !reload.failed;
 	if (selectable) {
 		return (

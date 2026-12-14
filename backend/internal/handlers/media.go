@@ -23,13 +23,15 @@ type MediaHandler struct {
 	mediaRepo repository.MediaRepository
 	streamer  services.StreamerInterface
 	thumbSvc  *services.ThumbnailService
+	coverDir  string
 }
 
-func NewMediaHandler(mediaRepo repository.MediaRepository, streamer services.StreamerInterface, thumbSvc *services.ThumbnailService) *MediaHandler {
+func NewMediaHandler(mediaRepo repository.MediaRepository, streamer services.StreamerInterface, thumbSvc *services.ThumbnailService, coverDir string) *MediaHandler {
 	return &MediaHandler{
 		mediaRepo: mediaRepo,
 		streamer:  streamer,
 		thumbSvc:  thumbSvc,
+		coverDir:  coverDir,
 	}
 }
 
@@ -112,6 +114,15 @@ func (h *MediaHandler) List(c *fiber.Ctx) error {
 		media = []models.Media{}
 	}
 
+	// Признаки наличия превью/обложки — дешёвый stat по папкам, один раз
+	// на весь запрос, как artistCoverIndex. Клиенты проверяют их вместо
+	// thumbnail_url/cover_url (те хранят путь ФС или пустую строку).
+	thumbIndex, coverIndex := h.mediaPreviewIndex(media)
+	for i := range media {
+		media[i].HasThumbnail = thumbIndex[media[i].ID]
+		media[i].HasCover = coverIndex[media[i].ID]
+	}
+
 	return response.Paginated(c, media, total, limit, offset)
 }
 
@@ -126,6 +137,10 @@ func (h *MediaHandler) Get(c *fiber.Ctx) error {
 	if err != nil {
 		return repoError(c, err, "Media not found", "Failed to fetch media")
 	}
+
+	thumbIndex, coverIndex := h.mediaPreviewIndex([]models.Media{*media})
+	media.HasThumbnail = thumbIndex[media.ID]
+	media.HasCover = coverIndex[media.ID]
 
 	return response.OK(c, media)
 }
@@ -298,4 +313,45 @@ func (h *MediaHandler) Bulk(c *fiber.Ctx) error {
 		media = []models.Media{}
 	}
 	return response.OK(c, fiber.Map{"items": media})
+}
+
+// mediaPreviewIndex за один проход по папкам превью и обложек строит
+// множества ID, у которых есть файл. Аналог artistCoverIndex — один readdir
+// на запрос вместо stat на каждый элемент.
+func (h *MediaHandler) mediaPreviewIndex(media []models.Media) (map[uint]bool, map[uint]bool) {
+	thumbIndex := make(map[uint]bool, len(media))
+	coverIndex := make(map[uint]bool, len(media))
+	if h.thumbSvc == nil {
+		return thumbIndex, coverIndex
+	}
+	// Превью: <id>.jpg
+	if matches, err := filepath.Glob(filepath.Join(h.thumbSvc.ThumbnailsDir(), "*.jpg")); err == nil {
+		for _, m := range matches {
+			if id, ok := parseMediaIDFromFilename(filepath.Base(m), ".jpg"); ok {
+				thumbIndex[id] = true
+			}
+		}
+	}
+	// Обложки: <id>_cover.{jpg,png,webp,gif}
+	for _, ext := range []string{".jpg", ".png", ".webp", ".gif"} {
+		if matches, err := filepath.Glob(filepath.Join(h.thumbSvc.ThumbnailsDir(), "*_cover"+ext)); err == nil {
+			for _, m := range matches {
+				base := strings.TrimSuffix(filepath.Base(m), ext)
+				idStr := strings.TrimSuffix(base, "_cover")
+				if id, err := strconv.ParseUint(idStr, 10, 32); err == nil && id > 0 {
+					coverIndex[uint(id)] = true
+				}
+			}
+		}
+	}
+	return thumbIndex, coverIndex
+}
+
+func parseMediaIDFromFilename(name, ext string) (uint, bool) {
+	idStr := strings.TrimSuffix(name, ext)
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil || id == 0 {
+		return 0, false
+	}
+	return uint(id), true
 }

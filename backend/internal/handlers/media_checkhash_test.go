@@ -25,7 +25,7 @@ func TestMediaHandler_CheckHashUnknownIsNotDuplicate(t *testing.T) {
 	require.NoError(t, repository.AutoMigrate(db))
 
 	mediaRepo := repository.NewMediaRepository(db)
-	handler := NewMediaHandler(mediaRepo, &fakeStreamer{}, nil)
+	handler := NewMediaHandler(mediaRepo, &fakeStreamer{}, nil, t.TempDir())
 	app := fiber.New()
 	app.Post("/api/media/check-hash", handler.CheckHash)
 

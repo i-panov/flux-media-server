@@ -50,6 +50,8 @@ export const mediaSchema = z.object({
 	file_size: z.number(),
 	thumbnail_url: z.string(),
 	cover_url: z.string(),
+	has_thumbnail: z.boolean().optional(),
+	has_cover: z.boolean().optional(),
 	view_count: z.number(),
 	created_at: z.string(),
 	// Ссылка на источник: старые ответы и вложенные медиа (очередь,

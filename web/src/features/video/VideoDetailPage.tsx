@@ -205,7 +205,11 @@ export function VideoDetailPage() {
 	}
 
 	const item = media.data;
-	const posterURL = item.cover_url || item.thumbnail_url;
+	const posterURL = item.has_cover
+		? item.cover_url
+		: item.has_thumbnail
+			? item.thumbnail_url
+			: "";
 
 	return (
 		<Stack
