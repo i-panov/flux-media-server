@@ -149,12 +149,16 @@ async function stubCatalog(page: Page, delayMs = 0) {
 			}),
 		}),
 	);
-	await page.route("**/api/franchises", (route) =>
-		route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({ data: [franchise] }),
-		}),
+	// Список франшиз запрашивается с пагинацией (?offset=…), поэтому
+	// фильтруем по pathname, а не по полному URL.
+	await page.route(
+		(url) => url.pathname === "/api/franchises",
+		(route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({ data: [franchise] }),
+			}),
 	);
 	await page.route("**/api/franchises/3", (route) =>
 		route.fulfill({

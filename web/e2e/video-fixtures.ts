@@ -26,8 +26,8 @@ export function videoItem(id: number, title: string) {
 		width: 1920,
 		height: 1080,
 		file_size: 100,
-		thumbnail_url: `/api/media/${id}/thumb`,
-		cover_url: "",
+		has_thumbnail: true,
+		has_cover: false,
 		view_count: 3,
 		created_at: "2026-01-01T00:00:00Z",
 	};

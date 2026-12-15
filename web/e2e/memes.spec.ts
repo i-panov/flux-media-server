@@ -33,8 +33,8 @@ function imageItem(id: number, title: string) {
 		width: 800,
 		height: 600,
 		file_size: 1234,
-		thumbnail_url: `/api/media/${id}/thumb`,
-		cover_url: "",
+		has_thumbnail: true,
+		has_cover: false,
 		view_count: 1,
 		created_at: "2026-01-01T00:00:00Z",
 	};
