@@ -1,3 +1,4 @@
+import { getApiConfig } from "@flux/shared";
 import { Redirect, router } from "expo-router";
 import { type ReactNode, useEffect } from "react";
 import {
@@ -18,6 +19,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
 	const { colors, spacing } = useTheme();
 	const configured = isServerConfigured();
 	const session = useSession(configured);
+	const failureMessage =
+		session.error instanceof Error && session.error.message.trim() !== ""
+			? session.error.message.trim()
+			: null;
+	const serverUrl = getApiConfig().baseUrl;
 	// Вернулись в приложение (в т.ч. после установки обновления) — сами
 	// повторяем запрос сессии, если она сейчас в ошибке: экран «Ошибка»
 	// не должен требовать ручного «Повторить».
@@ -76,6 +82,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
 				testID="auth-entry"
 			>
 				<Text style={{ color: colors.text }}>{t("common.error")}</Text>
+				{failureMessage !== null && (
+					<Text selectable testID="auth-error-detail" style={styles.detail}>
+						{failureMessage}
+					</Text>
+				)}
+				<Text
+					selectable
+					testID="auth-server-url"
+					style={[styles.detail, { color: colors.textMuted }]}
+				>
+					{serverUrl}
+				</Text>
 				<Pressable
 					testID="auth-retry"
 					accessibilityRole="button"
@@ -142,4 +160,10 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 	},
 	link: { fontWeight: "600" },
+	detail: {
+		color: "#8a8a8a",
+		fontSize: 12,
+		textAlign: "center",
+		paddingHorizontal: 24,
+	},
 });

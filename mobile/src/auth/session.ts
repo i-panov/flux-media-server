@@ -55,7 +55,26 @@ function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
 	});
 }
 
+// Без сохранённых токенов сессии заведомо нет: не ходим на /auth/me и не
+// показываем 5-секундный спиннер с экраном ошибки, если сервер временно
+// недоступен. Пользователь сразу увидит штатный экран входа.
+async function hasStoredTokens(): Promise<boolean> {
+	try {
+		const [access, refresh] = await Promise.all([
+			secureStore.get(ACCESS_TOKEN_KEY),
+			secureStore.get(REFRESH_TOKEN_KEY),
+		]);
+		return access !== null || refresh !== null;
+	} catch {
+		// Хранилище недоступно: пусть сетевой путь решит судьбу сессии.
+		return true;
+	}
+}
+
 async function fetchSession(signal: AbortSignal): Promise<AuthUser | null> {
+	if (!(await hasStoredTokens())) {
+		return null;
+	}
 	const generation = currentSessionGeneration();
 	for (let attempt = 0; ; attempt += 1) {
 		try {

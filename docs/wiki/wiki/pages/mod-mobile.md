@@ -12,7 +12,7 @@ updated: 2026-12-10
 
 ## Description
 
-Mobile — Expo-приложение на expo-router с паритетом основных функций web: OTP-вход, видео (поиск и сортировка, детали, плеер, resume, скорость, fullscreen, PiP), аудио (поиск и сортировка, очередь, shuffle/repeat, фон и lock screen, lyrics, артисты), библиотека (continue watching, избранное, коллекции с bulk, корзина), загрузка и метаданные, offline-скачивание и экспорт, тема и локали ru/en.[^1] Текущий релиз — 0.1.53.[^2]
+Mobile — Expo-приложение на expo-router с паритетом основных функций web: OTP-вход, видео (поиск и сортировка, детали, плеер, resume, скорость, fullscreen, PiP), аудио (поиск и сортировка, очередь, shuffle/repeat, фон и lock screen, lyrics, артисты), библиотека (continue watching, избранное, коллекции с bulk, корзина), загрузка и метаданные, offline-скачивание и экспорт, тема и локали ru/en.[^1] Текущий релиз — 0.1.56 (versionCode 74).[^2]
 
 Маршруты описаны в `app/`: табы `(tabs)/{video,audio,memes,settings}`, плюс `index`, `login`, `server`, `video/[id]`, `audio/[id]`, `player`, `artists/{index,[id]}`, `collections/[id]`, `upload`, `trash`, `downloads`, `activate`, `devices`, `media/[id]/edit`.[^3] Доменная логика разложена по `src/`: `auth/` (сессия, logout, `SessionResetProvider`, `AuthGate`), `api/` (shared `CoreFetcher` + query-хуки), `media/` (`authSource`/`imageSource`, `useAuthImageSource`), `player/` (`AudioProvider`, `AudioBar`, `VideoPlayer`, очередь, прогресс, offline-source), `downloads/` (`DownloadProvider`, индекс, лимит кеша, экспорт), `collections/`, `artists/`, `upload/`, `lyrics/`, `theme/`, `i18n/`, `components/`.[^4]
 
@@ -37,7 +37,7 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 - **Массовая разметка тегами** через мультивыбор в видео-вкладке и `/tags/bulk`.[^13]
 - **Перед скачиванием** выполняется авторизованный запрос, поэтому истёкший access-токен обновляется обычным refresh-путём.[^14]
 - **Поколение сессии** увеличивается при выходе, смене сервера и входе — см. [[dec-session-epoch](pages/dec-session-epoch.md)].[^15]
-- **`AuthGate` различает `undefined` и `null`** и показывает «Повторить» при сетевой ошибке, а 401 от старого `/auth/me` при смене поколения больше не даёт экран ошибки.[^16]
+- **`AuthGate` различает `undefined` и `null`** и показывает «Повторить» при сетевой ошибке, а 401 от старого `/auth/me` при смене поколения больше не даёт экран ошибки.[^16] Без сохранённых access/refresh-токенов сессия сразу `null` без запроса `/auth/me` (не ждёт 5 с ретраев и не показывает ошибку недоступного сервера на холодном старте — сразу штатный вход); на экране ошибки показываются текст ошибки и текущий baseUrl (Verified 2026-12-16 по `mobile/src/auth/session.ts`, `mobile/src/components/AuthGate.tsx`).
 
 - **Подтверждение чужого входа:** `/activate` принимает код из deep link или вручную, в настройках есть «Активные устройства» с отзывом; на TV deep link подтверждения скрыт, потому что профиль read-only.[^17] Детали — [[flow-device-code-auth](pages/flow-device-code-auth.md)].
 
