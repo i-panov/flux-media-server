@@ -75,11 +75,11 @@ describe("configureApi", () => {
 describe("createTokenTransport.refresh", () => {
 	it("успех сохраняет пару токенов в хранилище", async () => {
 		const store = memoryStore({ [REFRESH_TOKEN_KEY]: "old-refresh" });
-		const fetchMock = vi
-			.fn()
-			.mockResolvedValue(
-				jsonResponse({ token: "new-access", refresh_token: "new-refresh" }),
-			);
+		const fetchMock = vi.fn().mockResolvedValue(
+			jsonResponse({
+				data: { token: "new-access", refresh_token: "new-refresh" },
+			}),
+		);
 		vi.stubGlobal("fetch", fetchMock);
 		const transport = createTokenTransport(store);
 
@@ -92,6 +92,24 @@ describe("createTokenTransport.refresh", () => {
 				body: JSON.stringify({ refresh_token: "old-refresh" }),
 			}),
 		);
+		await expect(store.get(ACCESS_TOKEN_KEY)).resolves.toBe("new-access");
+		await expect(store.get(REFRESH_TOKEN_KEY)).resolves.toBe("new-refresh");
+	});
+
+	it("принимает старый голый ответ refresh без конверта", async () => {
+		const store = memoryStore({ [REFRESH_TOKEN_KEY]: "old-refresh" });
+		vi.stubGlobal(
+			"fetch",
+			vi
+				.fn()
+				.mockResolvedValue(
+					jsonResponse({ token: "new-access", refresh_token: "new-refresh" }),
+				),
+		);
+		const transport = createTokenTransport(store);
+
+		await transport.refresh("https://example.com/api");
+
 		await expect(store.get(ACCESS_TOKEN_KEY)).resolves.toBe("new-access");
 		await expect(store.get(REFRESH_TOKEN_KEY)).resolves.toBe("new-refresh");
 	});
@@ -165,6 +183,7 @@ describe("createTokenTransport.refresh", () => {
 		["пустое тело", new Response("", { status: 200 })],
 		["null", jsonResponse(null)],
 		["без полей", jsonResponse({})],
+		["пустой конверт", jsonResponse({ data: {} })],
 		["пустые строки", jsonResponse({ token: "", refresh_token: "" })],
 	])("кривое тело %s даёт malformed-ошибку", async (_, response) => {
 		const store = memoryStore({

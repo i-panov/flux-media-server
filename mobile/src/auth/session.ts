@@ -4,6 +4,7 @@ import {
 	type AuthUser,
 	fetchMe,
 	REFRESH_TOKEN_KEY,
+	RefreshError,
 } from "@flux/shared";
 import {
 	type QueryClient,
@@ -116,6 +117,15 @@ async function handleSessionError(
 			// Хранилище недоступно — сессия всё равно null в памяти.
 		}
 		return false;
+	}
+	// 429 на refresh и битый/чужой ответ refresh: повторять бессмысленно и
+	// вредно — каждый повтор снова жжёт refresh-лимитер. Пусть пользователь
+	// повторит вручную после паузы.
+	if (
+		error instanceof RefreshError &&
+		(error.status === 429 || error.status === 0)
+	) {
+		throw error;
 	}
 	// Сеть/5xx: повторяем с паузой, прежде чем показать экран ошибки.
 	if (signal.aborted || attempt >= SESSION_RETRY_DELAYS_MS.length) {

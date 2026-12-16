@@ -111,7 +111,14 @@ export function createTokenTransport(
 			if (typeof body !== "object" || body === null) {
 				throw new RefreshError(0, MALFORMED_RESPONSE_MESSAGE);
 			}
-			const { token, refresh_token: nextRefresh } = body as {
+			// API отдаёт успешные JSON в конверте {data: ...}; старый голый
+			// ответ тоже принимаем, чтобы не ломать несовместимые версии.
+			const envelope = body as { data?: unknown };
+			const payload =
+				typeof envelope.data === "object" && envelope.data !== null
+					? envelope.data
+					: body;
+			const { token, refresh_token: nextRefresh } = payload as {
 				token?: unknown;
 				refresh_token?: unknown;
 			};

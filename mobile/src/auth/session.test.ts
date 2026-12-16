@@ -15,10 +15,18 @@ vi.mock("@flux/shared", () => {
 			this.status = status;
 		}
 	}
+	class RefreshError extends Error {
+		status: number;
+		constructor(status: number, message: string) {
+			super(message);
+			this.status = status;
+		}
+	}
 	return {
 		ACCESS_TOKEN_KEY: "access",
 		REFRESH_TOKEN_KEY: "refresh",
 		ApiError,
+		RefreshError,
 		fetchMe: mocks.fetchMe,
 	};
 });
@@ -71,5 +79,18 @@ describe("fetchSession", () => {
 		).resolves.toBeNull();
 		expect(mocks.del).toHaveBeenCalledWith("access");
 		expect(mocks.del).toHaveBeenCalledWith("refresh");
+	});
+
+	it("429 на refresh не повторяет запросы пачкой", async () => {
+		mocks.get.mockResolvedValue("token");
+		const { RefreshError } = await import("@flux/shared");
+		mocks.fetchMe.mockRejectedValue(
+			new RefreshError(429, "Token refresh failed: 429"),
+		);
+
+		await expect(
+			queryFn({ signal: new AbortController().signal }),
+		).rejects.toThrow("Token refresh failed: 429");
+		expect(mocks.fetchMe).toHaveBeenCalledTimes(1);
 	});
 });

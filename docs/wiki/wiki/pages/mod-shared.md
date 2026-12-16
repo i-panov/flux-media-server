@@ -5,7 +5,7 @@ summary: packages/shared: apiFetch, apiFetchText и ApiError, auth-контра�
 tags: [module, shared, typescript, contracts, transport]
 sources: [src-agents, src-fixes-2026-11-25]
 created: 2026-11-30
-updated: 2026-12-10
+updated: 2026-12-16
 ---
 
 # mod-shared — платформенно-нейтральный пакет
@@ -23,8 +23,9 @@ updated: 2026-12-10
 - **Никаких React/DOM/RN-импортов** — иначе пакет перестанет быть платформенно-нейтральным.[^5]
 - **Контракты не дублируются в клиентах** — mobile обязан использовать shared-`apiFetch`/`CoreFetcher`, а не собственные fetch-обёртки.[^8]
 - **Версионирование:** `0.x.y`, patch на совместимые изменения, minor на ломающие транспорт или модели; при бампе нужно обновить зависимости web/mobile и `package-lock.json`.[^9]
+- **Refresh-транспорт читает конверт `{data: {token, refresh_token}}`** (и поддерживает старый голый ответ): backend отдаёт успешные JSON через `response.OK`, поэтому парсер `createTokenTransport.refresh` без разворота давал `Token refresh failed: malformed response` (Verified 2026-12-16 по `packages/shared/src/api/transport.ts`). В мобильной сессии `RefreshError` 429/0 не повторяется пачкой — иначе повторы выжигали refresh-лимитер.
 
-> Verified ~2026-11: `packages/shared/package.json` → `0.1.17`; сборка и тесты пакета — `npm run typecheck|lint|test -w @flux/shared`.
+> Verified 2026-12-16: `packages/shared/package.json` → `0.2.1`; сборка и тесты пакета — `npm run typecheck|lint|test -w @flux/shared`.
 
 ## Расширение контрактов
 
