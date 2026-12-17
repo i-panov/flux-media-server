@@ -23,9 +23,7 @@ function isCoverTypeMessage(message: string): boolean {
 }
 
 export type CoverErrorKey =
-	| "cover.tooLarge"
-	| "cover.invalidType"
-	| "cover.uploadError";
+	"cover.tooLarge" | "cover.invalidType" | "cover.uploadError";
 
 export function coverErrorKey(error: unknown): CoverErrorKey {
 	if (error instanceof ApiError) {

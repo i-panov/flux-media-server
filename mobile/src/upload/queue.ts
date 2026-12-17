@@ -7,12 +7,7 @@
 export const MAX_PARALLEL_UPLOADS = 2;
 
 export type UploadItemStatus =
-	| "queued"
-	| "uploading"
-	| "processing"
-	| "done"
-	| "error"
-	| "cancelled";
+	"queued" | "uploading" | "processing" | "done" | "error" | "cancelled";
 
 export interface UploadSemaphore {
 	/** Сколько слотов занято прямо сейчас. */

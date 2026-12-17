@@ -4,11 +4,7 @@ import { useTheme } from "../theme/ThemeProvider";
 import { tvFocusStyle } from "../tv/focus";
 
 export type VideoTab =
-	| "videos"
-	| "films"
-	| "series"
-	| "film_series"
-	| "franchises";
+	"videos" | "films" | "series" | "film_series" | "franchises";
 
 const TABS: VideoTab[] = [
 	"videos",

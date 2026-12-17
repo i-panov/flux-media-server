@@ -4,11 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useTVFocusable } from "../tv/tvFocus";
 
 export type VideoTab =
-	| "films"
-	| "videos"
-	| "series"
-	| "film_series"
-	| "franchises";
+	"films" | "videos" | "series" | "film_series" | "franchises";
 
 function VideoTabButton({
 	focusKey,

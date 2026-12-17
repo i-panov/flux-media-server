@@ -7,11 +7,7 @@ export const DOWNLOAD_DIRECTORY_NAME = "downloads";
 export const DOWNLOAD_TIMEOUT_MS = 60 * 60 * 1000;
 
 export type DownloadFailure =
-	| "network"
-	| "status"
-	| "size"
-	| "storage"
-	| "timeout";
+	"network" | "status" | "size" | "storage" | "timeout";
 
 export interface DownloadEntry {
 	readonly mediaId: number;

@@ -313,11 +313,7 @@ export class UploadTimeoutError extends Error {
 }
 
 export type UploadFailureKind =
-	| "timeout"
-	| "tooLarge"
-	| "rateLimited"
-	| "network"
-	| "failed";
+	"timeout" | "tooLarge" | "rateLimited" | "network" | "failed";
 
 // Единая классификация ошибок загрузки: хук переводит kind в локализованный
 // текст, не разбирая английские сообщения backend по строке.
