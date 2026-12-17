@@ -20,7 +20,7 @@ describe("signStreams", () => {
 					items: [
 						{
 							media_id: 7,
-							url: "/api/stream/7?exp=1&sig=s",
+							url: "/api/stream/7",
 							expires_at: 100,
 						},
 					],
@@ -39,7 +39,7 @@ describe("signStreams", () => {
 			}),
 		);
 		expect(result).toEqual({
-			7: { url: "/api/stream/7?exp=1&sig=s", expiresAt: 100 },
+			7: { url: "/api/stream/7", expiresAt: 100 },
 		});
 	});
 
