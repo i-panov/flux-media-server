@@ -1,8 +1,5 @@
 export type ExtractFailureKind =
-	| "conflict"
-	| "unavailable"
-	| "rateLimited"
-	| "failed";
+	"conflict" | "unavailable" | "rateLimited" | "failed";
 
 export interface ExtractFailure {
 	readonly kind: ExtractFailureKind;

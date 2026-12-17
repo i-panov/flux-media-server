@@ -1,8 +1,5 @@
 export type UploadDestinationKind =
-	| "standalone"
-	| "series"
-	| "film_series"
-	| "franchise";
+	"standalone" | "series" | "film_series" | "franchise";
 
 export interface UploadDestinationValue {
 	kind: UploadDestinationKind;
