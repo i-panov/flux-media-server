@@ -21,15 +21,25 @@ cd backend && docker compose up -d       # прод-путь, host :${HOST_PORT:
 Локальный Go: `export PATH=/usr/local/go/bin:$PATH GOTOOLCHAIN=local` —
 иначе `go` пытается скачать toolchain и падает без сети.
 
-## 2. Состояние на 2026-12-14
+## 2. Состояние на 2026-12-17
 
 - Ветка `master`; изменения этого цикла (каркас очередей, goose-миграции,
   пикеры mobile) закоммичены и запушены.
-- Версии: backend **1.0.47**, web **0.1.56**, mobile **0.1.58**
-  (versionCode 76), shared **0.2.2**.
-- Гейты зелёные: backend 13 пакетов, shared 183 теста, web 252 теста
-  (`lint` без ошибок и предупреждений, `knip` чист), mobile 383 теста,
+- Версии: backend **1.0.47**, web **0.1.56**, mobile **0.1.59**
+  (versionCode 77), shared **0.2.2**.
+- Гейты зелёные: backend 13 пакетов, shared 187 тестов, web 252 теста
+  (`lint` без ошибок и предупреждений, `knip` чист), mobile 393 теста,
   `golangci-lint` 0 issues, `gofmt`/`go vet` чисто.
+- Signed stream URL (backend 1.0.47, mobile 0.1.59): нативный
+  `AudioPlaylist` получает короткоживущие HMAC-URL `/api/stream/{id}`
+  вместо Bearer-заголовков; JS держит окно `[prev?, current, next1, next2]`,
+  подписанные URL в кэше с запасом по TTL, offline — локальные `file://`.
+  `SignedStream` проверяет существование пользователя `uid`, поэтому
+  отзыв/удаление пользователя закрывает выданные ссылки сразу, а не по `exp`.
+  На iOS при обрезке головы окна — полная пересборка с `pendingSeek`
+  (remove до текущего пересобирает `AVQueuePlayer`); на Android —
+  инкрементально. Прокси перед backend не должен логировать query
+  для `/api/stream/` (подпись живёт в URL до `exp`).
 
 ## 3. Что сделано (крупными блоками)
 

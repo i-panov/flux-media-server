@@ -316,6 +316,7 @@ export function useAudioPlaylistControls({
 		runtime.setPlayed(new Set());
 		runtime.setDesired(false);
 		runtime.clearWindow();
+		runtime.clearSignedCache();
 	}, [options, runtime]);
 
 	const removeAt = useCallback(

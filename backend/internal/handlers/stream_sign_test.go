@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -38,7 +39,9 @@ func setupSignedStreamTestApp(t *testing.T) (*fiber.App, string, repository.Medi
 		Media:   config.MediaConfig{AudioPath: libDir},
 	}
 	signer := auth.NewStreamSigner("", "jwt-secret-at-least-32-characters-long", time.Hour)
-	handler := NewMediaHandler(mediaRepo, services.NewStreamerService(cfg), services.NewThumbnailService(t.TempDir()), signer)
+	userRepo := repository.NewUserRepository(db)
+	require.NoError(t, userRepo.Create(context.Background(), &models.User{ID: 7, Email: "owner@test.com"}))
+	handler := NewMediaHandler(mediaRepo, services.NewStreamerService(cfg), services.NewThumbnailService(t.TempDir()), signer, userRepo)
 	app := fiber.New()
 	app.Use(func(c *fiber.Ctx) error {
 		c.Locals(middleware.LocalsUserID, uint(7))
@@ -101,6 +104,69 @@ func TestSignedStreamRejectsInvalidAndExpired(t *testing.T) {
 	resp, err = app.Test(httptest.NewRequest("GET", "/api/stream/1?uid=7&exp=9999999999&sig=bad", nil))
 	require.NoError(t, err)
 	assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
+	resp.Body.Close()
+}
+
+func TestSignedStreamRejectsUnknownUser(t *testing.T) {
+	app, _, _, _ := setupSignedStreamTestApp(t)
+
+	// Подпись валидна для uid=999, но такого пользователя нет в БД:
+	// отзыв доступа должен срабатывать сразу, а не ждать exp.
+	signer := auth.NewStreamSigner("", "jwt-secret-at-least-32-characters-long", time.Hour)
+	exp, sig := signer.Sign(999, 1, 180)
+	url := "/api/stream/1?uid=999&exp=" + strconv.FormatInt(exp, 10) + "&sig=" + sig
+	resp, err := app.Test(httptest.NewRequest("GET", url, nil))
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
+	resp.Body.Close()
+}
+
+func TestSignStreamsRejectsWithoutUser(t *testing.T) {
+	app, _, mediaRepo, _ := setupSignedStreamTestApp(t)
+	// Тот же хендлер, но без LocalsUserID: маршрут без AuthMiddleware.
+	_ = mediaRepo
+	plain := fiber.New()
+	cfg := &config.Config{
+		Storage: config.StorageConfig{OriginalsDir: t.TempDir(), TempDir: t.TempDir()},
+		Media:   config.MediaConfig{AudioPath: t.TempDir()},
+	}
+	signer := auth.NewStreamSigner("", "jwt-secret-at-least-32-characters-long", time.Hour)
+	handler := NewMediaHandler(mediaRepo, services.NewStreamerService(cfg), services.NewThumbnailService(t.TempDir()), signer, nil)
+	plain.Post("/api/media/stream-sign", handler.SignStreams)
+	req := httptest.NewRequest("POST", "/api/media/stream-sign", strings.NewReader(`{"media_ids":[1]}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := plain.Test(req)
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
+	resp.Body.Close()
+	_ = app
+}
+
+func TestStreamSigningUnavailableWithoutSigner(t *testing.T) {
+	_, _, mediaRepo, _ := setupSignedStreamTestApp(t)
+	cfg := &config.Config{
+		Storage: config.StorageConfig{OriginalsDir: t.TempDir(), TempDir: t.TempDir()},
+		Media:   config.MediaConfig{AudioPath: t.TempDir()},
+	}
+	plain := fiber.New()
+	handler := NewMediaHandler(mediaRepo, services.NewStreamerService(cfg), services.NewThumbnailService(t.TempDir()), nil, nil)
+	plain.Use(func(c *fiber.Ctx) error {
+		c.Locals(middleware.LocalsUserID, uint(7))
+		return c.Next()
+	})
+	plain.Post("/api/media/stream-sign", handler.SignStreams)
+	plain.Get("/api/stream/:id", handler.SignedStream)
+
+	req := httptest.NewRequest("POST", "/api/media/stream-sign", strings.NewReader(`{"media_ids":[1]}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := plain.Test(req)
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusServiceUnavailable, resp.StatusCode)
+	resp.Body.Close()
+
+	resp, err = plain.Test(httptest.NewRequest("GET", "/api/stream/1?uid=7&exp=9999999999&sig=x", nil))
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusServiceUnavailable, resp.StatusCode)
 	resp.Body.Close()
 }
 

@@ -355,7 +355,7 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		cfg.Auth.JWTSecret,
 		time.Duration(cfg.Auth.StreamTokenTTL)*time.Second,
 	)
-	mediaHandler := handlers.NewMediaHandler(mediaRepo, streamer, thumbSvc, streamSigner)
+	mediaHandler := handlers.NewMediaHandler(mediaRepo, streamer, thumbSvc, streamSigner, userRepo)
 	thumbHandler := handlers.NewThumbHandler(mediaRepo, thumbSvc)
 	uploadHandler := handlers.NewUploadHandler(mediaRepo, uploadQueue, transcodeQueue, cfg.Media, cfg.Storage, handlers.UploadConfig{
 		MaxFileSize: cfg.Server.MaxUploadSize,

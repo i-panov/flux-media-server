@@ -26,18 +26,16 @@ type MediaHandler struct {
 	streamer     services.StreamerInterface
 	thumbSvc     *services.ThumbnailService
 	streamSigner *services.StreamSigner
+	userRepo     repository.UserRepository
 }
 
-func NewMediaHandler(mediaRepo repository.MediaRepository, streamer services.StreamerInterface, thumbSvc *services.ThumbnailService, signers ...*services.StreamSigner) *MediaHandler {
-	var signer *services.StreamSigner
-	if len(signers) > 0 {
-		signer = signers[0]
-	}
+func NewMediaHandler(mediaRepo repository.MediaRepository, streamer services.StreamerInterface, thumbSvc *services.ThumbnailService, signer *services.StreamSigner, userRepo repository.UserRepository) *MediaHandler {
 	return &MediaHandler{
 		mediaRepo:    mediaRepo,
 		streamer:     streamer,
 		thumbSvc:     thumbSvc,
 		streamSigner: signer,
+		userRepo:     userRepo,
 	}
 }
 
@@ -323,6 +321,17 @@ func (h *MediaHandler) SignedStream(c *fiber.Ctx) error {
 	exp, err := strconv.ParseInt(rawExp, 10, 64)
 	if err != nil || !h.streamSigner.Verify(uint(uid), id, exp, sig) {
 		return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired stream token")
+	}
+	// Отозванный/удалённый пользователь не должен сохранять доступ по
+	// ранее выданной ссылке до exp: проверяем, что uid ещё существует.
+	if h.userRepo != nil {
+		if _, err := h.userRepo.FindByID(c.UserContext(), uint(uid)); err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired stream token")
+			}
+			log.Printf("SignedStream: FindByID user %d: %v", uid, err)
+			return response.Error(c, fiber.StatusInternalServerError, "Failed to verify stream token")
+		}
 	}
 	return h.serveStream(c, id)
 }

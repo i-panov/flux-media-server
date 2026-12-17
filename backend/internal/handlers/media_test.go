@@ -52,7 +52,7 @@ func setupMediaTestApp(t *testing.T) (*fiber.App, string, repository.MediaReposi
 	libraryPath := t.TempDir()
 	require.NoError(t, os.MkdirAll(libraryPath, 0755))
 
-	handler := NewMediaHandler(mediaRepo, &fakeStreamer{allowedPaths: []string{libraryPath}}, services.NewThumbnailService(t.TempDir()))
+	handler := NewMediaHandler(mediaRepo, &fakeStreamer{allowedPaths: []string{libraryPath}}, services.NewThumbnailService(t.TempDir()), nil, nil)
 	app := fiber.New()
 	app.Get("/api/media", handler.List)
 	app.Get("/api/media/bulk", handler.Bulk)
@@ -154,7 +154,7 @@ func TestMediaHandler_DeleteOutsideLibrary(t *testing.T) {
 		FilePath: outsidePath,
 	}))
 
-	handler := NewMediaHandler(mediaRepo, &fakeStreamer{allowedPaths: []string{}}, services.NewThumbnailService(t.TempDir()))
+	handler := NewMediaHandler(mediaRepo, &fakeStreamer{allowedPaths: []string{}}, services.NewThumbnailService(t.TempDir()), nil, nil)
 	app := fiber.New()
 	app.Delete("/api/media/:id", handler.Delete)
 
@@ -190,7 +190,7 @@ func TestMediaHandler_DeleteInsideLibrary(t *testing.T) {
 		FilePath: insidePath,
 	}))
 
-	handler := NewMediaHandler(mediaRepo, &fakeStreamer{allowedPaths: []string{libraryPath}}, services.NewThumbnailService(t.TempDir()))
+	handler := NewMediaHandler(mediaRepo, &fakeStreamer{allowedPaths: []string{libraryPath}}, services.NewThumbnailService(t.TempDir()), nil, nil)
 	app := fiber.New()
 	app.Delete("/api/media/:id", handler.Delete)
 
@@ -284,7 +284,7 @@ func setupStreamTestApp(t *testing.T, libraryPath, filePath string) *fiber.App {
 	cfg := &config.Config{
 		Storage: config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"}, Media: config.MediaConfig{VideoPath: libraryPath}}
 	streamer := services.NewStreamerService(cfg)
-	handler := NewMediaHandler(mediaRepo, streamer, services.NewThumbnailService(t.TempDir()))
+	handler := NewMediaHandler(mediaRepo, streamer, services.NewThumbnailService(t.TempDir()), nil, nil)
 	app := fiber.New()
 	app.Get("/api/media/:id/stream", handler.Stream)
 	return app
@@ -353,7 +353,7 @@ func TestMediaHandler_StreamIncrementsViews(t *testing.T) {
 	}))
 	cfg := &config.Config{
 		Storage: config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"}, Media: config.MediaConfig{VideoPath: libDir}}
-	handler := NewMediaHandler(mediaRepo, services.NewStreamerService(cfg), services.NewThumbnailService(t.TempDir()))
+	handler := NewMediaHandler(mediaRepo, services.NewStreamerService(cfg), services.NewThumbnailService(t.TempDir()), nil, nil)
 	app := fiber.New()
 	app.Get("/api/media/:id/stream", handler.Stream)
 
@@ -383,7 +383,7 @@ func TestMediaHandler_StreamRangeDoesNotIncrementViews(t *testing.T) {
 	}))
 	cfg := &config.Config{
 		Storage: config.StorageConfig{OriginalsDir: t.TempDir() + "/originals", TempDir: t.TempDir() + "/tmp"}, Media: config.MediaConfig{VideoPath: libDir}}
-	handler := NewMediaHandler(mediaRepo, services.NewStreamerService(cfg), services.NewThumbnailService(t.TempDir()))
+	handler := NewMediaHandler(mediaRepo, services.NewStreamerService(cfg), services.NewThumbnailService(t.TempDir()), nil, nil)
 	app := fiber.New()
 	app.Get("/api/media/:id/stream", handler.Stream)
 

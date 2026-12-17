@@ -57,9 +57,18 @@ function sameEntryForDiff(
 	return left.media.id === right.media.id && left.uri === right.uri;
 }
 
+export interface ResolveWindowResult {
+	readonly entries: AudioWindowEntry[];
+	/** Индекс текущего элемента в entries; -1, если current не разрешён. */
+	readonly currentSlot: number;
+}
+
 // Собирает источники окна: offline-файл важнее сети; для удалённых треков
 // переиспользует действующую подпись/URL из кэша, а недостающие подписывает
 // одним батч-запросом через обычный apiFetch (single-flight refresh в JS).
+// Отсутствующая подпись не-текущего элемента (трек удалён из библиотеки, а в
+// очереди остался старый снимок) не блокирует остальное окно: элемент
+// пропускается. Отсутствие подписи текущего элемента — ошибка: бросаем.
 export async function resolveWindowEntries(options: {
 	readonly state: AudioQueueState;
 	readonly planIndices: readonly number[];
@@ -67,7 +76,7 @@ export async function resolveWindowEntries(options: {
 	readonly existing: readonly AudioWindowEntry[];
 	readonly signedCache: Map<number, SignedSource>;
 	readonly getDownloadedPath: (mediaId: number) => string | null;
-}): Promise<AudioWindowEntry[]> {
+}): Promise<ResolveWindowResult> {
 	const now = Math.floor(Date.now() / 1000);
 	const existingByMedia = new Map<number, AudioWindowEntry>();
 	for (const entry of options.existing) {
@@ -76,10 +85,12 @@ export async function resolveWindowEntries(options: {
 	const resolved: (AudioWindowEntry | null)[] = options.planIndices.map(
 		() => null,
 	);
-	const pending = new Map<
-		number,
-		{ queueIndex: number; media: Media; slot: number }
-	>();
+	const pending: {
+		slot: number;
+		queueIndex: number;
+		media: Media;
+		isCurrent: boolean;
+	}[] = [];
 	for (let slot = 0; slot < options.planIndices.length; slot += 1) {
 		const queueIndex = options.planIndices[slot];
 		if (queueIndex === undefined) {
@@ -109,8 +120,8 @@ export async function resolveWindowEntries(options: {
 			existing.expiresAt !== null
 				? { url: existing.uri, expiresAt: existing.expiresAt }
 				: null);
-		const isCurrentSlot = slot === options.currentSlot;
-		const margin = isCurrentSlot ? 0 : RENEW_MARGIN_SECONDS;
+		const isCurrent = slot === options.currentSlot;
+		const margin = isCurrent ? 0 : RENEW_MARGIN_SECONDS;
 		if (candidate !== null && candidate.expiresAt - now > margin) {
 			options.signedCache.set(media.id, candidate);
 			resolved[slot] = {
@@ -122,20 +133,25 @@ export async function resolveWindowEntries(options: {
 			};
 			continue;
 		}
-		pending.set(media.id, { queueIndex, media, slot });
+		pending.push({ slot, queueIndex, media, isCurrent });
 	}
-	if (pending.size > 0) {
-		const signed = await signStreams([...pending.keys()]);
-		for (const [mediaId, target] of pending) {
-			const source = signed[mediaId];
+	if (pending.length > 0) {
+		const ids = [...new Set(pending.map((target) => target.media.id))];
+		const signed = await signStreams(ids);
+		for (const target of pending) {
+			const source = signed[target.media.id];
 			if (source === undefined) {
-				throw new Error(`stream sign failed for media ${mediaId}`);
+				if (target.isCurrent) {
+					throw new Error(`stream sign failed for media ${target.media.id}`);
+				}
+				// Устаревший не-текущий элемент пропускаем, окно не блокируем.
+				continue;
 			}
 			const next: SignedSource = {
 				url: absoluteStreamUrl(source.url),
 				expiresAt: source.expiresAt,
 			};
-			options.signedCache.set(mediaId, next);
+			options.signedCache.set(target.media.id, next);
 			resolved[target.slot] = {
 				queueIndex: target.queueIndex,
 				media: target.media,
@@ -145,10 +161,19 @@ export async function resolveWindowEntries(options: {
 			};
 		}
 	}
-	const entries = resolved.filter(
-		(entry): entry is AudioWindowEntry => entry !== null,
-	);
-	return entries;
+	const entries: AudioWindowEntry[] = [];
+	let currentSlot = -1;
+	for (let slot = 0; slot < resolved.length; slot += 1) {
+		const entry = resolved[slot];
+		if (entry === null || entry === undefined) {
+			continue;
+		}
+		if (slot === options.currentSlot) {
+			currentSlot = entries.length;
+		}
+		entries.push(entry);
+	}
+	return { entries, currentSlot };
 }
 
 function toSource(entry: AudioWindowEntry): { uri: string } {
@@ -212,12 +237,29 @@ function incrementalWindow(options: {
 	targetIndex: number;
 	loopMode: AudioPlaylistLoopMode;
 	desiredPlaying: boolean;
+	isIOS?: boolean;
+	currentTime?: number;
 }): ApplyWindowResult {
 	const { playlist, target, targetIndex, loopMode, desiredPlaying } = options;
 	const entries = [...options.existing];
 	const existingBefore = entries.slice(0, options.playingSlot);
 	const targetBefore = target.slice(0, targetIndex);
 	const removeLead = existingBefore.length - targetBefore.length;
+	if (options.isIOS === true && removeLead > 0) {
+		// iOS: remove(at:) элемента до текущего пересобирает AVQueuePlayer
+		// и перезапускает трек с нуля. Полная пересборка окна с pendingSeek
+		// на текущую позицию сохраняет место без рестарта с начала.
+		return rebuildWindow({
+			playlist,
+			target,
+			currentSlot: targetIndex,
+			loopMode,
+			desiredPlaying,
+			...(options.currentTime === undefined
+				? {}
+				: { seekPosition: options.currentTime }),
+		});
+	}
 	for (let i = 0; i < removeLead; i += 1) {
 		playlist.remove(0);
 		entries.shift();
@@ -284,8 +326,11 @@ function needsRebuild(
 }
 
 // Применяет новое окно к нативному плейлисту: естественный переход и
-// обновление хвоста идут инкрементально (без перезапуска текущего трека);
-// смена текущего/ошибка/структурная правка — полной пересборкой.
+// обновление хвоста идут инкрементально; смена текущего/ошибка/
+// структурная правка — полной пересборкой. На Android инкрементальная
+// обрезка головы позицию не сбрасывает; на iOS remove до текущего
+// пересобирает AVQueuePlayer, поэтому там при обрезке головы идём в
+// полную пересборку с pendingSeek на текущую позицию.
 export function applyAudioWindow(options: {
 	readonly playlist: AudioPlaylist;
 	readonly existing: readonly AudioWindowEntry[];
@@ -295,6 +340,8 @@ export function applyAudioWindow(options: {
 	readonly desiredPlaying: boolean;
 	readonly forceReload?: boolean;
 	readonly seekPosition?: number;
+	readonly isIOS?: boolean;
+	readonly currentTime?: number;
 }): ApplyWindowResult {
 	const { playlist, existing, target, currentSlot, loopMode, desiredPlaying } =
 		options;
@@ -351,5 +398,9 @@ export function applyAudioWindow(options: {
 		targetIndex,
 		loopMode,
 		desiredPlaying,
+		isIOS: options.isIOS === true,
+		...(options.currentTime === undefined
+			? {}
+			: { currentTime: options.currentTime }),
 	});
 }

@@ -1,12 +1,12 @@
-import { apiFetch, pickNextIndex, selectIndex } from "@flux/shared";
+import { apiFetch } from "@flux/shared";
 import { useEventListener } from "expo";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AppState, Platform } from "react-native";
+import { advanceFromTrackChanged, decideFinish } from "./playlistEvents";
 import {
 	type AudioPlaylistPlayerOptions,
 	loopModeFor,
 	type PlaylistRuntime,
-	playedAfterAdvance,
 	pushHistory,
 } from "./playlistRuntime";
 import {
@@ -21,7 +21,6 @@ export interface SyncResult {
 	readonly runtime: PlaylistRuntime;
 	readonly loading: boolean;
 	readonly failed: boolean;
-	readonly generation: number;
 	readonly desiredPlaying: boolean;
 	readonly syncWindow: (options?: {
 		preserveFuture?: boolean;
@@ -39,7 +38,6 @@ export function useAudioPlaylistSync(
 	const { playlist, status } = options;
 	const [loading, setLoading] = useState(false);
 	const [failed, setFailed] = useState(false);
-	const [generation, setGeneration] = useState(0);
 	const [desiredPlaying, setDesiredPlayingState] = useState(false);
 
 	const queueRef = useRef(options.queueState);
@@ -60,70 +58,80 @@ export function useAudioPlaylistSync(
 	} | null>(null);
 	const recoveringRef = useRef(false);
 	const retriedForRef = useRef<number | null>(null);
-	const lastMediaIdRef = useRef<number | null>(null);
+
+	const optionsRef = useRef(options);
+	useEffect(() => {
+		optionsRef.current = options;
+	}, [options]);
 
 	const setDesired = useCallback((value: boolean) => {
 		desiredPlayingRef.current = value;
 		setDesiredPlayingState(value);
 	}, []);
 
-	const runtime: PlaylistRuntime = {
-		playlist,
-		queueRef,
-		playedRef,
-		shuffleRef,
-		repeatRef,
-		statusRef,
-		desiredPlayingRef,
-		historyRef,
-		windowRef,
-		signedCacheRef,
-		syncSeqRef,
-		preserveFutureRef,
-		pendingSeekRef,
-		retriedForRef,
-		setDesired,
-		setLoading,
-		setFailed,
-		setQueue(next) {
-			syncSeqRef.current += 1;
-			queueRef.current = next;
-			options.setQueueState(next);
-		},
-		setPlayed(next) {
-			playedRef.current = next;
-			options.setPlayed(next);
-		},
-		setShuffleValue(next) {
-			shuffleRef.current = next;
-			options.setShuffle(next);
-		},
-		setRepeatValue(next) {
-			repeatRef.current = next;
-			options.setRepeat(next);
-		},
-		setPreserveFuture(value) {
-			preserveFutureRef.current = value;
-		},
-		clearHistory() {
-			historyRef.current = [];
-		},
-		pushHistory(index) {
-			pushHistory(historyRef, index);
-		},
-		popHistory() {
-			return historyRef.current.pop();
-		},
-		clearWindow() {
-			windowRef.current = [];
-			pendingSeekRef.current = null;
-			playlist.pause();
-			playlist.clear();
-			playlist.clearLockScreenControls();
-			setFailed(false);
-			setLoading(false);
-		},
-	};
+	const runtime: PlaylistRuntime = useMemo<PlaylistRuntime>(
+		() => ({
+			playlist,
+			queueRef,
+			playedRef,
+			shuffleRef,
+			repeatRef,
+			statusRef,
+			desiredPlayingRef,
+			historyRef,
+			windowRef,
+			signedCacheRef,
+			syncSeqRef,
+			preserveFutureRef,
+			pendingSeekRef,
+			retriedForRef,
+			setDesired,
+			setLoading,
+			setFailed,
+			setQueue(next) {
+				syncSeqRef.current += 1;
+				queueRef.current = next;
+				optionsRef.current.setQueueState(next);
+			},
+			setPlayed(next) {
+				playedRef.current = next;
+				optionsRef.current.setPlayed(next);
+			},
+			setShuffleValue(next) {
+				shuffleRef.current = next;
+				optionsRef.current.setShuffle(next);
+			},
+			setRepeatValue(next) {
+				repeatRef.current = next;
+				optionsRef.current.setRepeat(next);
+			},
+			setPreserveFuture(value) {
+				preserveFutureRef.current = value;
+			},
+			clearHistory() {
+				historyRef.current = [];
+			},
+			pushHistory(index) {
+				pushHistory(historyRef, index);
+			},
+			popHistory() {
+				return historyRef.current.pop();
+			},
+			clearWindow() {
+				windowRef.current = [];
+				pendingSeekRef.current = null;
+				playlist.pause();
+				playlist.clear();
+				playlist.clearLockScreenControls();
+				setFailed(false);
+				setLoading(false);
+			},
+			clearSignedCache() {
+				signedCacheRef.current.clear();
+			},
+		}),
+		[playlist, setDesired],
+	);
 
 	const syncWindow = useCallback(
 		async (syncOptions?: {
@@ -142,10 +150,6 @@ export function useAudioPlaylistSync(
 				playlist.clearLockScreenControls();
 				setLoading(false);
 				setFailed(false);
-				if (lastMediaIdRef.current !== null) {
-					lastMediaIdRef.current = null;
-					setGeneration((value) => value + 1);
-				}
 				return;
 			}
 			const planOptions = {
@@ -173,9 +177,9 @@ export function useAudioPlaylistSync(
 			if (!currentAlready) {
 				setLoading(true);
 			}
-			let entries: AudioWindowEntry[];
+			let resolvedResult: Awaited<ReturnType<typeof resolveWindowEntries>>;
 			try {
-				entries = await resolveWindowEntries({
+				resolvedResult = await resolveWindowEntries({
 					state,
 					planIndices: plan.indices,
 					currentSlot: plan.currentSlot,
@@ -202,13 +206,18 @@ export function useAudioPlaylistSync(
 				desiredPlayingRef.current = playAfter;
 				setDesiredPlayingState(playAfter);
 			}
+			if (resolvedResult.currentSlot < 0) {
+				throw new Error("пустое окно воспроизведения");
+			}
 			const applied = applyAudioWindow({
 				playlist,
 				existing,
-				target: entries,
-				currentSlot: plan.currentSlot,
+				target: resolvedResult.entries,
+				currentSlot: resolvedResult.currentSlot,
 				loopMode: loopModeFor(repeatRef.current, state.items.length),
 				desiredPlaying: playAfter,
+				isIOS: Platform.OS === "ios",
+				currentTime: playlist.currentTime,
 				...(syncOptions?.forceReload === true ? { forceReload: true } : {}),
 				...(syncOptions?.seekPosition === undefined
 					? {}
@@ -219,12 +228,7 @@ export function useAudioPlaylistSync(
 			if (applied.pendingSeek === null && syncOptions?.playAfter === false) {
 				playlist.pause();
 			}
-			const mediaId = applied.entries[plan.currentSlot]?.media.id ?? null;
-			if (lastMediaIdRef.current !== mediaId) {
-				lastMediaIdRef.current = mediaId;
-				retriedForRef.current = null;
-				setGeneration((value) => value + 1);
-			}
+			retriedForRef.current = null;
 			setFailed(false);
 			setLoading(false);
 		},
@@ -284,12 +288,15 @@ export function useAudioPlaylistSync(
 
 	const handleFinish = useCallback(() => {
 		const state = queueRef.current;
-		if (state.items.length === 0) {
-			return;
-		}
-		const repeat = repeatRef.current;
-		if (repeat === "one") {
-			if (desiredPlayingRef.current) {
+		const decision = decideFinish({
+			state,
+			repeat: repeatRef.current,
+			played: playedRef.current,
+			shuffle: shuffleRef.current,
+			desiredPlaying: desiredPlayingRef.current,
+		});
+		if (decision.kind === "restart") {
+			if (decision.play) {
 				void (async () => {
 					await playlist.seekTo(0).catch(() => undefined);
 					playlist.play();
@@ -297,32 +304,14 @@ export function useAudioPlaylistSync(
 			}
 			return;
 		}
-		if (repeat === "all") {
-			const target = pickNextIndex(state, {
-				shuffle: shuffleRef.current,
-				repeat,
-				played: playedRef.current,
-			});
-			if (target !== null && target !== state.index) {
-				pushHistory(historyRef, state.index);
-				const nextPlayed = playedAfterAdvance(
-					playedRef.current,
-					target,
-					state.items.length,
-				);
-				playedRef.current = nextPlayed;
-				options.setPlayed(nextPlayed);
-				syncSeqRef.current += 1;
-				const nextState = selectIndex(state, target);
-				queueRef.current = nextState;
-				options.setQueueState(nextState);
-				setDesired(true);
-				return;
-			}
-			void (async () => {
-				await playlist.seekTo(0).catch(() => undefined);
-				playlist.play();
-			})();
+		if (decision.kind === "advance") {
+			pushHistory(historyRef, state.index);
+			playedRef.current = decision.nextPlayed;
+			options.setPlayed(decision.nextPlayed);
+			syncSeqRef.current += 1;
+			queueRef.current = decision.nextState;
+			options.setQueueState(decision.nextState);
+			setDesired(true);
 			return;
 		}
 		setDesired(false);
@@ -360,45 +349,28 @@ export function useAudioPlaylistSync(
 		playlist,
 		"trackChanged",
 		({ previousIndex, currentIndex }) => {
-			const existing = windowRef.current;
-			const oldEntry = existing[previousIndex];
-			const newEntry = existing[currentIndex];
-			if (oldEntry === undefined || newEntry === undefined) {
-				return;
-			}
 			const state = queueRef.current;
-			let nextIndex = newEntry.queueIndex;
-			if (state.items[nextIndex]?.id !== newEntry.media.id) {
-				const found = state.items.findIndex(
-					(item) => item.id === newEntry.media.id,
-				);
-				if (found < 0) {
-					return;
-				}
-				nextIndex = found;
-			}
-			if (nextIndex === state.index) {
+			const advance = advanceFromTrackChanged({
+				state,
+				played: playedRef.current,
+				existing: windowRef.current,
+				previousIndex,
+				currentIndex,
+			});
+			if (advance === null) {
 				return;
 			}
 			if (currentIndex < previousIndex) {
 				const stack = historyRef.current;
-				if (stack[stack.length - 1] === nextIndex) {
+				if (stack[stack.length - 1] === advance.nextState.index) {
 					stack.pop();
 				}
-			} else {
-				pushHistory(historyRef, state.index);
 			}
-			const nextPlayed = playedAfterAdvance(
-				playedRef.current,
-				nextIndex,
-				state.items.length,
-			);
-			playedRef.current = nextPlayed;
-			options.setPlayed(nextPlayed);
+			playedRef.current = advance.nextPlayed;
+			options.setPlayed(advance.nextPlayed);
 			syncSeqRef.current += 1;
-			const nextState = selectIndex(state, nextIndex);
-			queueRef.current = nextState;
-			options.setQueueState(nextState);
+			queueRef.current = advance.nextState;
+			options.setQueueState(advance.nextState);
 			preserveFutureRef.current = true;
 		},
 	);
@@ -459,7 +431,6 @@ export function useAudioPlaylistSync(
 		runtime,
 		loading,
 		failed,
-		generation,
 		desiredPlaying,
 		syncWindow,
 		retryPlayback,

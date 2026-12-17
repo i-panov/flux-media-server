@@ -23,7 +23,7 @@ func TestMediaHandler_GetExposesVideoDimensions(t *testing.T) {
 	require.NoError(t, repository.AutoMigrate(db))
 
 	mediaRepo := repository.NewMediaRepository(db)
-	handler := NewMediaHandler(mediaRepo, &fakeStreamer{}, nil)
+	handler := NewMediaHandler(mediaRepo, &fakeStreamer{}, nil, nil, nil)
 	app := fiber.New()
 	app.Get("/api/media/:id", handler.Get)
 

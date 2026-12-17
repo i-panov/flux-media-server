@@ -6,7 +6,6 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"fmt"
-	"strconv"
 	"time"
 )
 
@@ -72,9 +71,4 @@ func (s *StreamSigner) Verify(userID, mediaID uint, exp int64, sig string) bool 
 	}
 	expected := s.signature(userID, mediaID, exp)
 	return subtle.ConstantTimeCompare([]byte(expected), []byte(sig)) == 1
-}
-
-// ParseStreamExp разбирает exp как unix-секунды.
-func ParseStreamExp(raw string) (int64, error) {
-	return strconv.ParseInt(raw, 10, 64)
 }

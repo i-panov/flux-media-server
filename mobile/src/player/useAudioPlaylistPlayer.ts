@@ -10,7 +10,6 @@ export type { AudioPlaylistControls };
 export interface AudioPlaylistPlayerResult {
 	readonly loading: boolean;
 	readonly failed: boolean;
-	readonly generation: number;
 	readonly desiredPlaying: boolean;
 	readonly controls: AudioPlaylistControls;
 }
@@ -32,7 +31,6 @@ export function useAudioPlaylistPlayer(
 	return {
 		loading: sync.loading,
 		failed: sync.failed,
-		generation: sync.generation,
 		desiredPlaying: sync.desiredPlaying,
 		controls,
 	};

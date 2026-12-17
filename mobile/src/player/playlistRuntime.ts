@@ -60,6 +60,7 @@ export interface PlaylistRuntime {
 	pushHistory: (index: number) => void;
 	popHistory: () => number | undefined;
 	clearWindow: () => void;
+	clearSignedCache: () => void;
 }
 
 export interface AudioPlaylistControls {
