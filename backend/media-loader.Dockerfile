@@ -5,7 +5,7 @@
 ARG MEDIA_LOADER_REPOSITORY=https://github.com/i-panov/media-loader.git
 ARG MEDIA_LOADER_REF=main
 
-FROM python:3.13-slim-trixie AS source
+FROM python:3.15-slim-trixie AS source
 
 ARG MEDIA_LOADER_REPOSITORY
 ARG MEDIA_LOADER_REF
@@ -21,7 +21,7 @@ RUN git init /src \
     && git fetch --depth 1 origin "${MEDIA_LOADER_REF}" \
     && git checkout --detach FETCH_HEAD
 
-FROM python:3.13-slim-trixie AS builder
+FROM python:3.15-slim-trixie AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.11.2 /uv /uvx /bin/
 
@@ -40,7 +40,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev
 
 
-FROM python:3.13-slim-trixie AS runtime
+FROM python:3.15-slim-trixie AS runtime
 
 ARG DEBIAN_MIRROR=deb.debian.org
 
