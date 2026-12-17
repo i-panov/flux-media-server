@@ -83,6 +83,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    # media-loader собирает закреплённый uv.lock: на Python 3.15 у brotli
+    # нет wheel под arm64, сборка из исходников падает без gcc. Поднимать
+    # Python только вместе с обновлением зависимостей media-loader.
+    ignore:
+      - dependency-name: "python"
     groups:
       docker:
         patterns: ["*"]
