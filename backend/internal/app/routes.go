@@ -57,6 +57,10 @@ func registerRoutes(fiberApp *fiber.App, cfg *config.Config, h *routeHandlers, l
 	auth.Post("/device/code", lim.auth, h.auth.DeviceCode)
 	auth.Post("/device/token", lim.device, h.auth.DeviceToken)
 
+	// Signed stream: авторизация stateless-подписью в query, чтобы нативный
+	// AudioPlaylist мог получать Range/префетч без Bearer-заголовка.
+	fiberApp.Get("/api/stream/:id", lim.read, h.media.SignedStream)
+
 	// Protected routes
 	api := fiberApp.Group("/api", middleware.AuthMiddleware(jwtService, userRepo))
 
@@ -109,6 +113,7 @@ func registerRoutes(fiberApp *fiber.App, cfg *config.Config, h *routeHandlers, l
 	// /bulk регистрируем ДО /:id — статический путь имеет приоритет
 	// в fiber, но явный порядок исключает сюрпризы при рефакторинге.
 	media.Get("/bulk", lim.read, h.media.Bulk)
+	media.Post("/stream-sign", lim.read, h.media.SignStreams)
 	media.Get("", lim.read, h.media.List)
 	media.Get("/:id", lim.read, h.media.Get)
 	media.Post(uploadRouteSuffix, requireAdmin, lim.upload, lim.uploadConcurrency, h.upload.Upload)

@@ -25,7 +25,7 @@ updated: 2026-12-16
 - **Версионирование:** `0.x.y`, patch на совместимые изменения, minor на ломающие транспорт или модели; при бампе нужно обновить зависимости web/mobile и `package-lock.json`.[^9]
 - **Refresh-транспорт читает конверт `{data: {token, refresh_token}}`** (и поддерживает старый голый ответ): backend отдаёт успешные JSON через `response.OK`, поэтому парсер `createTokenTransport.refresh` без разворота давал `Token refresh failed: malformed response` (Verified 2026-12-16 по `packages/shared/src/api/transport.ts`). В мобильной сессии `RefreshError` 429/0 не повторяется пачкой — иначе повторы выжигали refresh-лимитер.
 
-> Verified 2026-12-16: `packages/shared/package.json` → `0.2.1`; сборка и тесты пакета — `npm run typecheck|lint|test -w @flux/shared`.
+> Verified 2026-12-17: `packages/shared/package.json` → `0.2.2`; сборка и тесты пакета — `npm run typecheck|lint|test -w @flux/shared`.
 
 ## Расширение контрактов
 

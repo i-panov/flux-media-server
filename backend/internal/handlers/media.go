@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"log"
+	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
+	"flux/internal/middleware"
 	"flux/internal/models"
 	"flux/internal/repository"
 	"flux/internal/response"
@@ -20,16 +22,22 @@ import (
 const defaultMediaPageSize = 20
 
 type MediaHandler struct {
-	mediaRepo repository.MediaRepository
-	streamer  services.StreamerInterface
-	thumbSvc  *services.ThumbnailService
+	mediaRepo    repository.MediaRepository
+	streamer     services.StreamerInterface
+	thumbSvc     *services.ThumbnailService
+	streamSigner *services.StreamSigner
 }
 
-func NewMediaHandler(mediaRepo repository.MediaRepository, streamer services.StreamerInterface, thumbSvc *services.ThumbnailService) *MediaHandler {
+func NewMediaHandler(mediaRepo repository.MediaRepository, streamer services.StreamerInterface, thumbSvc *services.ThumbnailService, signers ...*services.StreamSigner) *MediaHandler {
+	var signer *services.StreamSigner
+	if len(signers) > 0 {
+		signer = signers[0]
+	}
 	return &MediaHandler{
-		mediaRepo: mediaRepo,
-		streamer:  streamer,
-		thumbSvc:  thumbSvc,
+		mediaRepo:    mediaRepo,
+		streamer:     streamer,
+		thumbSvc:     thumbSvc,
+		streamSigner: signer,
 	}
 }
 
@@ -221,12 +229,113 @@ func (h *MediaHandler) CheckHash(c *fiber.Ctx) error {
 	})
 }
 
+const maxStreamSignBatch = 8
+
+type streamSignRequest struct {
+	MediaIDs []uint `json:"media_ids"`
+}
+
+type signedStreamItem struct {
+	MediaID   uint   `json:"media_id"`
+	URL       string `json:"url"`
+	ExpiresAt int64  `json:"expires_at"`
+}
+
+// SignStreams выдаёт краткоживущие signed URL для /api/stream/:id. URL не
+// требует Authorization на запросах Range/префетча нативного плеера.
+func (h *MediaHandler) SignStreams(c *fiber.Ctx) error {
+	if h.streamSigner == nil {
+		return response.Error(c, fiber.StatusServiceUnavailable, "Stream signing is not configured")
+	}
+	userID, ok := middleware.GetUserID(c)
+	if !ok {
+		return response.Error(c, fiber.StatusUnauthorized, "Unauthorized")
+	}
+	var req streamSignRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "Invalid request body")
+	}
+	if len(req.MediaIDs) == 0 {
+		return response.Error(c, fiber.StatusBadRequest, "media_ids is required")
+	}
+	if len(req.MediaIDs) > maxStreamSignBatch {
+		return response.Error(c, fiber.StatusBadRequest, "too many media_ids")
+	}
+	seen := make(map[uint]bool, len(req.MediaIDs))
+	ids := make([]uint, 0, len(req.MediaIDs))
+	for _, id := range req.MediaIDs {
+		if id == 0 {
+			return response.Error(c, fiber.StatusBadRequest, "invalid media id")
+		}
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	found, err := h.mediaRepo.FindByIDs(c.UserContext(), ids)
+	if err != nil {
+		log.Printf("SignStreams: FindByIDs: %v", err)
+		return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch media")
+	}
+	byID := make(map[uint]models.Media, len(found))
+	for _, media := range found {
+		byID[media.ID] = media
+	}
+	items := make([]signedStreamItem, 0, len(ids))
+	for _, id := range ids {
+		media, ok := byID[id]
+		if !ok {
+			continue
+		}
+		exp, sig := h.streamSigner.Sign(userID, media.ID, media.Duration)
+		q := url.Values{}
+		q.Set("uid", strconv.FormatUint(uint64(userID), 10))
+		q.Set("exp", strconv.FormatInt(exp, 10))
+		q.Set("sig", sig)
+		items = append(items, signedStreamItem{
+			MediaID:   media.ID,
+			URL:       "/api/stream/" + strconv.FormatUint(uint64(media.ID), 10) + "?" + q.Encode(),
+			ExpiresAt: exp,
+		})
+	}
+	return response.OK(c, fiber.Map{"items": items})
+}
+
+// SignedStream отдаёт файл по stateless-подписи (без Bearer-заголовка).
+func (h *MediaHandler) SignedStream(c *fiber.Ctx) error {
+	id, err := parseIDParam(c, "id")
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "Invalid media ID")
+	}
+	if h.streamSigner == nil {
+		return response.Error(c, fiber.StatusServiceUnavailable, "Stream signing is not configured")
+	}
+	rawUID := strings.TrimSpace(c.Query("uid"))
+	rawExp := strings.TrimSpace(c.Query("exp"))
+	sig := strings.TrimSpace(c.Query("sig"))
+	if rawUID == "" || rawExp == "" || sig == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired stream token")
+	}
+	uid, err := strconv.ParseUint(rawUID, 10, 32)
+	if err != nil || uid == 0 {
+		return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired stream token")
+	}
+	exp, err := strconv.ParseInt(rawExp, 10, 64)
+	if err != nil || !h.streamSigner.Verify(uint(uid), id, exp, sig) {
+		return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired stream token")
+	}
+	return h.serveStream(c, id)
+}
+
 func (h *MediaHandler) Stream(c *fiber.Ctx) error {
 	id, err := parseIDParam(c, "id")
 	if err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid media ID")
 	}
+	return h.serveStream(c, id)
+}
 
+func (h *MediaHandler) serveStream(c *fiber.Ctx, id uint) error {
 	ctx := c.UserContext()
 	media, err := h.mediaRepo.FindByID(ctx, id)
 	if err != nil {

@@ -25,11 +25,13 @@ type (
 	OTPStoreInterface = auth.OTPStoreInterface
 	JWTService        = auth.JWTService
 	JWTManager        = auth.JWTManager
+	StreamSigner      = auth.StreamSigner
 )
 
 var (
 	NewOTPStore           = auth.NewOTPStore
 	NewJWTService         = auth.NewJWTService
+	NewStreamSigner       = auth.NewStreamSigner
 	ErrOTPStoreFull       = auth.ErrOTPStoreFull
 	ErrOTPTooManyAttempts = auth.ErrOTPTooManyAttempts
 )

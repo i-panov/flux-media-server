@@ -1,60 +1,31 @@
-import type { AudioPlayer } from "expo-audio";
-import type { RefObject } from "react";
+import type { AudioPlaylist } from "expo-audio";
 import { useAudioProgressTracking } from "./useAudioProgressTracking";
-import { useAudioServerResume } from "./useAudioServerResume";
 
 interface UseAudioProgressOptions {
 	/** Текущий трек; 0 — очередь пуста. */
 	mediaId: number;
-	/** Версия загрузки источника: reload того же id — новая generation. */
-	generation: number;
-	player: AudioPlayer;
-	/** Источник загружен и готов принимать seek. */
+	playlist: AudioPlaylist;
 	sourceReady: boolean;
-	/** Идёт замена/перечитывание источника: status-события не сохраняем. */
 	sourceLoading: boolean;
-	/** 401-ветка уже забрала seek: серверный resume уступает. */
-	resumePreemptedRef: RefObject<boolean>;
 }
 
 export interface AudioProgressState {
 	/** Сообщить хуку о ручном seek: возврат в 0 удаляет прогресс. */
 	handleSeek: (seconds: number) => void;
-	/** Ручной seek/±10: отменяет поздний server-resume. */
-	markUserStarted: () => void;
-	/** Сбросить намерение при смене трека/очистке очереди. */
-	resetUserStarted: () => void;
 }
 
-// Композиция прогресса: сохранение/сброс живёт в useAudioProgressTracking,
-// одноразовый resume после loaded — в useAudioServerResume. Так оба хука
-// остаются в лимите размера и не смешивают две зоны ответственности.
+// Аудио всегда стартует с нуля (как и раньше): прогресс сохраняем только
+// для восстановления mini-player, server-resume к аудио не применяется.
 export function useAudioProgress({
 	mediaId,
-	generation,
-	player,
+	playlist,
 	sourceReady,
 	sourceLoading,
-	resumePreemptedRef,
 }: UseAudioProgressOptions): AudioProgressState {
-	const {
-		handleSeek,
-		userStarted,
-		markUserStarted,
-		resetUserStarted,
-		onResumed,
-	} = useAudioProgressTracking({ mediaId, player, sourceReady, sourceLoading });
-	// Аудио всегда начинается с нуля. Прогресс сохраняем только для
-	// восстановления mini-player, но не применяем seek.
-	useAudioServerResume({
+	return useAudioProgressTracking({
 		mediaId,
-		generation,
-		player,
+		playlist,
 		sourceReady,
-		resumeDisabled: true,
-		userStarted,
-		resumePreemptedRef,
-		onResumed,
+		sourceLoading,
 	});
-	return { handleSeek, markUserStarted, resetUserStarted };
 }

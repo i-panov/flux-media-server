@@ -48,6 +48,8 @@ auth:
   jwt_secret: "change-me-in-production-please-use-32-chars-min"
   jwt_expiry: 1        # access token lifetime, hours
   refresh_expiry: 720  # refresh token lifetime, hours (30 days)
+  # stream_signing_secret: ""  # ключ HMAC для signed stream URL (пусто = вывод из jwt_secret); env FLUX_STREAM_SIGNING_SECRET
+  # stream_token_ttl: 3600      # базовый TTL signed stream URL, секунды (длинные треки получают duration + 15 мин)
   code_length: 6
   code_expiry: 300  # seconds
   max_otp_entries: 10000

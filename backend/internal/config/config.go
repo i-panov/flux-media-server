@@ -59,8 +59,14 @@ type AuthConfig struct {
 	AllowUnknownEmail bool     `yaml:"allow_unknown_email"`
 	// DevicePepper — секрет для HMAC хэшей device/user кодов. Пусто —
 	// используется jwt_secret (дефолт выставляется в Load ниже).
-	DevicePepper string     `yaml:"device_pepper"`
-	SMTP         SMTPConfig `yaml:"smtp"`
+	DevicePepper string `yaml:"device_pepper"`
+	// StreamSigningSecret — ключ HMAC для краткоживущих signed stream URL.
+	// Пусто — ключ выводится из jwt_secret через domain-separated HMAC.
+	StreamSigningSecret string `yaml:"stream_signing_secret"`
+	// StreamTokenTTL — базовый TTL signed stream URL в секундах (дефолт 3600).
+	// Для длинных треков TTL автоматически увеличивается до duration + 15 мин.
+	StreamTokenTTL int        `yaml:"stream_token_ttl"`
+	SMTP           SMTPConfig `yaml:"smtp"`
 }
 
 type SMTPConfig struct {
@@ -192,6 +198,11 @@ func Load(path string) (*Config, error) {
 	if v := os.Getenv("FLUX_DEVICE_PEPPER"); v != "" {
 		cfg.Auth.DevicePepper = v
 	}
+	if v := os.Getenv("FLUX_STREAM_SIGNING_SECRET"); v != "" {
+		cfg.Auth.StreamSigningSecret = v
+	} else if v := os.Getenv("STREAM_SIGNING_SECRET"); v != "" {
+		cfg.Auth.StreamSigningSecret = v
+	}
 	if v := os.Getenv("FLUX_MEDIA_LOADER_URL"); v != "" {
 		cfg.MediaLoader.URL = v
 	}
@@ -239,6 +250,9 @@ func Load(path string) (*Config, error) {
 	pepperExplicit := cfg.Auth.DevicePepper != "" || os.Getenv("FLUX_DEVICE_PEPPER") != ""
 	if cfg.Auth.DevicePepper == "" {
 		cfg.Auth.DevicePepper = cfg.Auth.JWTSecret
+	}
+	if cfg.Auth.StreamTokenTTL == 0 {
+		cfg.Auth.StreamTokenTTL = 3600
 	}
 	if cfg.RateLimiter.Max == 0 {
 		cfg.RateLimiter.Max = 10
@@ -403,6 +417,12 @@ func Load(path string) (*Config, error) {
 
 	if pepperExplicit && len(cfg.Auth.DevicePepper) < 16 {
 		return nil, errors.New("auth.device_pepper must be at least 16 characters (generate with: openssl rand -base64 48)")
+	}
+	if cfg.Auth.StreamSigningSecret != "" && len(cfg.Auth.StreamSigningSecret) < 16 {
+		return nil, errors.New("auth.stream_signing_secret must be at least 16 characters")
+	}
+	if cfg.Auth.StreamTokenTTL <= 0 {
+		return nil, fmt.Errorf("auth.stream_token_ttl must be > 0, got %d", cfg.Auth.StreamTokenTTL)
 	}
 
 	// Refuse to run in production mode with the well-known default secret.

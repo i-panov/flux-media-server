@@ -1,10 +1,21 @@
 import type { AudioQueueState, Media } from "@flux/shared";
-import type { AudioPlayer } from "expo-audio";
-import { type Dispatch, type SetStateAction, useEffect } from "react";
+import type { AudioPlaylist } from "expo-audio";
+import { type Dispatch, type SetStateAction, useEffect, useRef } from "react";
 import { useMediaArtists } from "../api/metadata";
 import { lockScreenArtwork } from "./lockScreenArtwork";
 import { applyArtistNames } from "./queueArtistNames";
-import { audioMetadataFor } from "./useAudioSource";
+
+export function audioMetadataFor(media: Media) {
+	const artist = media.artists
+		.map((entry) => entry.name)
+		.filter((name) => name !== "")
+		.join(", ");
+	return {
+		title: media.title,
+		...(artist === "" ? {} : { artist }),
+		...(media.album === "" ? {} : { albumTitle: media.album }),
+	};
+}
 
 // Переименование артиста не трогает id в media.artists: обновляем имена
 // прямо в очереди (включая сохранённую в AsyncStorage) и метаданные
@@ -13,10 +24,10 @@ export function useAudioArtistSync(
 	queueState: AudioQueueState,
 	setQueueState: Dispatch<SetStateAction<AudioQueueState>>,
 	current: Media | null,
-	player: AudioPlayer,
-	isLoaded: (mediaId: number) => boolean,
+	playlist: AudioPlaylist,
 ): void {
 	const artists = useMediaArtists(queueState.items.length > 0);
+	const currentIdRef = useRef<number | null>(null);
 
 	useEffect(() => {
 		if (artists.data === undefined) {
@@ -29,13 +40,18 @@ export function useAudioArtistSync(
 	}, [artists.data, setQueueState]);
 
 	useEffect(() => {
-		if (current === null || !isLoaded(current.id)) {
+		currentIdRef.current = current?.id ?? null;
+		if (current === null) {
 			return;
 		}
+		const token = current.id;
 		void (async () => {
 			try {
 				const artwork = await lockScreenArtwork(current);
-				player.setActiveForLockScreen(
+				if (currentIdRef.current !== token) {
+					return;
+				}
+				playlist.setActiveForLockScreen(
 					true,
 					{
 						...audioMetadataFor(current),
@@ -52,5 +68,5 @@ export function useAudioArtistSync(
 				// Нет разрешения/платформы — играем без lock screen.
 			}
 		})();
-	}, [current, isLoaded, player]);
+	}, [current, playlist]);
 }

@@ -101,6 +101,9 @@ func isWriteExemptPath(method, path string) bool {
 	if !strings.HasPrefix(path, apiMediaRoute+"/") {
 		return false
 	}
+	if path == apiMediaRoute+"/stream-sign" {
+		return method == fiber.MethodPost
+	}
 	if strings.HasPrefix(path, apiMediaRoute+"/extract/") ||
 		strings.HasSuffix(path, "/extract") {
 		return true

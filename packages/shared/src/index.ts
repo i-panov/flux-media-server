@@ -95,6 +95,7 @@ export {
 	type SaveProgressInput,
 	saveProgress,
 } from "./api/progress";
+export * from "./api/streamSign";
 export * from "./api/tags";
 export type { CredentialsMode } from "./api/transport";
 export {

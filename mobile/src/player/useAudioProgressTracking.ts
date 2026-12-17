@@ -7,31 +7,23 @@ import {
 	shouldSaveProgress,
 } from "@flux/shared";
 import { useEventListener } from "expo";
-import type { AudioPlayer } from "expo-audio";
+import type { AudioPlaylist } from "expo-audio";
 import { useCallback, useEffect, useRef } from "react";
 import { useInvalidateContinueWatching } from "../api/progress";
 
 interface UseAudioProgressTrackingOptions {
 	/** Текущий трек; 0 — очередь пуста. */
 	mediaId: number;
-	player: AudioPlayer;
-	/** Источник загружен и готов принимать seek. */
+	playlist: AudioPlaylist;
+	/** Окно загружено и готово принимать события прогресса. */
 	sourceReady: boolean;
-	/** Идёт замена/перечитывание источника: status-события не сохраняем. */
+	/** Идёт подготовка/пересборка окна: статусы не сохраняем. */
 	sourceLoading: boolean;
 }
 
 export interface AudioProgressTracking {
 	/** Сообщить хуку о ручном seek: возврат в 0 удаляет прогресс. */
 	handleSeek: (seconds: number) => void;
-	/** Пользователь уже запускал текущий трек/делал seek (для resume). */
-	userStarted: () => boolean;
-	/** Осознанное действие пользователя: play, seek, выбор трека. */
-	markUserStarted: () => void;
-	/** Сбросить намерение при смене трека/очистке очереди. */
-	resetUserStarted: () => void;
-	/** Применить серверную позицию к прогрессу/UI до seek. */
-	onResumed: (target: number, duration: number) => void;
 }
 
 // PUT/DELETE сериализуем: иначе поздний PUT после reset воскресил бы
@@ -50,36 +42,16 @@ function chainProgressWrite(
 		});
 }
 
-// Намерение пользователя (play/seek/выбор трека) живёт отдельным хуком:
-// он нужен и трекингу, и эффекту смены трека.
-function useUserStarted(): {
-	userStarted: () => boolean;
-	markUserStarted: () => void;
-	resetUserStarted: () => void;
-} {
-	const started = useRef(false);
-	const userStarted = useCallback(() => started.current, []);
-	const markUserStarted = useCallback(() => {
-		started.current = true;
-	}, []);
-	const resetUserStarted = useCallback(() => {
-		started.current = false;
-	}, []);
-	return { userStarted, markUserStarted, resetUserStarted };
-}
-
-// Сохранение аудиопрогресса: те же shared-функции и пороги, что у видео.
-// Пишем каждые 5 секунд воспроизведения, на паузе, при смене/выгрузке
-// трека и в конце; completed считает buildProgressPayload по порогу 90%.
+// Сохранение аудиопрогресса поверх нативного AudioPlaylist: те же пороги,
+// что у видео. На trackChanged эффект mediaId сохраняет позицию предыдущего
+// трека до сброса состояния.
 export function useAudioProgressTracking({
 	mediaId,
-	player,
+	playlist,
 	sourceReady,
 	sourceLoading,
 }: UseAudioProgressTrackingOptions): AudioProgressTracking {
 	const refreshContinue = useInvalidateContinueWatching("audio");
-	// Автоплей/выбор трека не считаются действием пользователя.
-	const { userStarted, markUserStarted, resetUserStarted } = useUserStarted();
 	const trackedIdRef = useRef<number | null>(null);
 	const sourceReadyRef = useRef(sourceReady);
 	const sourceLoadingRef = useRef(sourceLoading);
@@ -92,8 +64,6 @@ export function useAudioProgressTracking({
 	const wasPlaying = useRef(false);
 	const wasAwayFromStart = useRef(false);
 	const resetSent = useRef(false);
-	// PUT/DELETE прогресса сериализуем: иначе поздний PUT после reset
-	// воскресил бы только что удалённую запись.
 	const writeChain = useRef<Promise<unknown>>(Promise.resolve());
 
 	useEffect(() => {
@@ -101,8 +71,6 @@ export function useAudioProgressTracking({
 		sourceLoadingRef.current = sourceLoading;
 	}, [sourceLoading, sourceReady]);
 
-	// Только refs: функция вызывается из нативного события, cleanup и смены
-	// трека, поэтому не должна зависеть от render-состояния.
 	const persistFor = useCallback(
 		(trackId: number, position: number, duration: number, force: boolean) => {
 			const payload = buildProgressPayload(trackId, position, duration);
@@ -119,7 +87,6 @@ export function useAudioProgressTracking({
 			if (!save) {
 				return;
 			}
-			// Отметки до запроса: параллельные события не порождают дубль PUT.
 			lastSavedPosition.current = payload.position;
 			lastSavedAt.current = now;
 			resetSent.current = false;
@@ -154,7 +121,6 @@ export function useAudioProgressTracking({
 		[refreshContinue],
 	);
 
-	// Ноль после playback — reset (паритет с видео): DELETE, а не PUT 0.
 	const notePosition = useCallback(
 		(position: number) => {
 			if (position > RESET_POSITION_SECONDS) {
@@ -188,7 +154,7 @@ export function useAudioProgressTracking({
 		[notePosition],
 	);
 
-	useEventListener(player, "playbackStatusUpdate", (event) => {
+	useEventListener(playlist, "playlistStatusUpdate", (event) => {
 		if (
 			sourceLoadingRef.current ||
 			!sourceReadyRef.current ||
@@ -216,7 +182,6 @@ export function useAudioProgressTracking({
 			lastPosition.current = total;
 			lastDuration.current = total;
 			ended.current = true;
-			// Автоматический seek в 0 после end — не ручной reset.
 			wasAwayFromStart.current = false;
 			persistFor(trackId, total, total, true);
 			return;
@@ -224,7 +189,6 @@ export function useAudioProgressTracking({
 		if (event.playing) {
 			hasPlayed.current = true;
 			wasPlaying.current = true;
-			// После end повторный play снова должен сохранять тики.
 			ended.current = false;
 		}
 		notePosition(current);
@@ -238,8 +202,8 @@ export function useAudioProgressTracking({
 		}
 	});
 
-	// Смена трека: сохраняем позицию предыдущего и обнуляем состояние,
-	// чтобы его 30-я секунда не приклеилась к следующему треку.
+	// Смена трека (в т.ч. нативный автопереход): сохраняем позицию
+	// предыдущего и сбрасываем состояние, чтобы она не приклеилась к новому.
 	useEffect(() => {
 		const previous = trackedIdRef.current;
 		if (previous !== null && previous !== mediaId) {
@@ -255,12 +219,10 @@ export function useAudioProgressTracking({
 			wasPlaying.current = false;
 			wasAwayFromStart.current = false;
 			resetSent.current = false;
-			resetUserStarted();
 		}
 		trackedIdRef.current = mediaId;
-	}, [mediaId, persistFor, resetUserStarted]);
+	}, [mediaId, persistFor]);
 
-	// Уход с экрана/закрытие приложения: последняя измеренная позиция.
 	useEffect(() => {
 		return () => {
 			const trackId = trackedIdRef.current;
@@ -271,23 +233,5 @@ export function useAudioProgressTracking({
 		};
 	}, [persistFor]);
 
-	const onResumed = useCallback(
-		(target: number, duration: number) => {
-			lastPosition.current = target;
-			wasAwayFromStart.current = true;
-			lastDuration.current = duration > 0 ? duration : lastDuration.current;
-			const payload = buildProgressPayload(mediaId, target, duration);
-			lastSavedPosition.current = payload.position;
-			lastSavedAt.current = Date.now();
-		},
-		[mediaId],
-	);
-
-	return {
-		handleSeek,
-		userStarted,
-		markUserStarted,
-		resetUserStarted,
-		onResumed,
-	};
+	return { handleSeek };
 }
