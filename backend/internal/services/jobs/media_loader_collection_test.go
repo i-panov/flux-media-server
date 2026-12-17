@@ -25,7 +25,7 @@ func TestRunCollectionReportsFailedEpisodes(t *testing.T) {
 	}))
 	defer server.Close()
 
-	loader := NewMediaLoader(server.URL, "", t.TempDir(), 1<<20, time.Second,
+	loader := NewMediaLoader(server.URL, "", t.TempDir(), t.TempDir(), 1<<20, time.Second,
 		fakeUploadEnqueuer{}, fakeTranscodeEnqueuer{}, nil)
 	var received []CollectionEpisode
 	err := loader.RunCollection(context.Background(),

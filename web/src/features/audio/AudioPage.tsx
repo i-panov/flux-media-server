@@ -14,17 +14,16 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAudioList, useMedia } from "../../api/media";
 import { useSession } from "../../api/session";
-import { useVisibleMedia } from "../../hooks/useVisibleMedia";
 import { CollectionsSection } from "../collections/CollectionsSection";
 import { LEGACY_COLLECTIONS_ENABLED } from "../collections/legacy";
 import { FavoriteArtistsSection } from "../favorites/FavoriteArtistsSection";
-import { FavoriteSection } from "../favorites/FavoriteSection";
 import { CardGridSkeletons } from "../media/CardGridSkeletons";
 import { useAudioPlayer } from "../player/AudioPlayerProvider";
 import { TVButton, TVFocusScope, useTVFocusable } from "../tv/tvFocus";
 import { useTVMode } from "../tv/useTVMode";
 import { UploadButton } from "../upload/UploadButton";
 import { AudioTrackRow } from "./AudioTrackRow";
+import { FavoriteAudioLink } from "./FavoriteAudioLink";
 
 export function AudioPage() {
 	const { t } = useTranslation();
@@ -61,7 +60,6 @@ export function AudioPage() {
 	const { data: session } = useSession();
 	const isAdmin = session?.is_admin === true;
 	const { capabilities } = useTVMode();
-	const visibleItems = useVisibleMedia("audio", items, debounced !== "");
 
 	// ?play=<id> — переход со страницы видео «Открыть трек».
 	// Параметр одноразовый: сразу убираем его из URL, иначе F5 и «назад»
@@ -124,6 +122,7 @@ export function AudioPage() {
 					<UploadButton type="audio" />
 				</Group>
 			</Group>
+			<FavoriteAudioLink />
 			<Group gap="sm" wrap="wrap">
 				<TextInput
 					ref={searchRef}
@@ -150,7 +149,6 @@ export function AudioPage() {
 			{/* При поиске секции не нужны: они не фильтруются.
 			Блока продолжения здесь нет: недослушанный трек поднимается
 			мини-плеером на паузе сразу после загрузки. */}
-			{debounced === "" && <FavoriteSection type="audio" />}
 			{debounced === "" && (
 				<FavoriteArtistsSection onSelect={(name) => setQuery(name)} />
 			)}
@@ -182,7 +180,7 @@ export function AudioPage() {
 						</Title>
 					)}
 					<Stack gap="xs">
-						{visibleItems.map((media, index) => (
+						{items.map((media, index) => (
 							<AudioTrackRow
 								key={media.id}
 								media={media}
@@ -193,7 +191,7 @@ export function AudioPage() {
 									}
 									// Клик по строке запускает мини-плеер; полный
 									// плеер открывается кликом по названию в нём.
-									player.playQueue(visibleItems, index);
+									player.playQueue(items, index);
 								}}
 								showDelete={isAdmin && capabilities.canDelete}
 								isCurrent={player.current?.id === media.id}

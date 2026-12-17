@@ -14,7 +14,7 @@ import (
 
 // TestResolveLoaderDownloadURL — download_url обязан оставаться на хосте loader'а.
 func TestResolveLoaderDownloadURL(t *testing.T) {
-	loader := NewMediaLoader("http://loader.local:8080", "", t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
+	loader := NewMediaLoader("http://loader.local:8080", "", t.TempDir(), t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
 
 	ok := map[string]string{
 		"relative":          "/downloads/token",
@@ -55,7 +55,7 @@ func TestMediaLoaderRejectsForeignDownloadURL(t *testing.T) {
 	}))
 	defer foreign.Close()
 
-	loader := NewMediaLoader("http://127.0.0.1:1", "", t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
+	loader := NewMediaLoader("http://127.0.0.1:1", "", t.TempDir(), t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
 	job := &MediaLoaderJob{ID: "ssrf-test", mediaType: models.MediaTypeAudio}
 	err := loader.importFile(t.Context(), job, loaderResponse{DownloadURL: foreign.URL + "/payload.bin"})
 	require.Error(t, err)
@@ -78,7 +78,7 @@ func TestMediaLoaderRejectsCrossHostRedirect(t *testing.T) {
 	own := httptest.NewServer(mux)
 	defer own.Close()
 
-	loader := NewMediaLoader(own.URL, "", t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
+	loader := NewMediaLoader(own.URL, "", t.TempDir(), t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
 	job := &MediaLoaderJob{ID: "redirect-test", mediaType: models.MediaTypeAudio}
 	err := loader.importFile(t.Context(), job, loaderResponse{DownloadURL: "/downloads/token"})
 	require.Error(t, err)
@@ -103,7 +103,7 @@ func TestMediaLoaderDownloadTimeout(t *testing.T) {
 	// выполняется РАНЬШЕ него (LIFO) — иначе Close ждёт хендлер вечно.
 	defer close(release)
 
-	loader := NewMediaLoader(srv.URL, "", t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
+	loader := NewMediaLoader(srv.URL, "", t.TempDir(), t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
 	loader.downloadTimeout = 200 * time.Millisecond
 	job := &MediaLoaderJob{ID: "timeout-test", mediaType: models.MediaTypeAudio}
 	start := time.Now()
@@ -126,7 +126,7 @@ func TestMediaLoaderSameHostRedirectStillWorks(t *testing.T) {
 	defer srv.Close()
 
 	queue := &fakeLoaderQueue{status: UploadJobStatus{Status: UploadJobDone, MediaID: 9}}
-	loader := NewMediaLoader(srv.URL, "", t.TempDir(), 1024, 5*time.Second, queue, nil, &fakeSourceSetter{})
+	loader := NewMediaLoader(srv.URL, "", t.TempDir(), t.TempDir(), 1024, 5*time.Second, queue, nil, &fakeSourceSetter{})
 	// Прямой вызов детерминированнее полного polling-цикла.
 	direct := &MediaLoaderJob{ID: "same-host-redirect", mediaType: models.MediaTypeAudio}
 	require.NoError(t, loader.importFile(t.Context(), direct, loaderResponse{DownloadURL: "/downloads/old"}))

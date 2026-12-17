@@ -62,7 +62,7 @@ func TestMediaLoaderImportsFileAndEnqueues(t *testing.T) {
 	queue := &fakeLoaderQueue{status: UploadJobStatus{Status: UploadJobDone, MediaID: 7}}
 	dir := t.TempDir()
 	sources := &fakeSourceSetter{}
-	loader := NewMediaLoader(srv.URL, "", dir, 1024, 5*time.Second, queue, nil, sources)
+	loader := NewMediaLoader(srv.URL, "", dir, t.TempDir(), 1024, 5*time.Second, queue, nil, sources)
 	job, err := loader.Submit(MediaLoaderRequest{URL: "https://example.com/video", Format: "mp4"})
 	require.NoError(t, err)
 	require.Equal(t, "queued", job.Status)
@@ -92,14 +92,54 @@ func TestMediaLoaderImportsFileAndEnqueues(t *testing.T) {
 	require.Equal(t, "https://example.com/video", savedURL)
 }
 
+func TestMediaLoaderAudioImportLandsInAudioLibrary(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/videos", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"download_url":"/downloads/song","filename":"song.mp3","content_type":"audio/mpeg","title":"Song"}`))
+	})
+	mux.HandleFunc("/downloads/song", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/mpeg")
+		_, _ = w.Write([]byte("audio-bytes"))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	queue := &fakeLoaderQueue{status: UploadJobStatus{Status: UploadJobDone, MediaID: 9}}
+	originals := t.TempDir()
+	audioDir := t.TempDir()
+	loader := NewMediaLoader(srv.URL, "", originals, audioDir, 1024, 5*time.Second, queue, nil, nil)
+	job, err := loader.Submit(MediaLoaderRequest{URL: "https://example.com/song", AudioOnly: true})
+	require.NoError(t, err)
+	require.Equal(t, "queued", job.Status)
+
+	require.Eventually(t, func() bool {
+		got, ok := loader.Get(job.ID)
+		return ok && got.Status == "done"
+	}, 15*time.Second, 10*time.Millisecond)
+
+	queue.mu.Lock()
+	require.Len(t, queue.enqueued, 1)
+	in := queue.enqueued[0]
+	queue.mu.Unlock()
+	require.Equal(t, models.MediaTypeAudio, in.MediaType)
+	require.DirExists(t, audioDir)
+	require.FileExists(t, filepath.Join(audioDir, "song.mp3"))
+	require.Equal(t, filepath.Join(audioDir, "song.mp3"), in.FilePath)
+	require.NoFileExists(t, filepath.Join(originals, "song.mp3"))
+	content, err := os.ReadFile(filepath.Join(audioDir, "song.mp3"))
+	require.NoError(t, err)
+	require.Equal(t, "audio-bytes", string(content))
+}
+
 func TestMediaLoaderRejectsInvalidURL(t *testing.T) {
-	loader := NewMediaLoader("http://127.0.0.1:1", "", t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
+	loader := NewMediaLoader("http://127.0.0.1:1", "", t.TempDir(), t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
 	_, err := loader.Submit(MediaLoaderRequest{URL: "file:///etc/passwd"})
 	require.Error(t, err)
 }
 
 func TestMediaLoaderDisabled(t *testing.T) {
-	loader := NewMediaLoader("", "", t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
+	loader := NewMediaLoader("", "", t.TempDir(), t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
 	_, err := loader.Submit(MediaLoaderRequest{URL: "https://example.com"})
 	require.ErrorIs(t, err, ErrMediaLoaderDisabled)
 }
@@ -154,7 +194,7 @@ func TestMediaLoaderRetriesConnectionReset(t *testing.T) {
 	defer srv.Close()
 
 	queue := &fakeLoaderQueue{status: UploadJobStatus{Status: UploadJobDone, MediaID: 3}}
-	loader := NewMediaLoader(srv.URL, "", t.TempDir(), 1024, 5*time.Second, queue, nil, nil)
+	loader := NewMediaLoader(srv.URL, "", t.TempDir(), t.TempDir(), 1024, 5*time.Second, queue, nil, nil)
 	job, err := loader.Submit(MediaLoaderRequest{URL: "https://example.com/retry", Format: "mp4"})
 	require.NoError(t, err)
 	require.Eventually(t, func() bool {
@@ -216,7 +256,7 @@ func TestMediaLoaderVideoUsesTranscodeQueue(t *testing.T) {
 
 	transcode := &fakeTranscodeQueue{status: TranscodeJobStatus{Status: TranscodeTaskDone, MediaID: 11}}
 	sources := &fakeSourceSetter{}
-	loader := NewMediaLoader(srv.URL, "", t.TempDir(), 1024, 5*time.Second, &fakeLoaderQueue{}, transcode, sources)
+	loader := NewMediaLoader(srv.URL, "", t.TempDir(), t.TempDir(), 1024, 5*time.Second, &fakeLoaderQueue{}, transcode, sources)
 	job, err := loader.Submit(MediaLoaderRequest{URL: "https://example.com/video", Format: "mp4"})
 	require.NoError(t, err)
 	require.Eventually(t, func() bool {
@@ -234,7 +274,7 @@ func TestMediaLoaderVideoUsesTranscodeQueue(t *testing.T) {
 }
 
 func TestMediaLoaderSnapshotRace(t *testing.T) {
-	loader := NewMediaLoader("http://127.0.0.1:1", "", t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
+	loader := NewMediaLoader("http://127.0.0.1:1", "", t.TempDir(), t.TempDir(), 1024, time.Second, &fakeLoaderQueue{}, nil, nil)
 	job := &MediaLoaderJob{ID: "race", mediaType: models.MediaTypeAudio}
 	var wg sync.WaitGroup
 	for i := 0; i < 8; i++ {

@@ -26,6 +26,10 @@ export function useFavoriteMedia(type: MediaType, enabled = true): Media[] {
 	return useQuery(favoritesAllQueryOptions(type, enabled)).data ?? [];
 }
 
+export function useFavoriteMediaQuery(type: MediaType, enabled = true) {
+	return useQuery(favoritesAllQueryOptions(type, enabled));
+}
+
 export function useFavoriteIds(type: MediaType, enabled = true) {
 	return useQuery({
 		...favoritesAllQueryOptions(type, enabled),

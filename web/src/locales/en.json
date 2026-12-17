@@ -145,6 +145,7 @@
 	"error.title": "Something went wrong",
 	"error.retry": "Try again",
 	"favorites.title": "Favorites",
+	"favorites.empty": "No favorite tracks yet",
 	"favorites.artists": "Favorite artists",
 	"artists.name": "Artist name",
 	"artists.rename": "Rename",

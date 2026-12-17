@@ -145,6 +145,7 @@
 	"error.title": "Что-то пошло не так",
 	"error.retry": "Попробовать снова",
 	"favorites.title": "Избранное",
+	"favorites.empty": "В избранном пока нет треков",
 	"favorites.artists": "Избранные исполнители",
 	"artists.name": "Имя исполнителя",
 	"artists.rename": "Переименовать",

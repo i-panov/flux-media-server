@@ -1,7 +1,6 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Media } from "@flux/shared";
 import { router } from "expo-router";
-import { Alert, Pressable, Text, View } from "react-native";
+import { Alert, View } from "react-native";
 import {
 	useFavoriteMedia,
 	useFavoriteMediaIds,
@@ -10,12 +9,9 @@ import {
 import { useContinueWatching } from "../api/progress";
 import { CatalogRows } from "../catalog/CatalogRows";
 import { t, useLanguage } from "../i18n";
-import { AudioCover } from "../player/AudioCover";
-import { useAudioActions } from "../player/AudioProvider";
 import { useTheme } from "../theme/ThemeProvider";
-import { continueProgressRatio, isRowVisible } from "./homeRows";
+import { continueProgressRatio } from "./homeRows";
 import { MediaRow, type MediaRowItem } from "./MediaRow";
-import { SectionHeader } from "./SectionHeader";
 
 const EMPTY_IDS: ReadonlySet<number> = new Set<number>();
 
@@ -81,133 +77,6 @@ export function VideoHomeRows({ hidden = false }: { hidden?: boolean }) {
 				onFavoriteItem={onToggleFavorite}
 			/>
 			<CatalogRows hidden={hidden} />
-		</View>
-	);
-}
-
-function AudioHomeList({
-	title,
-	items,
-	testID,
-	onPressItem,
-	onMenuItem,
-}: {
-	title: string;
-	items: readonly MediaRowItem[];
-	testID: string;
-	onPressItem: (item: MediaRowItem) => void;
-	onMenuItem: (item: MediaRowItem) => void;
-}) {
-	const { colors, spacing } = useTheme();
-	if (!isRowVisible(items)) return null;
-	return (
-		<View style={{ gap: spacing.sm }} testID={testID}>
-			<SectionHeader
-				title={title}
-				titleStyle={{ fontSize: 16, fontWeight: "700" }}
-			/>
-			<View style={{ gap: spacing.xs }}>
-				{items.map((item) => (
-					<View
-						key={item.media.id}
-						style={{
-							flexDirection: "row",
-							alignItems: "center",
-							gap: spacing.sm,
-							padding: spacing.sm,
-							borderWidth: 1,
-							borderColor: colors.border,
-							borderRadius: 10,
-							backgroundColor: colors.surface,
-						}}
-					>
-						<Pressable
-							accessibilityRole="button"
-							accessibilityLabel={item.media.title}
-							onPress={() => onPressItem(item)}
-							style={{
-								flex: 1,
-								flexDirection: "row",
-								alignItems: "center",
-								gap: spacing.sm,
-							}}
-						>
-							<AudioCover media={item.media} size={48} />
-							<View style={{ flex: 1 }}>
-								<Text
-									numberOfLines={1}
-									style={{
-										color: colors.text,
-										fontSize: 15,
-										fontWeight: "600",
-									}}
-								>
-									{item.media.title}
-								</Text>
-								<Text
-									numberOfLines={1}
-									style={{ color: colors.textMuted, fontSize: 12 }}
-								>
-									{item.media.artists.map((artist) => artist.name).join(", ") ||
-										t("audio.player.unknownArtist")}
-								</Text>
-							</View>
-						</Pressable>
-						<Pressable
-							accessibilityRole="button"
-							accessibilityLabel={t("media.actions")}
-							onPress={() => onMenuItem(item)}
-							hitSlop={8}
-							testID={`audio-home-${item.media.id}-menu`}
-						>
-							<Ionicons
-								name="ellipsis-horizontal"
-								size={20}
-								color={colors.textMuted}
-							/>
-						</Pressable>
-					</View>
-				))}
-			</View>
-		</View>
-	);
-}
-
-export function AudioHomeRows({
-	hidden = false,
-	onMenuItem,
-}: {
-	hidden?: boolean;
-	onMenuItem: (media: Media) => void;
-}) {
-	useLanguage();
-	const { spacing } = useTheme();
-	const favorites = useFavoriteMedia("audio");
-	const { playQueue } = useAudioActions();
-
-	if (hidden) {
-		return null;
-	}
-
-	const play = (media: Media) => {
-		playQueue([media], 0);
-	};
-
-	const favoriteItems: MediaRowItem[] = favorites.map((media) => ({
-		media,
-		isFavorite: true,
-		testID: `favorite-card-${media.id}`,
-	}));
-
-	return (
-		<View style={{ gap: spacing.lg }}>
-			<AudioHomeList
-				title={t("favorites.title")}
-				items={favoriteItems}
-				testID="favorite-row"
-				onPressItem={(item) => play(item.media)}
-				onMenuItem={(item) => onMenuItem(item.media)}
-			/>
 		</View>
 	);
 }

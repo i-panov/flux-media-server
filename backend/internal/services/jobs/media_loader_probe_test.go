@@ -26,7 +26,7 @@ func TestProbeSeriesAcceptsFractionalDuration(t *testing.T) {
 	}))
 	defer server.Close()
 
-	loader := NewMediaLoader(server.URL, "", t.TempDir(), 1<<20, time.Second,
+	loader := NewMediaLoader(server.URL, "", t.TempDir(), t.TempDir(), 1<<20, time.Second,
 		fakeUploadEnqueuer{}, fakeTranscodeEnqueuer{}, nil)
 	probe, err := loader.ProbeSeries(context.Background(), "https://rutube.ru/video/1/")
 	require.NoError(t, err)
@@ -43,7 +43,7 @@ func TestProbeSingleVideoAcceptsFractionalDuration(t *testing.T) {
 	}))
 	defer server.Close()
 
-	loader := NewMediaLoader(server.URL, "", t.TempDir(), 1<<20, time.Second,
+	loader := NewMediaLoader(server.URL, "", t.TempDir(), t.TempDir(), 1<<20, time.Second,
 		fakeUploadEnqueuer{}, fakeTranscodeEnqueuer{}, nil)
 	probe, err := loader.ProbeSeries(context.Background(), "https://example.com/clip")
 	require.NoError(t, err)

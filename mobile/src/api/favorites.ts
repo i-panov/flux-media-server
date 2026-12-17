@@ -67,6 +67,10 @@ export function useFavoriteMedia(type: FavoriteMediaType): Media[] {
 	return useQuery(favoritesQueryOptions(type)).data ?? [];
 }
 
+export function useFavoriteMediaQuery(type: FavoriteMediaType) {
+	return useQuery(favoritesQueryOptions(type));
+}
+
 export function useFavoriteMediaIds(type: FavoriteMediaType) {
 	return useQuery({
 		...favoritesQueryOptions(type),

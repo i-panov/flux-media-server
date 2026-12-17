@@ -300,6 +300,7 @@ export const ru = {
 	// biome-ignore lint/security/noSecrets: текст интерфейса, не секрет.
 	"continue.listening": "Продолжить прослушивание",
 	"favorites.title": "Избранное",
+	"favorites.empty": "В избранном пока нет треков",
 	"audio.player.play": "Слушать",
 	"audio.player.pause": "Пауза",
 	"audio.player.next": "Следующий трек",
@@ -729,6 +730,7 @@ export const en: Record<keyof typeof ru, string> = {
 	"continue.watching": "Continue watching",
 	"continue.listening": "Continue listening",
 	"favorites.title": "Favorites",
+	"favorites.empty": "No favorite tracks yet",
 	"audio.player.play": "Play",
 	"audio.player.pause": "Pause",
 	"audio.player.next": "Next track",

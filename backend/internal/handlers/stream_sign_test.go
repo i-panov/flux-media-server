@@ -93,6 +93,35 @@ func TestSignStreamsAndSignedStreamWithoutAuthorization(t *testing.T) {
 	rangeResp.Body.Close()
 }
 
+func TestSignedStreamServesSpecialFilenameCharacters(t *testing.T) {
+	app, libDir, mediaRepo, _ := setupSignedStreamTestApp(t)
+	signer := auth.NewStreamSigner("", "jwt-secret-at-least-32-characters-long", time.Hour)
+	names := []string{
+		"PiKi%20-%20Kawaii%20Kaiwai.mp3",
+		"hash#sign?.mp3",
+		"Пробел и юникод.mp3",
+	}
+	for _, name := range names {
+		path := filepath.Join(libDir, name)
+		require.NoError(t, os.WriteFile(path, []byte("0123456789abcdef"), 0644))
+		media := &models.Media{
+			Title: name, Type: models.MediaTypeAudio, FilePath: path, Duration: 1,
+		}
+		require.NoError(t, mediaRepo.Create(context.Background(), media))
+		exp, sig := signer.Sign(7, media.ID, 180)
+		streamURL := "/api/stream/" + strconv.FormatUint(uint64(media.ID), 10) +
+			"?uid=7&exp=" + strconv.FormatInt(exp, 10) + "&sig=" + sig
+		req := httptest.NewRequest("GET", streamURL, nil)
+		req.Header.Set("Range", "bytes=0-3")
+		resp, err := app.Test(req)
+		require.NoError(t, err)
+		require.Equal(t, fiber.StatusPartialContent, resp.StatusCode, name)
+		body := streamBody(t, resp)
+		resp.Body.Close()
+		assert.Equal(t, "0123", string(body), name)
+	}
+}
+
 func TestSignedStreamRejectsInvalidAndExpired(t *testing.T) {
 	app, _, _, _ := setupSignedStreamTestApp(t)
 

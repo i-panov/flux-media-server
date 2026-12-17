@@ -121,7 +121,7 @@ func TestRecoverPanicReportsPanicAndSkipsCallbackWithoutPanic(t *testing.T) {
 
 func TestMediaLoaderStopCancelsInFlightJobs(t *testing.T) {
 	server, started := blockingLoader(t)
-	loader := NewMediaLoader(server.URL, "", t.TempDir(), 1<<20, time.Hour, &fakeLoaderQueue{}, nil, nil)
+	loader := NewMediaLoader(server.URL, "", t.TempDir(), t.TempDir(), 1<<20, time.Hour, &fakeLoaderQueue{}, nil, nil)
 	t.Cleanup(loader.Stop)
 
 	job, err := loader.Submit(MediaLoaderRequest{URL: "https://example.com/watch?v=1"})
@@ -137,7 +137,7 @@ func TestMediaLoaderStopCancelsInFlightJobs(t *testing.T) {
 
 func TestMediaLoaderSurvivesPanicInJob(t *testing.T) {
 	server := fileLoader(t, `{"download_url":"/downloads/token","filename":"Video.mp4","content_type":"video/mp4"}`)
-	loader := NewMediaLoader(server.URL, "", t.TempDir(), 1<<20, 5*time.Second, newPanickingQueue(), nil, nil)
+	loader := NewMediaLoader(server.URL, "", t.TempDir(), t.TempDir(), 1<<20, 5*time.Second, newPanickingQueue(), nil, nil)
 
 	job, err := loader.Submit(MediaLoaderRequest{URL: "https://example.com/video"})
 	require.NoError(t, err)
@@ -162,7 +162,7 @@ func TestImportServiceStopCancelsRunningJobs(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, repository.AutoMigrate(db))
 	server, started := blockingLoader(t)
-	loader := NewMediaLoader(server.URL, "", t.TempDir(), 1<<20, time.Hour, fakeUploadEnqueuer{}, nil, nil)
+	loader := NewMediaLoader(server.URL, "", t.TempDir(), t.TempDir(), 1<<20, time.Hour, fakeUploadEnqueuer{}, nil, nil)
 	t.Cleanup(loader.Stop)
 	service := NewImportService(loader, repository.NewWorkRepository(db), repository.NewImportRepository(db))
 	t.Cleanup(service.Stop)
@@ -188,7 +188,7 @@ func TestImportServiceSurvivesPanicInJob(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, repository.AutoMigrate(db))
 	server := fileLoader(t, singleEpisodeReady)
-	loader := NewMediaLoader(server.URL, "", t.TempDir(), 1<<20, 5*time.Second, newPanickingQueue(), nil, nil)
+	loader := NewMediaLoader(server.URL, "", t.TempDir(), t.TempDir(), 1<<20, 5*time.Second, newPanickingQueue(), nil, nil)
 	t.Cleanup(loader.Stop)
 	service := NewImportService(loader, repository.NewWorkRepository(db), repository.NewImportRepository(db))
 	t.Cleanup(service.Stop)

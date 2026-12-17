@@ -36,6 +36,7 @@ type MediaLoader struct {
 	client    *http.Client
 	download  *http.Client
 	originals string
+	audioPath string
 	maxBytes  int64
 	// downloadTimeout ограничивает скачивание файла с loader'а целиком:
 	// клиент скачивания без общего таймаута висел бы вечно.
@@ -128,7 +129,7 @@ var (
 	ErrMediaLoaderJobGone  = errors.New("media loader job not found")
 )
 
-func NewMediaLoader(cfgURL, token, originals string, maxBytes int64, timeout time.Duration, queue uploadEnqueuer, transcode transcodeEnqueuer, sources mediaSourceSetter) *MediaLoader {
+func NewMediaLoader(cfgURL, token, originals, audioPath string, maxBytes int64, timeout time.Duration, queue uploadEnqueuer, transcode transcodeEnqueuer, sources mediaSourceSetter) *MediaLoader {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
@@ -171,6 +172,7 @@ func NewMediaLoader(cfgURL, token, originals string, maxBytes int64, timeout tim
 		download:        download,
 		downloadTimeout: mediaLoaderDownloadTimeout,
 		originals:       originals,
+		audioPath:       audioPath,
 		maxBytes:        maxBytes,
 		queue:           queue,
 		transcode:       transcode,
@@ -528,7 +530,21 @@ func (m *MediaLoader) importFile(ctx context.Context, job *MediaLoaderJob, out l
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("media loader download: %s", resp.Status)
 	}
-	if err := os.MkdirAll(m.originals, 0750); err != nil {
+	mediaType := job.mediaType
+	if strings.HasPrefix(out.ContentType, "audio/") {
+		mediaType = models.MediaTypeAudio
+	}
+	// Аудио сразу кладём в библиотеку: upload-очередь не переносит файл и
+	// создаёт запись с тем же путём. Оставленный в originals файл потом
+	// недоступен стримеру (разрешены только media-корни).
+	destDir := m.originals
+	if mediaType == models.MediaTypeAudio {
+		if strings.TrimSpace(m.audioPath) == "" {
+			return fmt.Errorf("media loader: audio path is not configured")
+		}
+		destDir = m.audioPath
+	}
+	if err := os.MkdirAll(destDir, 0750); err != nil {
 		return err
 	}
 	filename := safeLoaderFilename(out.Filename)
@@ -544,7 +560,7 @@ func (m *MediaLoader) importFile(ctx context.Context, job *MediaLoaderJob, out l
 		}
 		filename += ext
 	}
-	tmp, err := os.CreateTemp(m.originals, ".loader-*")
+	tmp, err := os.CreateTemp(destDir, ".loader-*")
 	if err != nil {
 		return err
 	}
@@ -564,17 +580,13 @@ func (m *MediaLoader) importFile(ctx context.Context, job *MediaLoaderJob, out l
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	final := uniqueLoaderPath(m.originals, filename)
+	final := uniqueLoaderPath(destDir, filename)
 	if err := os.Rename(tmpPath, final); err != nil {
 		return err
 	}
 	m.mu.Lock()
 	job.Filename = filepath.Base(final)
 	m.mu.Unlock()
-	mediaType := job.mediaType
-	if strings.HasPrefix(out.ContentType, "audio/") {
-		mediaType = models.MediaTypeAudio
-	}
 	if ctx.Err() != nil {
 		_ = os.Remove(final)
 		return ctx.Err()

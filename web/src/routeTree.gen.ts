@@ -26,6 +26,7 @@ import { Route as ArtistsIndexRouteImport } from './routes/artists.index'
 import { Route as ArtistsIdRouteImport } from './routes/artists.$id'
 import { Route as AudioIndexRouteImport } from './routes/audio.index'
 import { Route as AudioIdRouteImport } from './routes/audio.$id'
+import { Route as AudioFavoritesRouteImport } from './routes/audio.favorites'
 import { Route as CollectionsIdRouteImport } from './routes/collections.$id'
 import { Route as FranchisesIndexRouteImport } from './routes/franchises.index'
 import { Route as FranchisesIdRouteImport } from './routes/franchises.$id'
@@ -121,6 +122,11 @@ const AudioIdRoute = AudioIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AudioRoute,
 } as any)
+const AudioFavoritesRoute = AudioFavoritesRouteImport.update({
+  id: '/favorites',
+  path: '/favorites',
+  getParentRoute: () => AudioRoute,
+} as any)
 const CollectionsIdRoute = CollectionsIdRouteImport.update({
   id: '/collections/$id',
   path: '/collections/$id',
@@ -183,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/video': typeof VideoRouteWithChildren
   '/artists/$id': typeof ArtistsIdRoute
   '/audio/$id': typeof AudioIdRoute
+  '/audio/favorites': typeof AudioFavoritesRoute
   '/collections/$id': typeof CollectionsIdRoute
   '/franchises/$id': typeof FranchisesIdRoute
   '/memes/$id': typeof MemesIdRoute
@@ -206,6 +213,7 @@ export interface FileRoutesByTo {
   '/upload': typeof UploadRoute
   '/artists/$id': typeof ArtistsIdRoute
   '/audio/$id': typeof AudioIdRoute
+  '/audio/favorites': typeof AudioFavoritesRoute
   '/collections/$id': typeof CollectionsIdRoute
   '/franchises/$id': typeof FranchisesIdRoute
   '/memes/$id': typeof MemesIdRoute
@@ -235,6 +243,7 @@ export interface FileRoutesById {
   '/video': typeof VideoRouteWithChildren
   '/artists/$id': typeof ArtistsIdRoute
   '/audio/$id': typeof AudioIdRoute
+  '/audio/favorites': typeof AudioFavoritesRoute
   '/collections/$id': typeof CollectionsIdRoute
   '/franchises/$id': typeof FranchisesIdRoute
   '/memes/$id': typeof MemesIdRoute
@@ -265,6 +274,7 @@ export interface FileRouteTypes {
     | '/video'
     | '/artists/$id'
     | '/audio/$id'
+    | '/audio/favorites'
     | '/collections/$id'
     | '/franchises/$id'
     | '/memes/$id'
@@ -288,6 +298,7 @@ export interface FileRouteTypes {
     | '/upload'
     | '/artists/$id'
     | '/audio/$id'
+    | '/audio/favorites'
     | '/collections/$id'
     | '/franchises/$id'
     | '/memes/$id'
@@ -316,6 +327,7 @@ export interface FileRouteTypes {
     | '/video'
     | '/artists/$id'
     | '/audio/$id'
+    | '/audio/favorites'
     | '/collections/$id'
     | '/franchises/$id'
     | '/memes/$id'
@@ -469,6 +481,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AudioIdRouteImport
       parentRoute: typeof AudioRoute
     }
+    '/audio/favorites': {
+      id: '/audio/favorites'
+      path: '/favorites'
+      fullPath: '/audio/favorites'
+      preLoaderRoute: typeof AudioFavoritesRouteImport
+      parentRoute: typeof AudioRoute
+    }
     '/collections/$id': {
       id: '/collections/$id'
       path: '/collections/$id'
@@ -537,11 +556,13 @@ declare module '@tanstack/react-router' {
 
 interface AudioRouteChildren {
   AudioIdRoute: typeof AudioIdRoute
+  AudioFavoritesRoute: typeof AudioFavoritesRoute
   AudioIndexRoute: typeof AudioIndexRoute
 }
 
 const AudioRouteChildren: AudioRouteChildren = {
   AudioIdRoute: AudioIdRoute,
+  AudioFavoritesRoute: AudioFavoritesRoute,
   AudioIndexRoute: AudioIndexRoute,
 }
 

@@ -365,10 +365,13 @@ func (h *MediaHandler) serveStream(c *fiber.Ctx, id uint) error {
 
 	c.Set("Content-Type", services.MimeTypeByExt(strings.ToLower(filepath.Ext(resolvedPath))))
 
+	// SendFile передаёт путь в fasthttp как request URI, а тот декодирует
+	// percent-escapes: сырой путь с `%20`/`#`/`?` превратился бы в другое
+	// имя файла. Экранируем файловый путь в корректный URI-путь.
 	// SendFile сам возвращает 404 (fiber.Error) для отсутствующего файла.
 	// Отдельный os.Stat не нужен — он давал бы лишний системный вызов,
 	// а fasthttp всё равно проверяет файл при отправке.
-	if err := c.SendFile(resolvedPath); err != nil {
+	if err := c.SendFile((&url.URL{Path: resolvedPath}).EscapedPath()); err != nil {
 		var fiberErr *fiber.Error
 		if errors.As(err, &fiberErr) && fiberErr.Code == fiber.StatusNotFound {
 			// Не возвращаем текст ошибки SendFile — он содержит путь ФС.
