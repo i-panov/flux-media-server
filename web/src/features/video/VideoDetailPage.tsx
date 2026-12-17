@@ -26,6 +26,7 @@ import { MediaAdminActions } from "../media/MediaAdminActions";
 import { MetaItem } from "../media/MetaItem";
 import { useMediaProgress } from "../media/useMediaProgress";
 import { clickNode, TVFocusScope, useTVFocusable } from "../tv/tvFocus";
+import { useTVMode } from "../tv/useTVMode";
 import { useVideoRate } from "./speed/useVideoRate";
 import { VideoSpeedSelect } from "./speed/VideoSpeedSelect";
 import { TVVideoControls } from "./TVVideoControls";
@@ -88,6 +89,7 @@ export function SubTrack({
 
 // eslint-disable-next-line max-lines-per-function -- экран собран из секций, рефакторинг вне этапа.
 export function VideoDetailPage() {
+	const { capabilities } = useTVMode();
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const { id } = useParams({ from: "/video/$id" });
@@ -205,6 +207,7 @@ export function VideoDetailPage() {
 	}
 
 	const item = media.data;
+	const filename = item.filename === "" ? item.title : item.filename;
 	const posterURL = item.has_cover
 		? `/api/media/${item.id}/cover`
 		: item.has_thumbnail
@@ -301,6 +304,16 @@ export function VideoDetailPage() {
 						</Title>
 						<Group gap="xs">
 							<FavoriteButton mediaId={item.id} type="video" />
+							{capabilities.canDownload && (
+								<Button
+									component="a"
+									variant="light"
+									href={`/api/media/${item.id}/stream`}
+									download={filename}
+								>
+									{t("video.download")}
+								</Button>
+							)}
 							{LEGACY_COLLECTIONS_ENABLED && (
 								<AddToCollectionButton mediaId={item.id} type="video" />
 							)}

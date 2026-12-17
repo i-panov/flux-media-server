@@ -23,9 +23,9 @@ import { LEGACY_COLLECTIONS_ENABLED } from "../../src/collections/legacy";
 import { AddToCollectionSheet } from "../../src/components/AddToCollectionSheet";
 import { AuthGate } from "../../src/components/AuthGate";
 import { ChangeCoverSheet } from "../../src/components/ChangeCoverSheet";
-import { DownloadButton } from "../../src/components/DownloadButton";
 import { EmptyState } from "../../src/components/EmptyState";
 import { ErrorState } from "../../src/components/ErrorState";
+import { VideoDownloadActions } from "../../src/components/SaveFileButton";
 import { Screen } from "../../src/components/Screen";
 import { VideoClipAction } from "../../src/components/VideoClipAction";
 import { VideoMeta } from "../../src/components/VideoMeta";
@@ -419,9 +419,7 @@ function VideoDetailContent() {
 					selected={isFavorite}
 					danger={isFavorite}
 				/>
-				{tvCapabilities.canDownload && (
-					<DownloadButton media={item} testID="video-detail-download" />
-				)}
+				{tvCapabilities.canDownload && <VideoDownloadActions media={item} />}
 				{LEGACY_COLLECTIONS_ENABLED && (
 					<ActionButton
 						icon="folder-open-outline"

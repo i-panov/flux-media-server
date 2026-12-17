@@ -25,8 +25,8 @@ cd backend && docker compose up -d       # прод-путь, host :${HOST_PORT:
 
 - Ветка `master`; изменения этого цикла (каркас очередей, goose-миграции,
   пикеры mobile) закоммичены и запушены.
-- Версии: backend **1.0.48**, web **0.1.57**, mobile **0.1.60**
-  (versionCode 78), shared **0.2.2**.
+- Версии: backend **1.0.48**, web **0.1.58**, mobile **0.1.61**
+  (versionCode 79), shared **0.2.2**.
 - Гейты зелёные: backend 13 пакетов, shared 187 тестов, web 252 теста
   (`lint` без ошибок и предупреждений, `knip` чист), mobile 393 теста,
   `golangci-lint` 0 issues, `gofmt`/`go vet` чисто.

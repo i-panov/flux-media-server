@@ -51,6 +51,7 @@
 	"video.back": "Back to videos",
 	"video.notFound": "Video not found",
 	"video.loadError": "Failed to load the video",
+	"video.download": "Download",
 	"video.subsError": "Failed to load subtitles",
 	"video.meta.duration": "Duration",
 	"video.meta.views": "Views",

@@ -51,6 +51,7 @@
 	"video.back": "К списку видео",
 	"video.notFound": "Видео не найдено",
 	"video.loadError": "Не удалось загрузить видео",
+	"video.download": "Скачать",
 	"video.subsError": "Не удалось загрузить субтитры",
 	"video.meta.duration": "Длительность",
 	"video.meta.views": "Просмотры",
