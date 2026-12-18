@@ -1,6 +1,11 @@
 import type { AudioQueueState, Media } from "@flux/shared";
 import { describe, expect, it } from "vitest";
-import { advanceFromTrackChanged, decideFinish } from "./playlistEvents";
+import {
+	advanceFromTrackChanged,
+	decideFinish,
+	shouldSyncExternalPause,
+	updateHistoryForTrackChange,
+} from "./playlistEvents";
 import type { AudioWindowEntry } from "./playlistSync";
 
 function media(id: number): Media {
@@ -165,5 +170,87 @@ describe("playlistEvents.decideFinish", () => {
 			desiredPlaying: false,
 		});
 		expect(decision).toEqual({ kind: "stop" });
+	});
+});
+
+describe("внешняя пауза", () => {
+	const base = {
+		playing: false,
+		isBuffering: false,
+		isLoaded: true,
+		desiredPlaying: true,
+		syncing: 0,
+		pendingSeek: false,
+		sincePlayIntentMs: 5000,
+		graceMs: 1500,
+	};
+
+	it("внешняя пауза после grace выравнивает намерение", () => {
+		expect(shouldSyncExternalPause(base)).toBe(true);
+	});
+
+	it("эхо pause/play в grace-окне и во время sync игнорируется", () => {
+		expect(shouldSyncExternalPause({ ...base, sincePlayIntentMs: 500 })).toBe(
+			false,
+		);
+		expect(shouldSyncExternalPause({ ...base, syncing: 1 })).toBe(false);
+		expect(shouldSyncExternalPause({ ...base, pendingSeek: true })).toBe(false);
+		expect(shouldSyncExternalPause({ ...base, isBuffering: true })).toBe(false);
+		expect(shouldSyncExternalPause({ ...base, isLoaded: false })).toBe(false);
+		expect(shouldSyncExternalPause({ ...base, desiredPlaying: false })).toBe(
+			false,
+		);
+		expect(shouldSyncExternalPause({ ...base, playing: true })).toBe(false);
+	});
+});
+
+describe("история переходов", () => {
+	it("вперёд пушит прошлый индекс, если controls ещё не сделал этого", () => {
+		const history: number[] = [0];
+		updateHistoryForTrackChange({
+			history,
+			stateIndex: 1,
+			nextIndex: 2,
+			previousIndex: 1,
+			currentIndex: 2,
+			historyWasPushed: true,
+		});
+		expect(history).toEqual([0, 1]);
+	});
+
+	it("не дублирует индекс, уже положенный controls.select/next", () => {
+		const history: number[] = [0, 1];
+		updateHistoryForTrackChange({
+			history,
+			stateIndex: 1,
+			nextIndex: 2,
+			previousIndex: 1,
+			currentIndex: 2,
+			historyWasPushed: true,
+		});
+		expect(history).toEqual([0, 1]);
+	});
+
+	it("назад снимает верх истории, если он указывает на новый индекс", () => {
+		const history: number[] = [0, 2];
+		updateHistoryForTrackChange({
+			history,
+			stateIndex: 2,
+			nextIndex: 1,
+			previousIndex: 2,
+			currentIndex: 1,
+			historyWasPushed: false,
+		});
+		expect(history).toEqual([0, 2]);
+		const target: number[] = [0, 1];
+		updateHistoryForTrackChange({
+			history: target,
+			stateIndex: 2,
+			nextIndex: 1,
+			previousIndex: 2,
+			currentIndex: 1,
+			historyWasPushed: false,
+		});
+		expect(target).toEqual([0]);
 	});
 });

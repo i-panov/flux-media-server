@@ -16,7 +16,8 @@ const streamSigningContext = "flux-stream-signing-v1"
 const maxStreamTokenTTL = 24 * time.Hour
 
 // StreamSigner выпускает и проверяет stateless signed URL для /api/stream/:id.
-// Подпись покрывает userId, mediaId и exp; БД/Redis не нужны.
+// Подпись покрывает userId, sessionID (sid сессии устройства), mediaId и exp;
+// БД/Redis для самой подписи не нужны, а живучесть сессии проверяет хендлер.
 type StreamSigner struct {
 	key   []byte
 	ttl   time.Duration
@@ -52,23 +53,24 @@ func (s *StreamSigner) TTLFor(durationSeconds int) time.Duration {
 	return ttl
 }
 
-// Sign возвращает exp (unix seconds) и base64url-подпись для пользователя/медиа.
-func (s *StreamSigner) Sign(userID, mediaID uint, durationSeconds int) (int64, string) {
+// Sign возвращает exp (unix seconds) и base64url-подпись для пользователя,
+// сессии/медиа. Пустой sessionID допустим для legacy-сессий.
+func (s *StreamSigner) Sign(userID uint, sessionID string, mediaID uint, durationSeconds int) (int64, string) {
 	exp := s.nowFn().Add(s.TTLFor(durationSeconds)).Unix()
-	return exp, s.signature(userID, mediaID, exp)
+	return exp, s.signature(userID, sessionID, mediaID, exp)
 }
 
-func (s *StreamSigner) signature(userID, mediaID uint, exp int64) string {
+func (s *StreamSigner) signature(userID uint, sessionID string, mediaID uint, exp int64) string {
 	mac := hmac.New(sha256.New, s.key)
-	_, _ = fmt.Fprintf(mac, "v1|%d|%d|%d", userID, mediaID, exp)
+	_, _ = fmt.Fprintf(mac, "v1|%d|%s|%d|%d", userID, sessionID, mediaID, exp)
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
 // Verify проверяет подпись и срок действия. Сравнение константное по времени.
-func (s *StreamSigner) Verify(userID, mediaID uint, exp int64, sig string) bool {
+func (s *StreamSigner) Verify(userID uint, sessionID string, mediaID uint, exp int64, sig string) bool {
 	if exp <= s.nowFn().Unix() {
 		return false
 	}
-	expected := s.signature(userID, mediaID, exp)
+	expected := s.signature(userID, sessionID, mediaID, exp)
 	return subtle.ConstantTimeCompare([]byte(expected), []byte(sig)) == 1
 }

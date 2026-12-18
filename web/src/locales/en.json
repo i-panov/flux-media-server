@@ -12,6 +12,7 @@
 	"admin.title": "Administration",
 	"common.loading": "Loading...",
 	"common.retry": "Retry",
+	"common.downloadError": "Failed to download file",
 	"common.notFound": "Page not found",
 	"common.backHome": "Back home",
 	"common.emptyFallback": "—",

@@ -22,6 +22,7 @@ import type { Media } from "../../core/media";
 import { AddToCollectionButton } from "../collections/AddToCollectionButton";
 import { LEGACY_COLLECTIONS_ENABLED } from "../collections/legacy";
 import { FavoriteButton } from "../favorites/FavoriteButton";
+import { DownloadMediaButton } from "../media/DownloadMediaButton";
 import { MediaAdminActions } from "../media/MediaAdminActions";
 import { MetaItem } from "../media/MetaItem";
 import { useMediaProgress } from "../media/useMediaProgress";
@@ -207,7 +208,6 @@ export function VideoDetailPage() {
 	}
 
 	const item = media.data;
-	const filename = item.filename === "" ? item.title : item.filename;
 	const posterURL = item.has_cover
 		? `/api/media/${item.id}/cover`
 		: item.has_thumbnail
@@ -305,14 +305,11 @@ export function VideoDetailPage() {
 						<Group gap="xs">
 							<FavoriteButton mediaId={item.id} type="video" />
 							{capabilities.canDownload && (
-								<Button
-									component="a"
-									variant="light"
-									href={`/api/media/${item.id}/stream`}
-									download={filename}
-								>
-									{t("video.download")}
-								</Button>
+								<DownloadMediaButton
+									media={item}
+									label={t("video.download")}
+									testID="video-download"
+								/>
 							)}
 							{LEGACY_COLLECTIONS_ENABLED && (
 								<AddToCollectionButton mediaId={item.id} type="video" />

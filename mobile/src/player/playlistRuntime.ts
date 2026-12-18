@@ -122,3 +122,112 @@ export function pushHistory(
 	const MAX_HISTORY = 50;
 	historyRef.current = [...historyRef.current.slice(-(MAX_HISTORY - 1)), index];
 }
+
+export interface PlaylistRuntimeFactoryArgs {
+	readonly playlist: AudioPlaylist;
+	readonly optionsRef: MutableRef<AudioPlaylistPlayerOptions>;
+	readonly queueRef: MutableRef<AudioQueueState>;
+	readonly playedRef: MutableRef<ReadonlySet<number>>;
+	readonly shuffleRef: MutableRef<boolean>;
+	readonly repeatRef: MutableRef<RepeatMode>;
+	readonly statusRef: MutableRef<AudioPlaylistStatus>;
+	readonly desiredPlayingRef: MutableRef<boolean>;
+	readonly historyRef: MutableRef<number[]>;
+	readonly windowRef: MutableRef<AudioWindowEntry[]>;
+	readonly signedCacheRef: MutableRef<Map<number, SignedSource>>;
+	readonly syncSeqRef: MutableRef<number>;
+	readonly preserveFutureRef: MutableRef<boolean>;
+	readonly pendingSeekRef: MutableRef<PendingSeek | null>;
+	readonly retriedForRef: MutableRef<number | null>;
+	readonly setDesired: (value: boolean) => void;
+	readonly setLoading: (value: boolean) => void;
+	readonly setFailed: (value: boolean) => void;
+	readonly clearRenewTimer: () => void;
+}
+
+export function createPlaylistRuntime(
+	args: PlaylistRuntimeFactoryArgs,
+): PlaylistRuntime {
+	const {
+		playlist,
+		optionsRef,
+		queueRef,
+		playedRef,
+		shuffleRef,
+		repeatRef,
+		statusRef,
+		desiredPlayingRef,
+		historyRef,
+		windowRef,
+		signedCacheRef,
+		syncSeqRef,
+		preserveFutureRef,
+		pendingSeekRef,
+		retriedForRef,
+		setDesired,
+		setLoading,
+		setFailed,
+		clearRenewTimer,
+	} = args;
+	return {
+		playlist,
+		queueRef,
+		playedRef,
+		shuffleRef,
+		repeatRef,
+		statusRef,
+		desiredPlayingRef,
+		historyRef,
+		windowRef,
+		signedCacheRef,
+		syncSeqRef,
+		preserveFutureRef,
+		pendingSeekRef,
+		retriedForRef,
+		setDesired,
+		setLoading,
+		setFailed,
+		setQueue(next) {
+			syncSeqRef.current += 1;
+			queueRef.current = next;
+			optionsRef.current.setQueueState(next);
+		},
+		setPlayed(next) {
+			playedRef.current = next;
+			optionsRef.current.setPlayed(next);
+		},
+		setShuffleValue(next) {
+			shuffleRef.current = next;
+			optionsRef.current.setShuffle(next);
+		},
+		setRepeatValue(next) {
+			repeatRef.current = next;
+			optionsRef.current.setRepeat(next);
+		},
+		setPreserveFuture(value) {
+			preserveFutureRef.current = value;
+		},
+		clearHistory() {
+			historyRef.current = [];
+		},
+		pushHistory(index) {
+			pushHistory(historyRef, index);
+		},
+		popHistory() {
+			return historyRef.current.pop();
+		},
+		clearWindow() {
+			clearRenewTimer();
+			windowRef.current = [];
+			pendingSeekRef.current = null;
+			playlist.pause();
+			playlist.clear();
+			playlist.clearLockScreenControls();
+			setFailed(false);
+			setLoading(false);
+		},
+		clearSignedCache() {
+			signedCacheRef.current.clear();
+		},
+	};
+}

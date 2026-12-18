@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	useFavoriteMedia,
+	useFavoriteMediaQuery,
 	useToggleArtistFavorite,
 	useToggleFavorite,
 } from "./favorites";
@@ -129,5 +130,82 @@ describe("useToggleArtistFavorite", () => {
 		await waitFor(() => {
 			expect(result.current.isSuccess).toBe(true);
 		});
+	});
+});
+
+describe("useFavoriteMediaQuery", () => {
+	it("загружает все страницы избранного аудио", async () => {
+		const pageItem = (id: number) => ({
+			id,
+			title: `Track ${id}`,
+			filename: `${id}.mp3`,
+			year: 2026,
+			description: "",
+			type: "audio",
+			artists: [],
+			album: "",
+			genre: "",
+			duration: 100,
+			width: 0,
+			height: 0,
+			file_size: 1,
+			view_count: 0,
+			created_at: "2026-01-01T00:00:00Z",
+			source_url: "",
+		});
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce(
+				jsonResponse({
+					data: {
+						items: [
+							{
+								id: 11,
+								user_id: 1,
+								media_id: 1,
+								created_at: "2026-01-01T00:00:00Z",
+								media: pageItem(1),
+							},
+						],
+						total: 2,
+						limit: 1,
+						offset: 0,
+					},
+				}),
+			)
+			.mockResolvedValueOnce(
+				jsonResponse({
+					data: {
+						items: [
+							{
+								id: 12,
+								user_id: 1,
+								media_id: 2,
+								created_at: "2026-01-02T00:00:00Z",
+								media: pageItem(2),
+							},
+						],
+						total: 2,
+						limit: 1,
+						offset: 1,
+					},
+				}),
+			);
+		vi.stubGlobal("fetch", fetchMock);
+		const localClient = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+		const wrapper = ({ children }: { children: ReactNode }) => (
+			<QueryClientProvider client={localClient}>{children}</QueryClientProvider>
+		);
+		const { result } = renderHook(() => useFavoriteMediaQuery("audio"), {
+			wrapper,
+		});
+		await waitFor(() => {
+			expect(result.current.data).toHaveLength(2);
+		});
+		expect(result.current.data?.map((item) => item.id)).toEqual([1, 2]);
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(String(fetchMock.mock.calls[1]?.[0])).toContain("offset=1");
 	});
 });

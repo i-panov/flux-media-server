@@ -10,11 +10,15 @@ import { useEventListener } from "expo";
 import type { AudioPlaylist } from "expo-audio";
 import { useCallback, useEffect, useRef } from "react";
 import { useInvalidateContinueWatching } from "../api/progress";
+import type { MutableRef } from "./playlistRuntime";
+import type { AudioWindowEntry } from "./playlistSync";
 
 interface UseAudioProgressTrackingOptions {
 	/** Текущий трек; 0 — очередь пуста. */
 	mediaId: number;
 	playlist: AudioPlaylist;
+	/** Окно: по currentIndex события определяем фактический mediaId. */
+	windowRef: MutableRef<AudioWindowEntry[]>;
 	/** Окно загружено и готово принимать события прогресса. */
 	sourceReady: boolean;
 	/** Идёт подготовка/пересборка окна: статусы не сохраняем. */
@@ -48,6 +52,7 @@ function chainProgressWrite(
 export function useAudioProgressTracking({
 	mediaId,
 	playlist,
+	windowRef,
 	sourceReady,
 	sourceLoading,
 }: UseAudioProgressTrackingOptions): AudioProgressTracking {
@@ -65,12 +70,10 @@ export function useAudioProgressTracking({
 	const wasAwayFromStart = useRef(false);
 	const resetSent = useRef(false);
 	const writeChain = useRef<Promise<unknown>>(Promise.resolve());
-
 	useEffect(() => {
 		sourceReadyRef.current = sourceReady;
 		sourceLoadingRef.current = sourceLoading;
 	}, [sourceLoading, sourceReady]);
-
 	const persistFor = useCallback(
 		(trackId: number, position: number, duration: number, force: boolean) => {
 			const payload = buildProgressPayload(trackId, position, duration);
@@ -154,15 +157,52 @@ export function useAudioProgressTracking({
 		[notePosition],
 	);
 
+	const switchTrack = useCallback(
+		(nextId: number) => {
+			const previous = trackedIdRef.current;
+			const normalized = nextId > 0 ? nextId : null;
+			if (previous === normalized) {
+				return;
+			}
+			if (previous !== null && hasPlayed.current && !ended.current) {
+				persistFor(previous, lastPosition.current, lastDuration.current, true);
+			}
+			if (previous !== null) {
+				lastPosition.current = 0;
+				lastDuration.current = 0;
+				lastSavedPosition.current = -1;
+				lastSavedAt.current = null;
+				hasPlayed.current = false;
+				ended.current = false;
+				wasPlaying.current = false;
+				wasAwayFromStart.current = false;
+				resetSent.current = false;
+			}
+			trackedIdRef.current = normalized;
+		},
+		[persistFor],
+	);
+
+	// Статус нового трека может прийти до эффекта по mediaId: id берём из окна.
+	useEventListener(playlist, "trackChanged", ({ currentIndex }) => {
+		const entry = windowRef.current[currentIndex];
+		if (entry !== undefined) {
+			switchTrack(entry.media.id);
+		}
+	});
+
 	useEventListener(playlist, "playlistStatusUpdate", (event) => {
-		if (
-			sourceLoadingRef.current ||
-			!sourceReadyRef.current ||
-			trackedIdRef.current === null
-		) {
+		const nativeEntry = windowRef.current[event.currentIndex];
+		if (nativeEntry !== undefined) {
+			if (nativeEntry.media.id !== trackedIdRef.current) {
+				switchTrack(nativeEntry.media.id);
+			}
+		}
+		if (sourceLoadingRef.current || !sourceReadyRef.current) {
 			return;
 		}
 		const trackId = trackedIdRef.current;
+		if (trackId === null) return;
 		const current = Number.isFinite(event.currentTime)
 			? Math.max(event.currentTime, 0)
 			: 0;
@@ -205,23 +245,8 @@ export function useAudioProgressTracking({
 	// Смена трека (в т.ч. нативный автопереход): сохраняем позицию
 	// предыдущего и сбрасываем состояние, чтобы она не приклеилась к новому.
 	useEffect(() => {
-		const previous = trackedIdRef.current;
-		if (previous !== null && previous !== mediaId) {
-			if (hasPlayed.current && !ended.current) {
-				persistFor(previous, lastPosition.current, lastDuration.current, true);
-			}
-			lastPosition.current = 0;
-			lastDuration.current = 0;
-			lastSavedPosition.current = -1;
-			lastSavedAt.current = null;
-			hasPlayed.current = false;
-			ended.current = false;
-			wasPlaying.current = false;
-			wasAwayFromStart.current = false;
-			resetSent.current = false;
-		}
-		trackedIdRef.current = mediaId;
-	}, [mediaId, persistFor]);
+		switchTrack(mediaId);
+	}, [mediaId, switchTrack]);
 
 	useEffect(() => {
 		return () => {

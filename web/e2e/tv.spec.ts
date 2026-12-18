@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { stubEmptyLibraryMeta } from "./stubs";
 import { stubAuthedSession, stubVideoApi, videoItem } from "./video-fixtures";
 
+const FAVORITES_ROUTE = /\/audio\/favorites/;
 const VIDEO_LIST_PATTERN = /\/video(\?|$)/;
 const PLAYER_PATTERN = /\/player(\?|$)/;
 const VIDEO_DETAIL_ID_PATTERN = /\/video\/2(\?|$)/;
@@ -399,14 +400,53 @@ test("ТВ: детали с задержкой API получают фокус �
 	await expect(
 		page.getByRole("heading", { level: 1, name: "Второй фильм" }),
 	).toBeVisible();
+	await expect(page.getByTestId("video-download")).toHaveCount(0);
 	await expect.poll(() => activeFocusKey(page)).toBe("video-osd-play");
+});
+
+test("ТВ: плейлист избранного аудио доступен с пульта", async ({ page }) => {
+	await stubAudioForTV(page);
+	await page.route(
+		(url) => url.pathname === "/api/favorites",
+		(route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({
+					data: {
+						items: [
+							{
+								id: 1,
+								user_id: 1,
+								media_id: 1,
+								media: audioItem(1, "Первый трек"),
+								created_at: "2026-01-01T00:00:00Z",
+							},
+						],
+						total: 1,
+						limit: 200,
+						offset: 0,
+					},
+				}),
+			}),
+	);
+
+	await page.goto("/audio?tv=1");
+	await pressUntilFocusKey(
+		page,
+		"ArrowUp",
+		(key) => key === "audio-open-favorites",
+	);
+	await page.keyboard.press("Enter");
+	await expect(page).toHaveURL(FAVORITES_ROUTE);
+	await expect.poll(() => activeFocusKey(page)).toContain("audio-row-1");
 });
 
 test("ТВ: мини-плеер открывает полный аудиоплеер", async ({ page }) => {
 	await stubAudioForTV(page);
 
 	await page.goto("/audio?tv=1");
-	await expect.poll(() => activeFocusKey(page)).toContain("audio-row-1");
+	await pressUntilFocusKey(page, "ArrowDown", (key) => key === "audio-row-1");
 	await page.keyboard.press("Enter");
 	await expect(page.locator(".audio-mini-player")).toBeVisible();
 	await pressUntilFocusKey(

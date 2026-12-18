@@ -109,6 +109,34 @@ async function stubMemesApi(page: Page) {
 			}),
 	);
 	await page.route(
+		(url) => url.pathname === "/api/media/stream-sign",
+		(route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({
+					data: {
+						items: [
+							{
+								media_id: 1,
+								url: "/api/stream/1?sig=test",
+								expires_at: 9999999999,
+							},
+						],
+					},
+				}),
+			}),
+	);
+	await page.route(
+		(url) => url.pathname === "/api/stream/1",
+		(route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "image/png",
+				body: PIXEL_PNG,
+			}),
+	);
+	await page.route(
 		(url) => url.pathname === "/api/progress",
 		(route) =>
 			route.fulfill({
@@ -148,10 +176,10 @@ test("мемы: сетка, поиск, просмотрщик и скачива
 		page.getByRole("heading", { level: 1, name: "Первый мем" }),
 	).toBeVisible();
 	await expect(page.locator('img[src="/api/media/1/stream"]')).toBeVisible();
-	await expect(page.getByRole("link", { name: "Скачать" })).toHaveAttribute(
-		"download",
-		"meme-1.png",
-	);
+	const downloadPromise = page.waitForEvent("download");
+	await page.getByRole("button", { name: "Скачать" }).click();
+	const download = await downloadPromise;
+	expect(download.suggestedFilename()).toBe("meme-1.png");
 
 	await page.getByRole("button", { name: "К мемам" }).click();
 	await expect(page).toHaveURL(MEMES_LIST_PATTERN);

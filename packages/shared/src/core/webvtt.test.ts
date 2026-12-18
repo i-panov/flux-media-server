@@ -88,6 +88,16 @@ A &amp; B &lt;3
 `);
 		expect(cue?.text).toBe("A & B <3");
 	});
+
+	it("не падает на numeric entity вне диапазона Unicode", () => {
+		const cues = parseWebVtt(`WEBVTT
+
+00:00:00.000 --> 00:00:01.000
+&#1114112; &#x110000; &#xD800; &#33;
+`);
+		expect(cues).toHaveLength(1);
+		expect(cues[0]?.text).toBe("&#1114112; &#x110000; &#xD800; !");
+	});
 });
 
 describe("activeSubtitleText", () => {

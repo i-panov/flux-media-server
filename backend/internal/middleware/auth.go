@@ -18,6 +18,7 @@ import (
 const (
 	LocalsUserID    = "user_id"
 	LocalsUserEmail = "user_email"
+	LocalsSessionID = "session_id"
 )
 
 // Имена сессионных кук для веб-клиента. Мобильные клиенты ходят
@@ -38,6 +39,13 @@ func GetUserID(c *fiber.Ctx) (uint, bool) {
 func GetUserEmail(c *fiber.Ctx) (string, bool) {
 	email, ok := c.Locals(LocalsUserEmail).(string)
 	return email, ok
+}
+
+// GetSessionID возвращает sid сессии из access-токена (device_id); пусто у
+// токенов, выпущенных до привязки к сессии.
+func GetSessionID(c *fiber.Ctx) (string, bool) {
+	sessionID, ok := c.Locals(LocalsSessionID).(string)
+	return sessionID, ok && sessionID != ""
 }
 
 // TokenFromHeaders извлекает access-токен из заголовка Authorization
@@ -94,6 +102,9 @@ func AuthMiddleware(jwtService services.JWTService, users repository.UserReposit
 
 		c.Locals(LocalsUserID, user.ID)
 		c.Locals(LocalsUserEmail, user.Email)
+		if claims.SessionID != "" {
+			c.Locals(LocalsSessionID, claims.SessionID)
+		}
 
 		return c.Next()
 	}

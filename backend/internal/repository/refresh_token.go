@@ -120,6 +120,22 @@ func (r *RefreshTokenStore) DeleteByID(ctx context.Context, id, userID uint) err
 	return r.db.WithContext(ctx).Where("id = ? AND user_id = ?", id, userID).Delete(&models.RefreshToken{}).Error
 }
 
+// HasActiveDeviceSession сообщает, есть ли у пользователя живая сессия
+// данного устройства (для проверки sid в signed stream URL).
+func (r *RefreshTokenStore) HasActiveDeviceSession(ctx context.Context, userID uint, deviceID string) (bool, error) {
+	if deviceID == "" {
+		return false, nil
+	}
+	var count int64
+	err := r.db.WithContext(ctx).Model(&models.RefreshToken{}).
+		Where("user_id = ? AND device_id = ? AND expires_at > ?", userID, deviceID, time.Now()).
+		Count(&count).Error
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
 // ListByUserID returns active sessions for the device/session list.
 func (r *RefreshTokenStore) ListByUserID(ctx context.Context, userID uint) ([]models.RefreshToken, error) {
 	var tokens []models.RefreshToken

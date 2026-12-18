@@ -5,14 +5,14 @@ summary: Mobile на Expo + expo-router: маршруты app/, SecureStore-се
 tags: [module, mobile, expo, react-native, secure-store]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-10
+updated: 2026-12-18
 ---
 
 # mod-mobile — Expo-клиент
 
 ## Description
 
-Mobile — Expo-приложение на expo-router с паритетом основных функций web: OTP-вход, видео (поиск и сортировка, детали, плеер, resume, скорость, fullscreen, PiP), аудио (поиск и сортировка, очередь, shuffle/repeat, фон и lock screen, lyrics, артисты), библиотека (continue watching, избранное, коллекции с bulk, корзина), загрузка и метаданные, offline-скачивание и экспорт, тема и локали ru/en.[^1] Текущий релиз — 0.1.58 (versionCode 76).[^2]
+Mobile — Expo-приложение на expo-router с паритетом основных функций web: OTP-вход, видео (поиск и сортировка, детали, плеер, resume, скорость, fullscreen, PiP), аудио (поиск и сортировка, очередь, shuffle/repeat, фон и lock screen, lyrics, артисты), библиотека (continue watching, избранное, коллекции с bulk, корзина), загрузка и метаданные, offline-скачивание и экспорт, тема и локали ru/en.[^1] Текущий релиз — 0.1.62 (versionCode 80).[^2]
 
 Маршруты описаны в `app/`: табы `(tabs)/{video,audio,memes,settings}`, плюс `index`, `login`, `server`, `video/[id]`, `audio/[id]`, `player`, `artists/{index,[id]}`, `collections/[id]`, `upload`, `trash`, `downloads`, `activate`, `devices`, `media/[id]/edit`.[^3] Доменная логика разложена по `src/`: `auth/` (сессия, logout, `SessionResetProvider`, `AuthGate`), `api/` (shared `CoreFetcher` + query-хуки), `media/` (`authSource`/`imageSource`, `useAuthImageSource`), `player/` (`AudioProvider`, `AudioBar`, `VideoPlayer`, очередь, прогресс, offline-source), `downloads/` (`DownloadProvider`, индекс, лимит кеша, экспорт), `collections/`, `artists/`, `upload/`, `lyrics/`, `theme/`, `i18n/`, `components/`.[^4]
 
@@ -39,7 +39,8 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 - **Поколение сессии** увеличивается при выходе, смене сервера и входе — см. [[dec-session-epoch](pages/dec-session-epoch.md)].[^15]
 - **`AuthGate` различает `undefined` и `null`** и показывает «Повторить» при сетевой ошибке, а 401 от старого `/auth/me` при смене поколения больше не даёт экран ошибки.[^16] Без сохранённых access/refresh-токенов сессия сразу `null` без запроса `/auth/me` (не ждёт 5 с ретраев и не показывает ошибку недоступного сервера на холодном старте — сразу штатный вход); на экране ошибки показываются текст ошибки и текущий baseUrl; `RefreshError` 429/0 не ретраится пачкой (Verified 2026-12-16 по `mobile/src/auth/session.ts`, `mobile/src/components/AuthGate.tsx`).
 - **Ошибка холодного старта (исправлено в 0.1.56):** AuthGate показывал экран «Ошибка» после 5 с загрузок, если сервер был недоступен, даже без токенов. Теперь без сохранённых access/refresh сессия сразу ведёт на логин без сетевого запроса.
-- **Signed stream + нативный AudioPlaylist (0.1.58):** удалённый аудиопоток для нативной очереди идёт по короткоживущим HMAC-URL `/api/stream/{id}` (без Bearer в заголовках), JS держит скользящее окно `[prev?, current, next1, next2]` и подписанные URL в кэше с запасом по TTL; offline-треки — локальные `file://`.
+- **Signed stream + нативный AudioPlaylist (0.1.58, доработки 0.1.62):** удалённый аудиопоток для нативной очереди идёт по короткоживущим HMAC-URL `/api/stream/{id}` (без Bearer в заголовках), JS держит скользящее окно `[prev?, current, next1, next2]` и подписанные URL в кэше с запасом по TTL; offline-треки — локальные `file://`. Recovery не зацикливается (повтор помечается один раз до смены трека/ручного retry), устаревший recovery после смены трека игнорируется, `forceReload` переподписывает URL, таймер обновляет подписи хвоста окна до истечения TTL, `pendingSeek` не затирается инкрементальным синком, внешняя пауза (lock screen) не отменяется следующим sync, история «Назад» пушится из `trackChanged`/controls.
+- **Кнопка «Скачать как файл» на экране видео:** рядом с офлайн-кнопкой (`DownloadButton`) — `SaveFileButton` (`saveMediaFile`): preflight `/auth/me` обновляет сессию, `downloadAsync` проверяет HTTP-статус (тело ошибки не уходит в share sheet), временный каталог удаляется, на iOS `mimeType` не передаётся; защита от параллельного скачивания того же media.
 
 - **Подтверждение чужого входа:** `/activate` принимает код из deep link или вручную, в настройках есть «Активные устройства» с отзывом; на TV deep link подтверждения скрыт, потому что профиль read-only.[^17] Детали — [[flow-device-code-auth](pages/flow-device-code-auth.md)].
 

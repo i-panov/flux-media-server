@@ -5,7 +5,7 @@ summary: Go-сервис на Fiber + GORM + SQLite: composition root, слои 
 tags: [module, backend, go, fiber, gorm, sqlite]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-14
+updated: 2026-12-18
 ---
 
 # mod-backend — Go API, очереди и хранилище
@@ -37,6 +37,7 @@ Backend — слой, владеющий данными и отдающий API 
 - **Инвариант авторизации проверяется тестом:** обход всех зарегистрированных `/api`-роутов требует 401 без токена, кроме health и публичного auth.[^17]
 - **Признак наличия превью/обложки вычисляется, а не хранится:** колонки `media.thumbnail_url`/`cover_url` удалены миграцией v16; адрес превью — производное от id (`/api/media/<id>/thumb|cover`), а `has_thumbnail`/`has_cover` в JSON заполняет `MediaHandler` одним `filepath.Glob` по каталогу превью на запрос (как `artistCoverIndex` у артистов). Клиенты проверяют флаги и строят URL сами — см. [[dec-sqlite-cgo](pages/dec-sqlite-cgo.md)].
 - **Фоновые задачи защищены от паники и остановки:** `services.recoverPanic` переводит задачу в ошибку (процесс живёт), у `ImportService`, `MediaLoader`, `ClipService` и `MediaMaintenanceService` есть `Stop()`; `Shutdown` останавливает их до закрытия БД, чтобы горутина не писала в уже закрытую базу.
+- **Signed stream URL привязан к сессии:** `POST /api/media/stream-sign` подписывает `uid|sid|media|exp` (sid = device_id сессии из access-токена), публичный `GET /api/stream/:id` проверяет HMAC, срок, существование пользователя и живую сессию устройства (`HasActiveDeviceSession`); logout/revoke устройства закрывают выданные ссылки сразу. Токены старого формата без `sid` остаются привязаны к uid. Media-loader публикует файл без перезаписи (`os.Link`/O_EXCL-копия), резервирует путь до появления файла, нормализует `Content-Type` для выбора расширения и обновляет `job.mediaType` при аудио-override, чтобы `Cancel` отменял нужную очередь (Verified 2026-12-18 по `handlers/media.go`, `services/auth/stream_token.go`, `services/jobs/media_loader.go`).
 - **Очереди jobs используют общий каркас:** `services/jobs/queue.go` задаёт контракт `Claim → Execute → Finish`, `RequeueStale` (processing → queued при старте) и `Stop` (отмена контекста + ожидание; fail при остановке возвращает задание в queued, а не пишет terminal error), а также общий worker-loop, recover паники и sweep терминальных; доменные статусы и обработка передаются хуками (Verified 2026-12-14 по `queue.go`, `extract.go`, `upload_queue.go`, `transcode_scheduler.go`).
 
 ## Авторизация и устройства

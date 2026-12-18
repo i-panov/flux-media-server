@@ -43,13 +43,32 @@ function decodeEntities(text: string): string {
 			return named;
 		}
 		if (key.startsWith("#x")) {
-			return String.fromCodePoint(Number.parseInt(key.slice(2), 16));
+			return decodeCodePoint(key.slice(2), 16, _match);
 		}
 		if (key.startsWith("#")) {
-			return String.fromCodePoint(Number.parseInt(key.slice(1), 10));
+			return decodeCodePoint(key.slice(1), 10, _match);
 		}
 		return _match;
 	});
+}
+
+// Битый numeric entity не должен ронять разбор субтитров: вне диапазона
+// Unicode/суррогат оставляем как есть.
+function decodeCodePoint(
+	digits: string,
+	radix: 10 | 16,
+	original: string,
+): string {
+	const codePoint = Number.parseInt(digits, radix);
+	if (
+		!Number.isInteger(codePoint) ||
+		codePoint < 0 ||
+		codePoint > 0x10ffff ||
+		(codePoint >= 0xd800 && codePoint <= 0xdfff)
+	) {
+		return original;
+	}
+	return String.fromCodePoint(codePoint);
 }
 
 // WebVTT/ASS-разметка: RN Text не парсит HTML, теги иначе видны буквально.

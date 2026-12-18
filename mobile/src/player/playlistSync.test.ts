@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	type AudioWindowEntry,
 	applyAudioWindow,
+	nextWindowRenewalMs,
 	resolveWindowEntries,
 } from "./playlistSync";
 
@@ -363,5 +364,84 @@ describe("playlistSync.resolveWindowEntries", () => {
 		expect(signStreamsMock).toHaveBeenCalledTimes(1);
 		expect(cache.get(1)?.url).toBe(`https://h${STREAM_URL_1}`);
 		expect(result.currentSlot).toBe(0);
+	});
+});
+
+describe("playlistSync renewal and forceSign", () => {
+	it("forceSign игнорирует кэш и existing и запрашивает новые подписи", async () => {
+		resetApiConfig();
+		configureApi({ baseUrl: "https://h/api" });
+		signStreamsMock.mockReset();
+		signStreamsMock.mockResolvedValue({
+			1: { url: "/api/stream/1?fresh=1", expiresAt: FAR_FUTURE },
+		});
+		const state = queue([1], 0);
+		const cache = new Map([
+			[1, { url: "https://h/old", expiresAt: FAR_FUTURE }],
+		]);
+		const existing: AudioWindowEntry[] = [
+			{
+				queueIndex: 0,
+				media: media(1),
+				uri: "https://h/old-existing",
+				isLocal: false,
+				expiresAt: FAR_FUTURE,
+			},
+		];
+		const result = await resolveWindowEntries({
+			state,
+			planIndices: [0],
+			currentSlot: 0,
+			existing,
+			signedCache: cache,
+			getDownloadedPath: () => null,
+			forceSign: true,
+		});
+		expect(signStreamsMock).toHaveBeenCalledWith([1]);
+		expect(result.entries[0]?.uri).toBe("https://h/api/stream/1?fresh=1");
+		expect(cache.get(1)?.url).toBe("https://h/api/stream/1?fresh=1");
+	});
+
+	it("nextWindowRenewalMs считает запас только для не-текущих сетевых треков", () => {
+		const nowMs = 1_000_000_000_000;
+		const nowSec = Math.floor(nowMs / 1000);
+		const entries: AudioWindowEntry[] = [
+			{
+				queueIndex: 0,
+				media: media(1),
+				uri: "https://h/api/stream/1",
+				isLocal: false,
+				expiresAt: nowSec + 60,
+			},
+			{
+				queueIndex: 1,
+				media: media(2),
+				uri: "https://h/api/stream/2",
+				isLocal: false,
+				expiresAt: nowSec + 3600,
+			},
+			{
+				queueIndex: 2,
+				media: media(3),
+				uri: "file:///tmp/3.mp3",
+				isLocal: true,
+				expiresAt: null,
+			},
+			{
+				queueIndex: 3,
+				media: media(4),
+				uri: "https://h/api/stream/4",
+				isLocal: false,
+				expiresAt: nowSec + 1200,
+			},
+		];
+		// Текущий id=1 игнорируется; у id=2 остаток 3600-600=3000с,
+		// у id=4 — 1200-600=600с; выбирается ближайший.
+		expect(nextWindowRenewalMs(entries, 1, nowMs)).toBe(600_000);
+		// Если все подписи истекли — не чаще раза в секунду.
+		expect(nextWindowRenewalMs(entries, 1, (nowSec + 5000) * 1000)).toBe(1000);
+		// Только текущий/local — таймер не нужен.
+		const currentAndLocal = [...entries.slice(0, 1), ...entries.slice(2, 3)];
+		expect(nextWindowRenewalMs(currentAndLocal, 1, nowMs)).toBeNull();
 	});
 });

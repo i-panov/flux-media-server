@@ -27,15 +27,17 @@ type MediaHandler struct {
 	thumbSvc     *services.ThumbnailService
 	streamSigner *services.StreamSigner
 	userRepo     repository.UserRepository
+	sessions     repository.RefreshTokenRepository
 }
 
-func NewMediaHandler(mediaRepo repository.MediaRepository, streamer services.StreamerInterface, thumbSvc *services.ThumbnailService, signer *services.StreamSigner, userRepo repository.UserRepository) *MediaHandler {
+func NewMediaHandler(mediaRepo repository.MediaRepository, streamer services.StreamerInterface, thumbSvc *services.ThumbnailService, signer *services.StreamSigner, userRepo repository.UserRepository, sessions repository.RefreshTokenRepository) *MediaHandler {
 	return &MediaHandler{
 		mediaRepo:    mediaRepo,
 		streamer:     streamer,
 		thumbSvc:     thumbSvc,
 		streamSigner: signer,
 		userRepo:     userRepo,
+		sessions:     sessions,
 	}
 }
 
@@ -249,6 +251,7 @@ func (h *MediaHandler) SignStreams(c *fiber.Ctx) error {
 	if !ok {
 		return response.Error(c, fiber.StatusUnauthorized, "Unauthorized")
 	}
+	sessionID, _ := middleware.GetSessionID(c)
 	var req streamSignRequest
 	if err := c.BodyParser(&req); err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid request body")
@@ -285,9 +288,12 @@ func (h *MediaHandler) SignStreams(c *fiber.Ctx) error {
 		if !ok {
 			continue
 		}
-		exp, sig := h.streamSigner.Sign(userID, media.ID, media.Duration)
+		exp, sig := h.streamSigner.Sign(userID, sessionID, media.ID, media.Duration)
 		q := url.Values{}
 		q.Set("uid", strconv.FormatUint(uint64(userID), 10))
+		if sessionID != "" {
+			q.Set("sid", sessionID)
+		}
 		q.Set("exp", strconv.FormatInt(exp, 10))
 		q.Set("sig", sig)
 		items = append(items, signedStreamItem{
@@ -311,6 +317,7 @@ func (h *MediaHandler) SignedStream(c *fiber.Ctx) error {
 	rawUID := strings.TrimSpace(c.Query("uid"))
 	rawExp := strings.TrimSpace(c.Query("exp"))
 	sig := strings.TrimSpace(c.Query("sig"))
+	sessionID := strings.TrimSpace(c.Query("sid"))
 	if rawUID == "" || rawExp == "" || sig == "" {
 		return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired stream token")
 	}
@@ -319,11 +326,11 @@ func (h *MediaHandler) SignedStream(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired stream token")
 	}
 	exp, err := strconv.ParseInt(rawExp, 10, 64)
-	if err != nil || !h.streamSigner.Verify(uint(uid), id, exp, sig) {
+	if err != nil || !h.streamSigner.Verify(uint(uid), sessionID, id, exp, sig) {
 		return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired stream token")
 	}
-	// Отозванный/удалённый пользователь не должен сохранять доступ по
-	// ранее выданной ссылке до exp: проверяем, что uid ещё существует.
+	// Удалённый пользователь не должен сохранять доступ по ранее выданной
+	// ссылке до exp: проверяем, что uid ещё существует.
 	if h.userRepo != nil {
 		if _, err := h.userRepo.FindByID(c.UserContext(), uint(uid)); err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -331,6 +338,22 @@ func (h *MediaHandler) SignedStream(c *fiber.Ctx) error {
 			}
 			log.Printf("SignedStream: FindByID user %d: %v", uid, err)
 			return response.Error(c, fiber.StatusInternalServerError, "Failed to verify stream token")
+		}
+	}
+	// Logout/revoke устройства удаляет refresh-сессии; ссылка с sid
+	// перестаёт работать сразу, не дожидаясь exp. Токены старого формата
+	// без sid остаются привязаны только к существованию пользователя.
+	if sessionID != "" {
+		if h.sessions == nil {
+			return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired stream token")
+		}
+		active, err := h.sessions.HasActiveDeviceSession(c.UserContext(), uint(uid), sessionID)
+		if err != nil {
+			log.Printf("SignedStream: HasActiveDeviceSession user %d: %v", uid, err)
+			return response.Error(c, fiber.StatusInternalServerError, "Failed to verify stream token")
+		}
+		if !active {
+			return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired stream token")
 		}
 	}
 	return h.serveStream(c, id)

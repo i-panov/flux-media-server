@@ -2,9 +2,15 @@ import { apiFetch } from "@flux/shared";
 import { useEventListener } from "expo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
-import { advanceFromTrackChanged, decideFinish } from "./playlistEvents";
+import {
+	advanceFromTrackChanged,
+	decideFinish,
+	shouldSyncExternalPause,
+	updateHistoryForTrackChange,
+} from "./playlistEvents";
 import {
 	type AudioPlaylistPlayerOptions,
+	createPlaylistRuntime,
 	loopModeFor,
 	type PlaylistRuntime,
 	pushHistory,
@@ -12,8 +18,11 @@ import {
 import {
 	type AudioWindowEntry,
 	applyAudioWindow,
+	nextWindowRenewalMs,
+	pendingSeekAfterSync,
 	resolveWindowEntries,
 	type SignedSource,
+	shouldPauseAfterApply,
 } from "./playlistSync";
 import { extendPlaylistWindow, planPlaylistWindow } from "./playlistWindow";
 
@@ -30,6 +39,10 @@ export interface SyncResult {
 	}) => Promise<void>;
 	readonly retryPlayback: () => Promise<void>;
 }
+
+// Операция syncWindow после паузы из шортката/lock screen не должна
+// возобновлять воспроизведение; защитное окно гасит эхо pause/play.
+const PLAY_INTENT_GRACE_MS = 1500;
 
 // eslint-disable-next-line max-lines-per-function -- синхронизация окна, события плейлиста и recovery в одном владельце рантайма.
 export function useAudioPlaylistSync(
@@ -50,6 +63,8 @@ export function useAudioPlaylistSync(
 	const windowRef = useRef<AudioWindowEntry[]>([]);
 	const signedCacheRef = useRef(new Map<number, SignedSource>());
 	const syncSeqRef = useRef(0);
+	const syncingCountRef = useRef(0);
+	const playIntentAtRef = useRef(0);
 	const preserveFutureRef = useRef(false);
 	const pendingSeekRef = useRef<{
 		mediaId: number;
@@ -58,6 +73,22 @@ export function useAudioPlaylistSync(
 	} | null>(null);
 	const recoveringRef = useRef(false);
 	const retriedForRef = useRef<number | null>(null);
+	const renewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const syncWindowRef = useRef<
+		(options?: {
+			preserveFuture?: boolean;
+			forceReload?: boolean;
+			seekPosition?: number;
+			playAfter?: boolean;
+		}) => Promise<void>
+	>(async () => undefined);
+
+	const clearRenewTimer = useCallback(() => {
+		if (renewTimerRef.current !== null) {
+			clearTimeout(renewTimerRef.current);
+			renewTimerRef.current = null;
+		}
+	}, []);
 
 	const optionsRef = useRef(options);
 	useEffect(() => {
@@ -66,72 +97,54 @@ export function useAudioPlaylistSync(
 
 	const setDesired = useCallback((value: boolean) => {
 		desiredPlayingRef.current = value;
+		if (value) {
+			playIntentAtRef.current = Date.now();
+		}
 		setDesiredPlayingState(value);
 	}, []);
 
 	const runtime: PlaylistRuntime = useMemo<PlaylistRuntime>(
-		() => ({
-			playlist,
-			queueRef,
-			playedRef,
-			shuffleRef,
-			repeatRef,
-			statusRef,
-			desiredPlayingRef,
-			historyRef,
-			windowRef,
-			signedCacheRef,
-			syncSeqRef,
-			preserveFutureRef,
-			pendingSeekRef,
-			retriedForRef,
-			setDesired,
-			setLoading,
-			setFailed,
-			setQueue(next) {
-				syncSeqRef.current += 1;
-				queueRef.current = next;
-				optionsRef.current.setQueueState(next);
-			},
-			setPlayed(next) {
-				playedRef.current = next;
-				optionsRef.current.setPlayed(next);
-			},
-			setShuffleValue(next) {
-				shuffleRef.current = next;
-				optionsRef.current.setShuffle(next);
-			},
-			setRepeatValue(next) {
-				repeatRef.current = next;
-				optionsRef.current.setRepeat(next);
-			},
-			setPreserveFuture(value) {
-				preserveFutureRef.current = value;
-			},
-			clearHistory() {
-				historyRef.current = [];
-			},
-			pushHistory(index) {
-				pushHistory(historyRef, index);
-			},
-			popHistory() {
-				return historyRef.current.pop();
-			},
-			clearWindow() {
-				windowRef.current = [];
-				pendingSeekRef.current = null;
-				playlist.pause();
-				playlist.clear();
-				playlist.clearLockScreenControls();
-				setFailed(false);
-				setLoading(false);
-			},
-			clearSignedCache() {
-				signedCacheRef.current.clear();
-			},
-		}),
-		[playlist, setDesired],
+		() =>
+			// eslint-disable-next-line react-hooks/refs -- фабрика runtime только сохраняет refs; читают их обработчики событий.
+			createPlaylistRuntime({
+				playlist,
+				optionsRef,
+				queueRef,
+				playedRef,
+				shuffleRef,
+				repeatRef,
+				statusRef,
+				desiredPlayingRef,
+				historyRef,
+				windowRef,
+				signedCacheRef,
+				syncSeqRef,
+				preserveFutureRef,
+				pendingSeekRef,
+				retriedForRef,
+				setDesired,
+				setLoading,
+				setFailed,
+				clearRenewTimer,
+			}),
+		[clearRenewTimer, playlist, setDesired],
 	);
+
+	// Переподписывает хвост окна до истечения TTL, пока играет длинный
+	// текущий трек; текущий URL не трогаем, чтобы не пересобирать плейлист.
+	const scheduleRenewal = useCallback(() => {
+		clearRenewTimer();
+		const state = queueRef.current;
+		const currentId = state.items[state.index]?.id ?? null;
+		const delay = nextWindowRenewalMs(windowRef.current, currentId);
+		if (delay === null) {
+			return;
+		}
+		renewTimerRef.current = setTimeout(() => {
+			renewTimerRef.current = null;
+			void syncWindowRef.current({ preserveFuture: true });
+		}, delay);
+	}, [clearRenewTimer]);
 
 	const syncWindow = useCallback(
 		async (syncOptions?: {
@@ -141,101 +154,130 @@ export function useAudioPlaylistSync(
 			playAfter?: boolean;
 		}) => {
 			const seq = ++syncSeqRef.current;
-			const state = queueRef.current;
-			if (state.items.length === 0) {
-				windowRef.current = [];
-				pendingSeekRef.current = null;
-				playlist.pause();
-				playlist.clear();
-				playlist.clearLockScreenControls();
-				setLoading(false);
-				setFailed(false);
-				return;
-			}
-			const planOptions = {
-				shuffle: shuffleRef.current,
-				repeat: repeatRef.current,
-				played: playedRef.current,
-				previousIndex: historyRef.current.at(-1) ?? null,
-			};
-			const existing = windowRef.current;
-			const plan = syncOptions?.preserveFuture
-				? extendPlaylistWindow(
-						existing.map((entry) => entry.queueIndex),
-						state,
-						planOptions,
-					)
-				: planPlaylistWindow(state, planOptions);
-			if (plan.indices.length === 0) {
-				return;
-			}
-			const targetMediaId =
-				state.items[plan.indices[plan.currentSlot] ?? state.index]?.id ?? null;
-			const currentAlready = existing.some(
-				(entry) => entry.media.id === targetMediaId,
-			);
-			if (!currentAlready) {
-				setLoading(true);
-			}
-			let resolvedResult: Awaited<ReturnType<typeof resolveWindowEntries>>;
+			syncingCountRef.current += 1;
 			try {
-				resolvedResult = await resolveWindowEntries({
-					state,
-					planIndices: plan.indices,
-					currentSlot: plan.currentSlot,
-					existing,
-					signedCache: signedCacheRef.current,
-					getDownloadedPath: options.getDownloadedPath,
-				});
-			} catch (error) {
+				const state = queueRef.current;
+				if (state.items.length === 0) {
+					clearRenewTimer();
+					windowRef.current = [];
+					pendingSeekRef.current = null;
+					playlist.pause();
+					playlist.clear();
+					playlist.clearLockScreenControls();
+					setLoading(false);
+					setFailed(false);
+					return;
+				}
+				const planOptions = {
+					shuffle: shuffleRef.current,
+					repeat: repeatRef.current,
+					played: playedRef.current,
+					previousIndex: historyRef.current.at(-1) ?? null,
+				};
+				const existing = windowRef.current;
+				const plan = syncOptions?.preserveFuture
+					? extendPlaylistWindow(
+							existing.map((entry) => entry.queueIndex),
+							state,
+							planOptions,
+						)
+					: planPlaylistWindow(state, planOptions);
+				if (plan.indices.length === 0) {
+					return;
+				}
+				const targetMediaId =
+					state.items[plan.indices[plan.currentSlot] ?? state.index]?.id ??
+					null;
+				const currentAlready = existing.some(
+					(entry) => entry.media.id === targetMediaId,
+				);
+				if (!currentAlready) {
+					setLoading(true);
+				}
+				let resolvedResult: Awaited<ReturnType<typeof resolveWindowEntries>>;
+				try {
+					resolvedResult = await resolveWindowEntries({
+						state,
+						planIndices: plan.indices,
+						currentSlot: plan.currentSlot,
+						existing,
+						signedCache: signedCacheRef.current,
+						getDownloadedPath: options.getDownloadedPath,
+						...(syncOptions?.forceReload === true ? { forceSign: true } : {}),
+					});
+				} catch (error) {
+					if (seq !== syncSeqRef.current) {
+						return;
+					}
+					console.warn("flux-audio: не удалось подготовить окно", error);
+					// Старый нативный плейлист не должен продолжать играть,
+					// пока JS-очередь уже указывает на другой трек.
+					playlist.pause();
+					setLoading(false);
+					setFailed(true);
+					return;
+				}
 				if (seq !== syncSeqRef.current) {
 					return;
 				}
-				console.warn("flux-audio: не удалось подготовить окно", error);
-				setLoading(false);
-				if (!currentAlready) {
-					setFailed(true);
+				const playAfter = syncOptions?.playAfter ?? desiredPlayingRef.current;
+				if (syncOptions?.playAfter !== undefined) {
+					desiredPlayingRef.current = playAfter;
+					if (playAfter) {
+						playIntentAtRef.current = Date.now();
+					}
+					setDesiredPlayingState(playAfter);
 				}
-				return;
+				if (resolvedResult.currentSlot < 0) {
+					throw new Error("пустое окно воспроизведения");
+				}
+				const pendingBefore = pendingSeekRef.current;
+				const applied = applyAudioWindow({
+					playlist,
+					existing,
+					target: resolvedResult.entries,
+					currentSlot: resolvedResult.currentSlot,
+					loopMode: loopModeFor(repeatRef.current, state.items.length),
+					desiredPlaying: playAfter,
+					isIOS: Platform.OS === "ios",
+					currentTime: playlist.currentTime,
+					...(syncOptions?.forceReload === true ? { forceReload: true } : {}),
+					...(syncOptions?.seekPosition === undefined
+						? {}
+						: { seekPosition: syncOptions.seekPosition }),
+				});
+				windowRef.current = applied.entries;
+				pendingSeekRef.current = pendingSeekAfterSync({
+					previous: pendingBefore,
+					applied: applied.pendingSeek,
+					rebuilt: applied.rebuilt,
+					targetMediaId,
+				});
+				if (
+					shouldPauseAfterApply(applied.pendingSeek, syncOptions?.playAfter)
+				) {
+					playlist.pause();
+				}
+				if (playAfter) {
+					playIntentAtRef.current = Date.now();
+				}
+				if (
+					retriedForRef.current !== null &&
+					retriedForRef.current !== targetMediaId
+				) {
+					// Смена трека открывает новую попытку recovery для него.
+					retriedForRef.current = null;
+				}
+				setFailed(false);
+				setLoading(false);
+				scheduleRenewal();
+			} finally {
+				syncingCountRef.current = Math.max(0, syncingCountRef.current - 1);
 			}
-			if (seq !== syncSeqRef.current) {
-				return;
-			}
-			const playAfter = syncOptions?.playAfter ?? desiredPlayingRef.current;
-			if (syncOptions?.playAfter !== undefined) {
-				desiredPlayingRef.current = playAfter;
-				setDesiredPlayingState(playAfter);
-			}
-			if (resolvedResult.currentSlot < 0) {
-				throw new Error("пустое окно воспроизведения");
-			}
-			const applied = applyAudioWindow({
-				playlist,
-				existing,
-				target: resolvedResult.entries,
-				currentSlot: resolvedResult.currentSlot,
-				loopMode: loopModeFor(repeatRef.current, state.items.length),
-				desiredPlaying: playAfter,
-				isIOS: Platform.OS === "ios",
-				currentTime: playlist.currentTime,
-				...(syncOptions?.forceReload === true ? { forceReload: true } : {}),
-				...(syncOptions?.seekPosition === undefined
-					? {}
-					: { seekPosition: syncOptions.seekPosition }),
-			});
-			windowRef.current = applied.entries;
-			pendingSeekRef.current = applied.pendingSeek;
-			if (applied.pendingSeek === null && syncOptions?.playAfter === false) {
-				playlist.pause();
-			}
-			retriedForRef.current = null;
-			setFailed(false);
-			setLoading(false);
 		},
-		[options.getDownloadedPath, playlist],
+		[clearRenewTimer, options.getDownloadedPath, playlist, scheduleRenewal],
 	);
 
-	const syncWindowRef = useRef(syncWindow);
 	useEffect(() => {
 		syncWindowRef.current = syncWindow;
 	}, [syncWindow]);
@@ -251,8 +293,10 @@ export function useAudioPlaylistSync(
 			setLoading(false);
 			return;
 		}
+		const mediaId = media.id;
+		const seqAtStart = syncSeqRef.current;
 		recoveringRef.current = true;
-		retriedForRef.current = media.id;
+		retriedForRef.current = mediaId;
 		const position = Number.isFinite(playlist.currentTime)
 			? playlist.currentTime
 			: 0;
@@ -260,15 +304,26 @@ export function useAudioPlaylistSync(
 		setLoading(true);
 		try {
 			await apiFetch<unknown>("/auth/me");
-			signedCacheRef.current.delete(media.id);
+			if (
+				seqAtStart !== syncSeqRef.current ||
+				queueRef.current.items[queueRef.current.index]?.id !== mediaId
+			) {
+				return;
+			}
+			signedCacheRef.current.delete(mediaId);
 			await syncWindowRef.current({
 				forceReload: true,
 				seekPosition: position,
 				playAfter: play,
 			});
 		} catch {
-			setFailed(true);
-			setLoading(false);
+			if (
+				seqAtStart === syncSeqRef.current &&
+				queueRef.current.items[queueRef.current.index]?.id === mediaId
+			) {
+				setFailed(true);
+				setLoading(false);
+			}
 		} finally {
 			recoveringRef.current = false;
 		}
@@ -335,10 +390,27 @@ export function useAudioPlaylistSync(
 		const raw = event as unknown as {
 			error?: unknown;
 			didJustFinish?: boolean;
+			playing?: boolean;
+			isBuffering?: boolean;
+			isLoaded?: boolean;
 		};
 		if (raw.error !== undefined && raw.error !== null) {
 			void recoverPlayback();
 			return;
+		}
+		if (
+			shouldSyncExternalPause({
+				playing: raw.playing,
+				isBuffering: raw.isBuffering,
+				isLoaded: raw.isLoaded,
+				desiredPlaying: desiredPlayingRef.current,
+				syncing: syncingCountRef.current,
+				pendingSeek: pendingSeekRef.current !== null,
+				sincePlayIntentMs: Date.now() - playIntentAtRef.current,
+				graceMs: PLAY_INTENT_GRACE_MS,
+			})
+		) {
+			setDesired(false);
 		}
 		if (raw.didJustFinish === true) {
 			handleFinish();
@@ -360,11 +432,21 @@ export function useAudioPlaylistSync(
 			if (advance === null) {
 				return;
 			}
-			if (currentIndex < previousIndex) {
-				const stack = historyRef.current;
-				if (stack[stack.length - 1] === advance.nextState.index) {
-					stack.pop();
-				}
+			updateHistoryForTrackChange({
+				history: historyRef.current,
+				stateIndex: state.index,
+				nextIndex: advance.nextState.index,
+				previousIndex,
+				currentIndex,
+				historyWasPushed: advance.historyWasPushed,
+			});
+			const nextMediaId =
+				advance.nextState.items[advance.nextState.index]?.id ?? null;
+			if (
+				retriedForRef.current !== null &&
+				retriedForRef.current !== nextMediaId
+			) {
+				retriedForRef.current = null;
 			}
 			playedRef.current = advance.nextPlayed;
 			options.setPlayed(advance.nextPlayed);
@@ -411,11 +493,12 @@ export function useAudioPlaylistSync(
 
 	useEffect(
 		() => () => {
+			clearRenewTimer();
 			playlist.pause();
 			playlist.clear();
 			playlist.clearLockScreenControls();
 		},
-		[playlist],
+		[clearRenewTimer, playlist],
 	);
 
 	useEffect(() => {

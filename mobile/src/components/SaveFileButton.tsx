@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Media } from "@flux/shared";
 import type { ComponentProps } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { saveMediaFile } from "../downloads/saveMediaFile";
 import { t } from "../i18n";
@@ -32,12 +33,26 @@ export function SaveFileButton({
 	testID?: string;
 }) {
 	const { colors, radii, spacing } = useTheme();
+	const [saving, setSaving] = useState(false);
 	const label = t("media.saveFile");
+	const onPress = async () => {
+		if (saving) {
+			return;
+		}
+		setSaving(true);
+		try {
+			await saveMediaFile(media);
+		} finally {
+			setSaving(false);
+		}
+	};
 	return (
 		<Pressable
 			accessibilityRole="button"
 			accessibilityLabel={label}
-			onPress={() => void saveMediaFile(media)}
+			accessibilityState={{ disabled: saving }}
+			disabled={saving}
+			onPress={() => void onPress()}
 			testID={testID}
 			hitSlop={4}
 			style={({ pressed }) => [
@@ -50,6 +65,7 @@ export function SaveFileButton({
 					paddingHorizontal: spacing.md,
 					paddingVertical: spacing.sm,
 				},
+				saving && styles.saving,
 				pressed && styles.pressed,
 			]}
 		>
@@ -73,5 +89,6 @@ const styles = StyleSheet.create({
 		borderWidth: 1,
 	},
 	label: { fontSize: 14, fontWeight: "600" },
+	saving: { opacity: 0.5 },
 	pressed: { opacity: 0.7 },
 });

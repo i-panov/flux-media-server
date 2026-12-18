@@ -580,3 +580,58 @@ auth:
 		assert.Equal(t, "test-secret-that-is-at-least-32-chars", cfg.Auth.DevicePepper)
 	})
 }
+
+func TestLoadStreamSigningConfig(t *testing.T) {
+	tmpDir := t.TempDir()
+	configPath := filepath.Join(tmpDir, "config.yaml")
+	base := `
+server:
+  env: "dev"
+database:
+  path: ":memory:"
+auth:
+  jwt_secret: "test-secret-that-is-at-least-32-chars"
+`
+	require.NoError(t, os.WriteFile(configPath, []byte(base), 0o644))
+
+	t.Run("defaults", func(t *testing.T) {
+		cfg, err := Load(configPath)
+		require.NoError(t, err)
+		assert.Empty(t, cfg.Auth.StreamSigningSecret)
+		assert.Equal(t, 3600, cfg.Auth.StreamTokenTTL)
+	})
+
+	t.Run("env override and ttl", func(t *testing.T) {
+		t.Setenv("FLUX_STREAM_SIGNING_SECRET", "explicit-stream-secret-123")
+		t.Setenv("STREAM_SIGNING_SECRET", "legacy-stream-secret-1234")
+		content := base + "  stream_token_ttl: 120\n"
+		require.NoError(t, os.WriteFile(configPath, []byte(content), 0o644))
+		cfg, err := Load(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, "explicit-stream-secret-123", cfg.Auth.StreamSigningSecret)
+		assert.Equal(t, 120, cfg.Auth.StreamTokenTTL)
+	})
+
+	t.Run("legacy env fallback", func(t *testing.T) {
+		t.Setenv("STREAM_SIGNING_SECRET", "legacy-stream-secret-1234")
+		cfg, err := Load(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, "legacy-stream-secret-1234", cfg.Auth.StreamSigningSecret)
+	})
+
+	t.Run("short secret rejected", func(t *testing.T) {
+		content := base + "  stream_signing_secret: \"short\"\n"
+		require.NoError(t, os.WriteFile(configPath, []byte(content), 0o644))
+		_, err := Load(configPath)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "stream_signing_secret")
+	})
+
+	t.Run("non-positive ttl rejected", func(t *testing.T) {
+		content := base + "  stream_token_ttl: -1\n"
+		require.NoError(t, os.WriteFile(configPath, []byte(content), 0o644))
+		_, err := Load(configPath)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "stream_token_ttl")
+	})
+}

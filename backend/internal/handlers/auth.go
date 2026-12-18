@@ -289,15 +289,16 @@ func normalizeDeviceLabel(name, platform string) (string, string) {
 
 func (h *AuthHandler) issueSession(c *fiber.Ctx, user *models.User, deviceID, name, platform string) (map[string]any, error) {
 	ctx := c.UserContext()
-	tokens, err := h.jwtService.GenerateTokenPair(user.ID, user.Email)
-	if err != nil {
-		return nil, err
-	}
 	if deviceID == "" {
+		var err error
 		deviceID, err = randomDeviceCode()
 		if err != nil {
 			return nil, err
 		}
+	}
+	tokens, err := h.jwtService.GenerateTokenPairForSession(user.ID, user.Email, deviceID)
+	if err != nil {
+		return nil, err
 	}
 	name = h.uniqueDeviceName(ctx, user.ID, deviceID, name)
 	refreshExpiry := time.Duration(h.config.Auth.RefreshExpiry) * time.Hour
@@ -1010,7 +1011,13 @@ func (h *AuthHandler) Refresh(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired refresh token")
 	}
 
-	tokens, err := h.jwtService.GenerateTokenPair(user.ID, user.Email)
+	// Новая пара сохраняет sid (device_id) сессии: signed stream URL
+	// отзываются вместе с logout/revoke устройства.
+	sessionID := claims.SessionID
+	if record, findErr := h.refreshTokenDB.FindByToken(ctx, refreshToken); findErr == nil && record.DeviceID != "" {
+		sessionID = record.DeviceID
+	}
+	tokens, err := h.jwtService.GenerateTokenPairForSession(user.ID, user.Email, sessionID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to generate tokens")
 	}

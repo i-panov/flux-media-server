@@ -203,6 +203,9 @@ type Claims struct {
 	UserID uint   `json:"user_id"`
 	Email  string `json:"email"`
 	Type   string `json:"type"`
+	// SessionID — device_id сессии (совпадает с RefreshToken.DeviceID):
+	// позволяет отзывать не только refresh, но и выданные signed stream URL.
+	SessionID string `json:"sid,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -220,14 +223,14 @@ func NewJWTService(secret string, expiry time.Duration, refreshExpiry time.Durat
 }
 
 func (s *JWTManager) GenerateToken(userID uint, email string) (string, error) {
-	return s.generateToken(userID, email, TokenTypeAccess, s.expiry)
+	return s.generateToken(userID, email, TokenTypeAccess, s.expiry, "")
 }
 
 func (s *JWTManager) GenerateRefreshToken(userID uint, email string) (string, error) {
-	return s.generateToken(userID, email, TokenTypeRefresh, s.refreshExpiry)
+	return s.generateToken(userID, email, TokenTypeRefresh, s.refreshExpiry, "")
 }
 
-func (s *JWTManager) generateToken(userID uint, email, tokenType string, expiry time.Duration) (string, error) {
+func (s *JWTManager) generateToken(userID uint, email, tokenType string, expiry time.Duration, sessionID string) (string, error) {
 	// jti обязателен: без него два логина одного пользователя в одну
 	// секунду дают идентичный refresh JWT и UNIQUE-конфликт в БД.
 	jtiBytes := make([]byte, 16)
@@ -235,9 +238,10 @@ func (s *JWTManager) generateToken(userID uint, email, tokenType string, expiry 
 		return "", err
 	}
 	claims := Claims{
-		UserID: userID,
-		Email:  email,
-		Type:   tokenType,
+		UserID:    userID,
+		Email:     email,
+		Type:      tokenType,
+		SessionID: sessionID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ID:        hex.EncodeToString(jtiBytes),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(expiry)),
@@ -250,12 +254,18 @@ func (s *JWTManager) generateToken(userID uint, email, tokenType string, expiry 
 }
 
 func (s *JWTManager) GenerateTokenPair(userID uint, email string) (*TokenPair, error) {
-	accessToken, err := s.GenerateToken(userID, email)
+	return s.GenerateTokenPairForSession(userID, email, "")
+}
+
+// GenerateTokenPairForSession привязывает пару токенов к сессии устройства:
+// access-токен несёт sid, по которому SignedStream проверяет живую сессию.
+func (s *JWTManager) GenerateTokenPairForSession(userID uint, email, sessionID string) (*TokenPair, error) {
+	accessToken, err := s.generateToken(userID, email, TokenTypeAccess, s.expiry, sessionID)
 	if err != nil {
 		return nil, err
 	}
 
-	refreshToken, err := s.GenerateRefreshToken(userID, email)
+	refreshToken, err := s.generateToken(userID, email, TokenTypeRefresh, s.refreshExpiry, sessionID)
 	if err != nil {
 		return nil, err
 	}

@@ -5,14 +5,14 @@ summary: packages/shared: apiFetch, apiFetchText и ApiError, auth-контра�
 tags: [module, shared, typescript, contracts, transport]
 sources: [src-agents, src-fixes-2026-11-25]
 created: 2026-11-30
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 # mod-shared — платформенно-нейтральный пакет
 
 ## Description
 
-`packages/shared` — единственный источник API-, очереди- и lyrics-логики для обоих клиентов.[^1] Внутри `src/`: `api/` (`apiFetch`/`apiFetchBlob`/`apiFetchText`, `ApiError`, auth-контракт, транспорт web-cookies / mobile-Bearer, `RefreshError`), `core/` (media-схемы, fetch, format, search, debounce, progressGates — гейты shouldSave/shouldDelete/isCompleted/resumePosition/buildProgressPayload, переехали из mobile), а также `query.ts` и `storage.ts` — общий query client и `KeyValueStore`.[^2]
+`packages/shared` — единственный источник API-, очереди- и lyrics-логики для обоих клиентов.[^1] Внутри `src/`: `api/` (`apiFetch`/`apiFetchBlob`/`apiFetchText`, `ApiError`, auth-контракт, транспорт web-cookies / mobile-Bearer, `RefreshError`, `signStreams` для signed stream URL), `core/` (media-схемы, fetch, format, search, debounce, progressGates — гейты shouldSave/shouldDelete/isCompleted/resumePosition/buildProgressPayload, переехали из mobile), а также `query.ts` и `storage.ts` — общий query client и `KeyValueStore`.[^2]
 
 Пакет намеренно ограничен в зависимостях: чистый TypeScript без JSX, DOM, React Native и localStorage,[^3] рантайм-зависимости — только `zod`, `@tanstack/react-query` и `toqr` (QR-матрица).[^4] Платформенные различия не размазываются по коду, а инкапсулируются в двух абстракциях: `AuthTransport` (как передаются креденшелы) и `KeyValueStore` (где хранится состояние).[^5]
 
@@ -25,7 +25,10 @@ updated: 2026-12-16
 - **Версионирование:** `0.x.y`, patch на совместимые изменения, minor на ломающие транспорт или модели; при бампе нужно обновить зависимости web/mobile и `package-lock.json`.[^9]
 - **Refresh-транспорт читает конверт `{data: {token, refresh_token}}`** (и поддерживает старый голый ответ): backend отдаёт успешные JSON через `response.OK`, поэтому парсер `createTokenTransport.refresh` без разворота давал `Token refresh failed: malformed response` (Verified 2026-12-16 по `packages/shared/src/api/transport.ts`). В мобильной сессии `RefreshError` 429/0 не повторяется пачкой — иначе повторы выжигали refresh-лимитер.
 
-> Verified 2026-12-17: `packages/shared/package.json` → `0.2.2`; сборка и тесты пакета — `npm run typecheck|lint|test -w @flux/shared`.
+> Verified 2026-12-18: `packages/shared/package.json` → `0.3.0`; сборка и тесты пакета — `npm run typecheck|lint|test -w @flux/shared`.
+
+- **`signStreams` (0.3.0):** батч `POST /media/stream-sign` режется на чанки по 8 id (лимит backend `maxStreamSignBatch`), результат типизирован как `Partial<Record<number, SignedStream>>` — backend пропускает удалённые id; тесты покрывают чанкинг, частичный ответ, ошибки и refresh после 401.
+- **WebVTT:** numeric-сущности вне диапазона Unicode/суррогаты не роняют `parseWebVtt` — остаются как есть.
 
 ## Расширение контрактов
 

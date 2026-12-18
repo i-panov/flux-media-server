@@ -19,6 +19,7 @@ export function videoItem(id: number, title: string) {
 	return {
 		id,
 		title,
+		filename: `film-${id}.mp4`,
 		year: 2024,
 		description: `Описание ${title}`,
 		type: "video",
@@ -114,6 +115,38 @@ export async function stubVideoApi(page: Page) {
 				body: JSON.stringify({
 					data: { items: [], total: 0, limit: 20, offset: 0 },
 				}),
+			}),
+	);
+}
+
+// stubbing скачивания видео: подпись через stream-sign и сам signed stream.
+export async function stubVideoDownload(page: Page): Promise<void> {
+	await page.route(
+		(url) => url.pathname === "/api/media/stream-sign",
+		(route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({
+					data: {
+						items: [
+							{
+								media_id: 1,
+								url: "/api/stream/1?ok=1",
+								expires_at: 9999999999,
+							},
+						],
+					},
+				}),
+			}),
+	);
+	await page.route(
+		(url) => url.pathname === "/api/stream/1",
+		(route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "video/mp4",
+				body: Buffer.from("video-bytes"),
 			}),
 	);
 }

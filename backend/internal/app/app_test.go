@@ -8,10 +8,13 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/stretchr/testify/assert"
@@ -19,9 +22,11 @@ import (
 
 	"flux/internal/config"
 	"flux/internal/middleware"
+	"flux/internal/models"
 	"flux/internal/repository"
 	"flux/internal/response"
 	"flux/internal/services"
+	"flux/internal/services/auth"
 )
 
 func newTestApp(t *testing.T) *App {
@@ -947,6 +952,8 @@ func TestAllAPIRoutesRequireAuth(t *testing.T) {
 		"POST /api/auth/logout-refresh": true,
 		"POST /api/auth/device/code":    true,
 		"POST /api/auth/device/token":   true,
+		"GET /api/stream/:id":           true,
+		"HEAD /api/stream/:id":          true,
 	}
 	param := regexp.MustCompile(`:[A-Za-z_]+`)
 	checked := 0
@@ -972,6 +979,60 @@ func TestAllAPIRoutesRequireAuth(t *testing.T) {
 		checked++
 	}
 	assert.Greater(t, checked, 30, "маршруты должны быть зарегистрированы")
+}
+
+func TestSignedStreamRouteIsPublicWithValidSignature(t *testing.T) {
+	base := t.TempDir()
+	dbPath := filepath.Join(base, "test.db")
+	audioDir := filepath.Join(base, "audio")
+	require.NoError(t, os.MkdirAll(audioDir, 0o750))
+	trackPath := filepath.Join(audioDir, "track.mp3")
+	require.NoError(t, os.WriteFile(trackPath, []byte("0123456789abcdef"), 0o644))
+
+	db, err := repository.InitDB(dbPath)
+	require.NoError(t, err)
+	require.NoError(t, repository.RunMigrations(db))
+	require.NoError(t, repository.AutoMigrate(db))
+	mediaRepo := repository.NewMediaRepository(db)
+	require.NoError(t, mediaRepo.Create(context.Background(), &models.Media{
+		Title: "Track", Type: models.MediaTypeAudio, FilePath: trackPath, Duration: 180,
+	}))
+	userRepo := repository.NewUserRepository(db)
+	require.NoError(t, userRepo.Create(context.Background(), &models.User{ID: 7, Email: "owner@test.com"}))
+	refreshRepo := repository.NewRefreshTokenRepository(db)
+	require.NoError(t, refreshRepo.CreateSession(context.Background(), 7, "refresh-token-1", time.Now().Add(time.Hour), repository.SessionMeta{DeviceID: "dev-1"}))
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+
+	cfg := &config.Config{
+		Storage:  config.StorageConfig{OriginalsDir: filepath.Join(base, "originals"), TempDir: filepath.Join(base, "tmp")},
+		Server:   config.ServerConfig{Port: 0, Debug: true, MaxUploadSize: 100 << 20},
+		Database: config.DatabaseConfig{Path: dbPath},
+		Auth: config.AuthConfig{
+			JWTSecret:         "test-secret-that-is-at-least-32-characters-long",
+			JWTExpiry:         24,
+			CodeLength:        6,
+			CodeExpiry:        300,
+			MaxOTPEntries:     1000,
+			AllowUnknownEmail: true,
+		},
+		Media: config.MediaConfig{VideoPath: filepath.Join(base, "video"), AudioPath: audioDir},
+	}
+	application, err := New(cfg, "test", ConsoleMode())
+	require.NoError(t, err)
+	t.Cleanup(func() { application.Shutdown(context.Background()) })
+
+	signer := auth.NewStreamSigner("", cfg.Auth.JWTSecret, time.Hour)
+	exp, sig := signer.Sign(7, "dev-1", 1, 180)
+	url := "/api/stream/1?uid=7&sid=dev-1&exp=" + strconv.FormatInt(exp, 10) + "&sig=" + sig
+	resp, err := application.Fiber.Test(httptest.NewRequest("GET", url, nil))
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	assert.Equal(t, "0123456789abcdef", string(body))
 }
 
 func TestShouldWarnOpenRegistration(t *testing.T) {

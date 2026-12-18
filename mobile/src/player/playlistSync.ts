@@ -30,9 +30,37 @@ export interface ApplyWindowResult {
 	readonly rebuilt: boolean;
 }
 
-const RENEW_MARGIN_SECONDS = 10 * 60;
+export const RENEW_MARGIN_SECONDS = 10 * 60;
 const API_SUFFIX = /\/api\/?$/i;
 const HTTP_URL_START = /^https?:\/\//i;
+
+// Ближайший момент, когда не-текущая подпись окна войдёт в запас
+// RENEW_MARGIN_SECONDS и её надо переподписать. Текущий трек не трогаем:
+// смена его URL пересобрала бы нативный плейлист и оборвала воспроизведение.
+export function nextWindowRenewalMs(
+	entries: readonly AudioWindowEntry[],
+	currentMediaId: number | null,
+	nowMs: number = Date.now(),
+): number | null {
+	const now = Math.floor(nowMs / 1000);
+	let soonestMs: number | null = null;
+	for (const entry of entries) {
+		if (entry.expiresAt === null) {
+			continue;
+		}
+		if (entry.media.id === currentMediaId) {
+			continue;
+		}
+		const remainingMs = (entry.expiresAt - RENEW_MARGIN_SECONDS - now) * 1000;
+		if (soonestMs === null || remainingMs < soonestMs) {
+			soonestMs = remainingMs;
+		}
+	}
+	if (soonestMs === null) {
+		return null;
+	}
+	return Math.max(soonestMs, 1000);
+}
 
 export function absoluteStreamUrl(raw: string): string {
 	if (HTTP_URL_START.test(raw)) {
@@ -57,6 +85,40 @@ function sameEntryForDiff(
 	return left.media.id === right.media.id && left.uri === right.uri;
 }
 
+export interface PendingSeekState {
+	readonly mediaId: number;
+	readonly position: number;
+	readonly play: boolean;
+}
+
+// Инкрементальный синк (shuffle/repeat/AppState) не должен затирать ещё не
+// выполненный seek текущего трека; новый pendingSeek из rebuild важнее.
+export function pendingSeekAfterSync(options: {
+	readonly previous: PendingSeekState | null;
+	readonly applied: PendingSeekState | null;
+	readonly rebuilt: boolean;
+	readonly targetMediaId: number | null;
+}): PendingSeekState | null {
+	if (options.applied !== null) {
+		return options.applied;
+	}
+	if (
+		options.previous !== null &&
+		!options.rebuilt &&
+		options.previous.mediaId === options.targetMediaId
+	) {
+		return options.previous;
+	}
+	return null;
+}
+
+export function shouldPauseAfterApply(
+	appliedPendingSeek: PendingSeekState | null,
+	playAfter: boolean | undefined,
+): boolean {
+	return appliedPendingSeek === null && playAfter === false;
+}
+
 export interface ResolveWindowResult {
 	readonly entries: AudioWindowEntry[];
 	/** Индекс текущего элемента в entries; -1, если current не разрешён. */
@@ -76,6 +138,8 @@ export async function resolveWindowEntries(options: {
 	readonly existing: readonly AudioWindowEntry[];
 	readonly signedCache: Map<number, SignedSource>;
 	readonly getDownloadedPath: (mediaId: number) => string | null;
+	/** Recovery/ручной retry: не переиспользовать старые подписи и кэш. */
+	readonly forceSign?: boolean;
 }): Promise<ResolveWindowResult> {
 	const now = Math.floor(Date.now() / 1000);
 	const existingByMedia = new Map<number, AudioWindowEntry>();
@@ -112,10 +176,14 @@ export async function resolveWindowEntries(options: {
 			continue;
 		}
 		const existing = existingByMedia.get(media.id);
-		const cached = options.signedCache.get(media.id);
+		const cached =
+			options.forceSign === true
+				? undefined
+				: options.signedCache.get(media.id);
 		const candidate =
 			cached ??
-			(existing !== undefined &&
+			(options.forceSign !== true &&
+			existing !== undefined &&
 			!existing.isLocal &&
 			existing.expiresAt !== null
 				? { url: existing.uri, expiresAt: existing.expiresAt }

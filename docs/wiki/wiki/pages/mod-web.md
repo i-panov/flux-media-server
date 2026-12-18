@@ -5,7 +5,7 @@ summary: Web-клиент на React 19 + Vite + Mantine + TanStack: features/ap
 tags: [module, web, react, vite, tanstack, pwa]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-10
+updated: 2026-12-18
 ---
 
 # mod-web — React-клиент
@@ -23,7 +23,7 @@ Web — основной и, по оценке README, production-ready клие
 - **API только same-origin** через `/api`; `VITE_API_BASE` не используется — продовый web и API живут на одном origin.[^5]
 - **Запросы только через `apiFetch`/`apiFetchBlob`;** сырой `fetch` в компонентах запрещён, исключение — сам транспорт.[^6]
 - **PWA service worker `src/sw.ts` обязан сохранять литерал `self.__WB_MANIFEST`** — иначе Workbox-инъекция манifest'а ломается.[^7]
-- **Offline и downloads отсутствуют осознанно**, как и PiP и пользовательское скачивание видео.[^8] Скорость видео есть с 2026-12-09: селектор под плеером (`VideoSpeedSelect`), выбор запоминается в `localStorage` (`flux.video.rate`) — паритет с mobile.
+- **Offline и downloads отсутствуют осознанно**, как и PiP.[^8] Скачивание оригинала файлом есть с 2026-12-18: кнопка «Скачать» на странице видео (`DownloadMediaButton`) получает signed URL через `POST /api/media/stream-sign` (apiFetch обновляет истёкшую access-куку), затем кликает по same-origin `/api/stream/{id}` с `download`; fallback имени файла — `downloadFilename`; в ТВ-режиме скрыта. Скорость видео есть с 2026-12-09: селектор под плеером (`VideoSpeedSelect`), выбор запоминается в `localStorage` (`flux.video.rate`) — паритет с mobile.
 - **Доменная логика не дублируется** — она приходит из [[mod-shared](pages/mod-shared.md)] через `src/core/*`.[^9]
 
 ## Вход по коду и устройства
@@ -36,6 +36,7 @@ Web — основной и, по оценке README, production-ready клие
 - **SW работает network-first:** на deep link в offline отдаётся precached `index.html`, статика определяется по расширениям, а не по точке в пути, и SW её не перехватывает.[^12] Это кеш оболочки — он не отменяет [[dec-web-no-offline](pages/dec-web-no-offline.md)].
 - **Ошибка фонового refetch детали не размонтирует играющий плеер,** а состояние ошибки медиа привязано к `mediaId` — переход 1 → 2 не показывает «битый файл».[^13]
 - **Инвалидации избранного/прогресса/lyrics** выполняются после метаданных, тегов, корзины и обложки из кадра.[^14]
+- **Плейлист «Избранное» аудио доступен в ТВ:** вход `FavoriteAudioLink` и страница `/audio/favorites` зарегистрированы в spatial-навигации (`useTVFocusable`/`TVFocusScope`), ошибка фонового refetch не скрывает уже загруженный список.
 - **`MAX_UPLOAD_BYTES` проверяется до POST,** в том числе при retry/force.[^15]
 
 ## Appearances in Sources

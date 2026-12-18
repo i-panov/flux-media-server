@@ -131,6 +131,7 @@ export function useAudioPlaylistControls({
 				nativeSlot !== null &&
 				playlist.trackCount === runtime.windowRef.current.length
 			) {
+				runtime.pushHistory(state.index);
 				runtime.setDesired(true);
 				runtime.setFailed(false);
 				playlist.skipTo(nativeSlot);
@@ -178,6 +179,7 @@ export function useAudioPlaylistControls({
 			nativeSlot !== null &&
 			playlist.trackCount === runtime.windowRef.current.length
 		) {
+			runtime.pushHistory(state.index);
 			if (playing) {
 				runtime.setDesired(true);
 			}

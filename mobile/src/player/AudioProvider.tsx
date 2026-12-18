@@ -153,7 +153,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 	const progress = useAudioProgress({
 		mediaId: current?.id ?? 0,
 		playlist,
-		sourceReady: status.isLoaded,
+		windowRef: player.windowRef,
+		sourceReady: status.isLoaded && status.trackCount > 0,
 		sourceLoading: player.loading,
 	});
 	const { rate, cycleRate } = useAudioRate(playlist);

@@ -1,7 +1,9 @@
 import type {
 	AudioPlaylistControls,
 	AudioPlaylistPlayerOptions,
+	MutableRef,
 } from "./playlistRuntime";
+import type { AudioWindowEntry } from "./playlistSync";
 import { useAudioPlaylistControls } from "./useAudioPlaylistControls";
 import { useAudioPlaylistSync } from "./useAudioPlaylistSync";
 
@@ -11,6 +13,7 @@ export interface AudioPlaylistPlayerResult {
 	readonly loading: boolean;
 	readonly failed: boolean;
 	readonly desiredPlaying: boolean;
+	readonly windowRef: MutableRef<AudioWindowEntry[]>;
 	readonly controls: AudioPlaylistControls;
 }
 
@@ -32,6 +35,7 @@ export function useAudioPlaylistPlayer(
 		loading: sync.loading,
 		failed: sync.failed,
 		desiredPlaying: sync.desiredPlaying,
+		windowRef: sync.runtime.windowRef,
 		controls,
 	};
 }

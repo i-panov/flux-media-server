@@ -12,6 +12,7 @@
 	"admin.title": "Администрирование",
 	"common.loading": "Загрузка...",
 	"common.retry": "Повторить",
+	"common.downloadError": "Не удалось скачать файл",
 	"common.notFound": "Страница не найдена",
 	"common.backHome": "На главную",
 	"common.emptyFallback": "—",

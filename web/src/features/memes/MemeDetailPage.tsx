@@ -15,6 +15,7 @@ import type { Media } from "../../core/media";
 import { AddToCollectionButton } from "../collections/AddToCollectionButton";
 import { LEGACY_COLLECTIONS_ENABLED } from "../collections/legacy";
 import { FavoriteButton } from "../favorites/FavoriteButton";
+import { DownloadMediaButton } from "../media/DownloadMediaButton";
 import { MediaAdminActions } from "../media/MediaAdminActions";
 import { clickNode, TVFocusScope, useTVFocusable } from "../tv/tvFocus";
 import { useTVMode } from "../tv/useTVMode";
@@ -136,7 +137,6 @@ export function MemeDetailPage() {
 	}
 
 	const item = media.data;
-	const filename = item.filename === "" ? item.title : item.filename;
 	// У мемов часто нет осмысленного названия — сервер подставляет имя
 	// файла вида 1000011340. Это не заголовок для пользователя.
 	const hasHumanTitle =
@@ -167,14 +167,11 @@ export function MemeDetailPage() {
 							<AddToCollectionButton mediaId={item.id} type="image" />
 						)}
 						{capabilities.canDownload && (
-							<Button
-								component="a"
-								variant="light"
-								href={`/api/media/${item.id}/stream`}
-								download={filename}
-							>
-								{t("memes.download")}
-							</Button>
+							<DownloadMediaButton
+								media={item}
+								label={t("memes.download")}
+								testID="meme-download"
+							/>
 						)}
 					</Group>
 				</Group>

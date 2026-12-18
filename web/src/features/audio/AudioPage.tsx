@@ -122,7 +122,9 @@ export function AudioPage() {
 					<UploadButton type="audio" />
 				</Group>
 			</Group>
-			<FavoriteAudioLink />
+			<TVFocusScope focusKey="audio-page">
+				<FavoriteAudioLink />
+			</TVFocusScope>
 			<Group gap="sm" wrap="wrap">
 				<TextInput
 					ref={searchRef}

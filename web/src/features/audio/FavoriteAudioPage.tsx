@@ -12,6 +12,7 @@ import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useFavoriteMediaQuery } from "../../api/favorites";
 import { useAudioPlayer } from "../player/AudioPlayerProvider";
+import { clickNode, TVFocusScope, useTVFocusable } from "../tv/tvFocus";
 import { AudioTrackRow } from "./AudioTrackRow";
 
 // Отдельный плейлист «Избранное»: только любимые треки. Клик запускает
@@ -21,57 +22,91 @@ export function FavoriteAudioPage() {
 	const player = useAudioPlayer();
 	const query = useFavoriteMediaQuery("audio");
 	const items = query.data ?? [];
+	const { targetRef: tvRef, tvMode } = useTVFocusable<HTMLDivElement>(
+		"audio-favorites-page",
+	);
+	const { targetRef: tvBackRef } = useTVFocusable<HTMLAnchorElement>(
+		"audio-favorites-back",
+		clickNode,
+		undefined,
+		{ secondary: true },
+	);
 
 	return (
-		<Stack gap="lg">
-			<Group justify="space-between" align="center" wrap="wrap">
-				<Title order={1} size="h2">
-					{t("favorites.title")}
-				</Title>
-				<Button
-					component={Link}
-					to="/audio"
-					variant="light"
-					leftSection={<ArrowLeft size={16} />}
-				>
-					{t("audio.back")}
-				</Button>
-			</Group>
-			{query.isPending ? (
-				<Loader size="sm" />
-			) : query.isError ? (
-				<Alert color="red" variant="light" title={t("audio.error")}>
+		<Stack
+			ref={tvRef}
+			tabIndex={tvMode ? -1 : undefined}
+			data-tv-page-root="true"
+			data-tv-focus-key="audio-favorites-page"
+			gap="lg"
+		>
+			<TVFocusScope focusKey="audio-favorites-page">
+				<Group justify="space-between" align="center" wrap="wrap">
+					<Title order={1} size="h2">
+						{t("favorites.title")}
+					</Title>
 					<Button
+						component={Link}
+						to="/audio"
+						ref={tvBackRef}
 						variant="light"
-						size="xs"
-						mt="xs"
-						onClick={() => {
-							void query.refetch();
-						}}
+						leftSection={<ArrowLeft size={16} />}
 					>
-						{t("common.retry")}
+						{t("audio.back")}
 					</Button>
-				</Alert>
-			) : items.length === 0 ? (
-				<Text c="dimmed">{t("favorites.empty")}</Text>
-			) : (
-				<Stack gap="xs">
-					{items.map((media, index) => (
-						<AudioTrackRow
-							key={media.id}
-							media={media}
-							onPlay={() => {
-								if (player.current?.id === media.id) {
-									player.toggle();
-									return;
-								}
-								player.playQueue(items, index);
+				</Group>
+				{query.isError && items.length > 0 && (
+					<Alert color="yellow" variant="light">
+						<Group gap="xs">
+							<Text size="sm">{t("audio.error")}</Text>
+							<Button
+								variant="light"
+								size="xs"
+								onClick={() => {
+									void query.refetch();
+								}}
+							>
+								{t("common.retry")}
+							</Button>
+						</Group>
+					</Alert>
+				)}
+				{query.isPending && items.length === 0 ? (
+					<Loader size="sm" />
+				) : query.isError && items.length === 0 ? (
+					<Alert color="red" variant="light" title={t("audio.error")}>
+						<Button
+							variant="light"
+							size="xs"
+							mt="xs"
+							onClick={() => {
+								void query.refetch();
 							}}
-							isCurrent={player.current?.id === media.id}
-						/>
-					))}
-				</Stack>
-			)}
+						>
+							{t("common.retry")}
+						</Button>
+					</Alert>
+				) : items.length === 0 ? (
+					<Text c="dimmed">{t("favorites.empty")}</Text>
+				) : (
+					<Stack gap="xs">
+						{items.map((media, index) => (
+							<AudioTrackRow
+								key={media.id}
+								media={media}
+								onPlay={() => {
+									if (player.current?.id === media.id) {
+										player.toggle();
+										return;
+									}
+									player.playQueue(items, index);
+								}}
+								isCurrent={player.current?.id === media.id}
+							/>
+						))}
+					</Stack>
+				)}
+			</TVFocusScope>
 		</Stack>
 	);
 }

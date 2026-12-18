@@ -6,6 +6,7 @@ import {
 	progressItem,
 	stubAuthedSession,
 	stubVideoApi,
+	stubVideoDownload,
 	VIDEO_DETAIL_PATTERN,
 	VIDEO_LIST_PATTERN,
 	videoItem,
@@ -28,6 +29,7 @@ async function stubEmptyVideoList(page: Page) {
 test("видео: список, поиск и переход в детали с плеером", async ({ page }) => {
 	await stubAuthedSession(page);
 	await stubVideoApi(page);
+	await stubVideoDownload(page);
 
 	await page.goto("/video");
 
@@ -51,6 +53,10 @@ test("видео: список, поиск и переход в детали с 
 	await expect(page.locator("video")).toBeVisible();
 	await expect(page.getByText("Описание Первый фильм")).toBeVisible();
 	await expect(page.getByText("1:02:05")).toBeVisible();
+	const downloadPromise = page.waitForEvent("download");
+	await page.getByRole("button", { name: "Скачать" }).click();
+	const download = await downloadPromise;
+	expect(download.suggestedFilename()).toBe("film-1.mp4");
 });
 
 test("видео: «Продолжить просмотр» показывает незавершённое и ведёт к деталям", async ({

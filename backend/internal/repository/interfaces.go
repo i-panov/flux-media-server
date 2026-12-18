@@ -322,6 +322,7 @@ type RefreshTokenRepository interface {
 	DeleteByDeviceID(ctx context.Context, deviceID string, userID uint) error
 	RenameDevice(ctx context.Context, userID uint, deviceID, name string) error
 	DeleteByUserID(ctx context.Context, userID uint) error
+	HasActiveDeviceSession(ctx context.Context, userID uint, deviceID string) (bool, error)
 	DeleteExpired(ctx context.Context) error
 }
 

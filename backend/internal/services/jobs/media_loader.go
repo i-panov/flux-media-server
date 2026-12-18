@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
@@ -530,9 +532,15 @@ func (m *MediaLoader) importFile(ctx context.Context, job *MediaLoaderJob, out l
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("media loader download: %s", resp.Status)
 	}
+	contentType := normalizeContentType(out.ContentType)
 	mediaType := job.mediaType
-	if strings.HasPrefix(out.ContentType, "audio/") {
+	if strings.HasPrefix(contentType, "audio/") {
 		mediaType = models.MediaTypeAudio
+		// Cancel читает job.mediaType, чтобы отменить нужную очередь
+		// (upload vs transcode): фиксируем фактический тип под мьютексом.
+		m.mu.Lock()
+		job.mediaType = mediaType
+		m.mu.Unlock()
 	}
 	// Аудио сразу кладём в библиотеку: upload-очередь не переносит файл и
 	// создаёт запись с тем же путём. Оставленный в originals файл потом
@@ -551,14 +559,8 @@ func (m *MediaLoader) importFile(ctx context.Context, job *MediaLoaderJob, out l
 	if filename == "" {
 		filename = "download-" + job.ID
 	}
-	ext := filepath.Ext(filename)
-	if ext == "" {
-		if out.ContentType == "video/mp4" {
-			ext = ".mp4"
-		} else {
-			ext = ".bin"
-		}
-		filename += ext
+	if filepath.Ext(filename) == "" {
+		filename += extensionForContentType(contentType)
 	}
 	tmp, err := os.CreateTemp(destDir, ".loader-*")
 	if err != nil {
@@ -580,10 +582,11 @@ func (m *MediaLoader) importFile(ctx context.Context, job *MediaLoaderJob, out l
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	final := uniqueLoaderPath(destDir, filename)
-	if err := os.Rename(tmpPath, final); err != nil {
+	final, releasePath, err := publishLoaderFile(tmpPath, destDir, filename)
+	if err != nil {
 		return err
 	}
+	defer releasePath()
 	m.mu.Lock()
 	job.Filename = filepath.Base(final)
 	m.mu.Unlock()
@@ -754,6 +757,109 @@ func safeLoaderFilename(name string) string {
 		return ""
 	}
 	return base
+}
+
+// normalizeContentType приводит Content-Type к нижнему регистру без
+// параметров: регистрозависимый HasPrefix("audio/") пропускал Audio/MPEG.
+func normalizeContentType(raw string) string {
+	if parsed, _, err := mime.ParseMediaType(strings.TrimSpace(raw)); err == nil {
+		return strings.ToLower(parsed)
+	}
+	if idx := strings.IndexByte(raw, ';'); idx >= 0 {
+		raw = raw[:idx]
+	}
+	return strings.ToLower(strings.TrimSpace(raw))
+}
+
+// extensionForContentType подбирает расширение для файла без расширения в
+// имени; неизвестный тип остаётся .bin, чтобы не придумывать формат.
+func extensionForContentType(contentType string) string {
+	switch contentType {
+	case "video/mp4":
+		return ".mp4"
+	case "video/webm":
+		return ".webm"
+	case "video/x-matroska":
+		return ".mkv"
+	case "video/quicktime":
+		return ".mov"
+	case "audio/mpeg", "audio/mp3":
+		return ".mp3"
+	case "audio/mp4", "audio/x-m4a":
+		return ".m4a"
+	case "audio/ogg", "audio/opus":
+		return ".ogg"
+	case "audio/flac", "audio/x-flac":
+		return ".flac"
+	case "audio/aac":
+		return ".aac"
+	case "audio/wav", "audio/x-wav":
+		return ".wav"
+	case "image/jpeg":
+		return ".jpg"
+	case "image/png":
+		return ".png"
+	case "image/gif":
+		return ".gif"
+	case "image/webp":
+		return ".webp"
+	default:
+		return ".bin"
+	}
+}
+
+// publishLoaderFile атомарно публикует файл без перезаписи существующего:
+// hard link (или O_EXCL-копия как fallback) не заменит чужой файл, если
+// между выбором имени и публикацией его создал watcher/другая загрузка.
+// Резерв пути берётся до появления файла, чтобы сканер его пропустил.
+func publishLoaderFile(tmpPath, dir, name string) (string, func(), error) {
+	ext := filepath.Ext(name)
+	stem := strings.TrimSuffix(name, ext)
+	for i := 0; ; i++ {
+		candidate := filepath.Join(dir, name)
+		if i > 0 {
+			candidate = filepath.Join(dir, fmt.Sprintf("%s-%d%s", stem, i, ext))
+		}
+		release := library.ReservePublishingPath(candidate)
+		err := linkOrCreateExclusive(tmpPath, candidate)
+		if err == nil {
+			return candidate, release, nil
+		}
+		release()
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		return "", nil, err
+	}
+}
+
+func linkOrCreateExclusive(tmpPath, dst string) error {
+	if err := os.Link(tmpPath, dst); err == nil {
+		return nil
+	} else if errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	src, err := os.Open(tmpPath)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	// O_EXCL закрывает окно между проверкой и созданием: существующий
+	// файл не будет перезаписан даже на ФС без hard link.
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0640)
+	if err != nil {
+		return err
+	}
+	if _, copyErr := io.Copy(out, src); copyErr != nil {
+		_ = out.Close()
+		_ = os.Remove(dst)
+		return copyErr
+	}
+	if closeErr := out.Close(); closeErr != nil {
+		_ = os.Remove(dst)
+		return closeErr
+	}
+	return nil
 }
 
 func uniqueLoaderPath(dir, name string) string {

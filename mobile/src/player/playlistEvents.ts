@@ -92,3 +92,50 @@ export function decideFinish(args: {
 	}
 	return { kind: "stop" };
 }
+
+// Внешняя пауза (lock screen/наушники/шторка): выравниваем намерение
+// playing, чтобы следующий syncWindow не возобновил воспроизведение.
+export function shouldSyncExternalPause(args: {
+	readonly playing: boolean | undefined;
+	readonly isBuffering: boolean | undefined;
+	readonly isLoaded: boolean | undefined;
+	readonly desiredPlaying: boolean;
+	readonly syncing: number;
+	readonly pendingSeek: boolean;
+	readonly sincePlayIntentMs: number;
+	readonly graceMs: number;
+}): boolean {
+	return (
+		args.playing === false &&
+		args.desiredPlaying &&
+		args.syncing === 0 &&
+		!args.pendingSeek &&
+		args.isBuffering !== true &&
+		args.isLoaded !== false &&
+		args.sincePlayIntentMs > args.graceMs
+	);
+}
+
+// trackChanged: вперёд — пушим предыдущий индекс (если controls уже не
+// сделал это), назад — снимаем запись истории, если она указывает на новый.
+export function updateHistoryForTrackChange(args: {
+	readonly history: number[];
+	readonly stateIndex: number;
+	readonly nextIndex: number;
+	readonly previousIndex: number;
+	readonly currentIndex: number;
+	readonly historyWasPushed: boolean;
+}): void {
+	if (args.currentIndex < args.previousIndex) {
+		if (args.history.at(-1) === args.nextIndex) {
+			args.history.pop();
+		}
+		return;
+	}
+	if (args.historyWasPushed && args.history.at(-1) !== args.stateIndex) {
+		if (args.history.length >= 50) {
+			args.history.shift();
+		}
+		args.history.push(args.stateIndex);
+	}
+}
