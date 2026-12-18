@@ -233,7 +233,7 @@ export default function ServerScreen() {
 				onBlur={() => setInputFocused(false)}
 				onSubmitEditing={() => void save()}
 				returnKeyType="go"
-				blurOnSubmit
+				submitBehavior="blurAndSubmit"
 				autoCapitalize="none"
 				autoCorrect={false}
 				keyboardType="url"
