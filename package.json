@@ -25,6 +25,7 @@
 		"react": "19.3.0",
 		"react-dom": "19.3.0",
 		"react-native": "npm:react-native-tvos@0.89-stable",
+		"@react-native/metro-config": "0.89.0",
 		"react-native-gesture-handler": "3.5.1",
 		"react-native-worklets": "0.14.1",
 		"react-native-reanimated": "4.8.1",
