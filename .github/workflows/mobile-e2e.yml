@@ -428,7 +428,7 @@ jobs:
 
       - name: Upload Maestro artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: maestro-tv-artifacts
           path: ${{ env.HOME }}/.maestro/tests
@@ -588,7 +588,7 @@ jobs:
 
       - name: Upload Maestro artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: maestro-ios-artifacts
           path: ${{ env.HOME }}/.maestro/tests
