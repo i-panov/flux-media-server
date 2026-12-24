@@ -137,7 +137,7 @@ export function VideoCard({
 			<Link
 				to="/video/$id"
 				params={{ id: String(media.id) }}
-				className="flex-1 no-underline [color:inherit]"
+				className="flux-card-link flex-1 no-underline [color:inherit]"
 			>
 				<Card withBorder padding="sm" radius="md" h="100%">
 					<Card.Section className="relative">

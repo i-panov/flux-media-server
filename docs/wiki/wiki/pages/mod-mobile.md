@@ -5,14 +5,14 @@ summary: Mobile на Expo + expo-router: маршруты app/, SecureStore-се
 tags: [module, mobile, expo, react-native, secure-store]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-18
+updated: 2026-12-24
 ---
 
 # mod-mobile — Expo-клиент
 
 ## Description
 
-Mobile — Expo-приложение на expo-router с паритетом основных функций web: OTP-вход, видео (поиск и сортировка, детали, плеер, resume, скорость, fullscreen, PiP), аудио (поиск и сортировка, очередь, shuffle/repeat, фон и lock screen, lyrics, артисты), библиотека (continue watching, избранное, коллекции с bulk, корзина), загрузка и метаданные, offline-скачивание и экспорт, тема и локали ru/en.[^1] Текущий релиз — 0.1.62 (versionCode 80).[^2]
+Mobile — Expo-приложение на expo-router с паритетом основных функций web: OTP-вход, видео (поиск и сортировка, детали, плеер, resume, скорость, fullscreen, PiP), аудио (поиск и сортировка, очередь, shuffle/repeat, фон и lock screen, lyrics, артисты), библиотека (continue watching, избранное, коллекции с bulk, корзина), загрузка и метаданные, offline-скачивание и экспорт, тема и локали ru/en.[^1] Текущий релиз — 0.1.63 (versionCode 81).[^2]
 
 Маршруты описаны в `app/`: табы `(tabs)/{video,audio,memes,settings}`, плюс `index`, `login`, `server`, `video/[id]`, `audio/[id]`, `player`, `artists/{index,[id]}`, `collections/[id]`, `upload`, `trash`, `downloads`, `activate`, `devices`, `media/[id]/edit`.[^3] Доменная логика разложена по `src/`: `auth/` (сессия, logout, `SessionResetProvider`, `AuthGate`), `api/` (shared `CoreFetcher` + query-хуки), `media/` (`authSource`/`imageSource`, `useAuthImageSource`), `player/` (`AudioProvider`, `AudioBar`, `VideoPlayer`, очередь, прогресс, offline-source), `downloads/` (`DownloadProvider`, индекс, лимит кеша, экспорт), `collections/`, `artists/`, `upload/`, `lyrics/`, `theme/`, `i18n/`, `components/`.[^4]
 
@@ -43,6 +43,12 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 - **Кнопка «Скачать как файл» на экране видео:** рядом с офлайн-кнопкой (`DownloadButton`) — `SaveFileButton` (`saveMediaFile`): preflight `/auth/me` обновляет сессию, `downloadAsync` проверяет HTTP-статус (тело ошибки не уходит в share sheet), временный каталог удаляется, на iOS `mimeType` не передаётся; защита от параллельного скачивания того же media.
 
 - **Подтверждение чужого входа:** `/activate` принимает код из deep link или вручную, в настройках есть «Активные устройства» с отзывом; на TV deep link подтверждения скрыт, потому что профиль read-only.[^17] Детали — [[flow-device-code-auth](pages/flow-device-code-auth.md)].
+
+## Инварианты дизайна (2026-12-24)
+
+- **Motion/reduced-motion:** токены `motion` в `theme/tokens.ts`, `useReducedMotion` на `AccessibilityInfo`, анимации heart/нажатий/листов отключаются при reduced motion.
+- **AppSheet:** единый bottom sheet (slide-up, ручка, safe-area, скролл, заголовок) для `MediaActionsSheet`; `EmptyState`/`ErrorState` с иконками и действиями, скелетоны `MediaGrid`/`MediaList`/мемов.
+- **Доступность:** тач-таргеты 44px (`UploadAction`, `VideoTabs`, `LinkDownloadCard`), long-press открывает меню действий при наличии кнопочной альтернативы, backdrop-цвета из токенов, статусы скачивания/избранного с объявлением состояния.
 
 ## Не проверено (важно)
 

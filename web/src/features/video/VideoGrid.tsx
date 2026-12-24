@@ -1,7 +1,9 @@
-import { Alert, Button, SimpleGrid, Text, Title } from "@mantine/core";
+import { Alert, Button, SimpleGrid, Title } from "@mantine/core";
+import { Film } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Media } from "../../core/media";
 import { CardGridSkeletons } from "../media/CardGridSkeletons";
+import { EmptyState } from "../media/EmptyState";
 import { TVButton, TVFocusScope } from "../tv/tvFocus";
 import { VideoCard } from "./VideoCard";
 
@@ -50,7 +52,18 @@ export function VideoGrid({
 		);
 	}
 	if (items.length === 0) {
-		return <Text c="dimmed">{t("video.empty")}</Text>;
+		return (
+			<EmptyState
+				icon={Film}
+				title={t("video.empty")}
+				description={
+					isSearching
+						? t("common.emptySearchHint")
+						: t("common.emptyLibraryHint")
+				}
+				testID="video-empty"
+			/>
+		);
 	}
 	return (
 		<TVFocusScope focusKey="video-page">

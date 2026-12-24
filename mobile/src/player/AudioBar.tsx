@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useFavoriteMediaIds, useToggleAudioFavorite } from "../api/favorites";
+import { AnimatedHeart } from "../components/AnimatedHeart";
 import { t, useLanguage } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
 import { AudioCover } from "./AudioCover";
@@ -55,11 +56,19 @@ function BarButton({
 				pressed && styles.pressed,
 			]}
 		>
-			<Ionicons
-				name={icon}
-				size={primary ? 22 : 20}
-				color={primary ? colors.onAccent : colors.textMuted}
-			/>
+			{icon === "heart" || icon === "heart-outline" ? (
+				<AnimatedHeart
+					active={icon === "heart"}
+					size={20}
+					activeColor={colors.favorite}
+				/>
+			) : (
+				<Ionicons
+					name={icon}
+					size={primary ? 22 : 20}
+					color={primary ? colors.onAccent : colors.textMuted}
+				/>
+			)}
 		</Pressable>
 	);
 }

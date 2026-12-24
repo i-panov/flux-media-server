@@ -4,6 +4,8 @@ import {
 	Button,
 	Card,
 	Group,
+	Modal,
+	Skeleton,
 	Stack,
 	Text,
 	TextInput,
@@ -30,6 +32,51 @@ function formatDeviceDate(value: string): string {
 	}).format(date);
 }
 
+const REVOKE_KEY = "devices.revoke" as const;
+const CONFIRM_KEY = "devices.confirm" as const;
+const CANCEL_KEY = "common.cancel" as const;
+
+function RevokeDeviceModal({
+	deviceName,
+	pending,
+	onClose,
+	onConfirm,
+}: {
+	deviceName: string | null;
+	pending: boolean;
+	onClose: () => void;
+	onConfirm: () => void;
+}) {
+	const { t } = useTranslation();
+	return (
+		<Modal
+			opened={deviceName !== null}
+			onClose={() => {
+				if (!pending) onClose();
+			}}
+			title={t(REVOKE_KEY)}
+			centered
+		>
+			<Stack gap="md">
+				<Text size="sm">{t(CONFIRM_KEY)}</Text>
+				{deviceName !== null && (
+					<Text size="sm" fw={600}>
+						{deviceName}
+					</Text>
+				)}
+				<Group justify="flex-end">
+					<Button variant="default" disabled={pending} onClick={onClose}>
+						{t(CANCEL_KEY)}
+					</Button>
+					<Button color="red" loading={pending} onClick={onConfirm}>
+						{t(REVOKE_KEY)}
+					</Button>
+				</Group>
+			</Stack>
+		</Modal>
+	);
+}
+
 export function DevicesCard() {
 	const { t } = useTranslation();
 	const { capabilities } = useTVMode();
@@ -39,6 +86,10 @@ export function DevicesCard() {
 	const [editing, setEditing] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
 	const [error, setError] = useState<string | null>(null);
+	const [revokeTarget, setRevokeTarget] = useState<{
+		id: string;
+		name: string;
+	} | null>(null);
 
 	const startRename = (deviceId: string, name: string) => {
 		setEditing(deviceId);
@@ -84,7 +135,12 @@ export function DevicesCard() {
 						</Button>
 					)}
 				</Group>
-				{devices.isPending && <Text size="sm">{t("common.loading")}</Text>}
+				{devices.isPending && (
+					<Stack gap="xs">
+						<Skeleton height={42} radius="sm" />
+						<Skeleton height={42} radius="sm" />
+					</Stack>
+				)}
 				{devices.isError && !devices.data && (
 					<Group gap="xs">
 						<Text size="sm" c="dimmed">
@@ -141,11 +197,11 @@ export function DevicesCard() {
 											<Check size={14} />
 										</ActionIcon>
 									</Tooltip>
-									<Tooltip label={t("common.cancel")} withArrow>
+									<Tooltip label={t(CANCEL_KEY)} withArrow>
 										<ActionIcon
 											size="sm"
 											variant="subtle"
-											aria-label={t("common.cancel")}
+											aria-label={t(CANCEL_KEY)}
 											onClick={() => setEditing(null)}
 										>
 											<X size={14} />
@@ -196,17 +252,29 @@ export function DevicesCard() {
 									revoke.isPending && revoke.variables === device.device_id
 								}
 								onClick={() => {
-									if (window.confirm(t("devices.confirm"))) {
-										revoke.mutate(device.device_id);
-									}
+									setRevokeTarget({
+										id: device.device_id,
+										name: device.device_name,
+									});
 								}}
 							>
-								{t("devices.revoke")}
+								{t(REVOKE_KEY)}
 							</Button>
 						)}
 					</Group>
 				))}
 			</Stack>
+			<RevokeDeviceModal
+				deviceName={revokeTarget?.name ?? null}
+				pending={revoke.isPending}
+				onClose={() => setRevokeTarget(null)}
+				onConfirm={() => {
+					if (revokeTarget === null) return;
+					revoke.mutate(revokeTarget.id, {
+						onSuccess: () => setRevokeTarget(null),
+					});
+				}}
+			/>
 		</Card>
 	);
 }

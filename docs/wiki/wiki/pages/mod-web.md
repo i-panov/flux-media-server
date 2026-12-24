@@ -5,7 +5,7 @@ summary: Web-клиент на React 19 + Vite + Mantine + TanStack: features/ap
 tags: [module, web, react, vite, tanstack, pwa]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-18
+updated: 2026-12-24
 ---
 
 # mod-web — React-клиент
@@ -31,6 +31,8 @@ Web — основной и, по оценке README, production-ready клие
 Кроме OTP, web умеет вход по QR: `/login` даёт «Войти по QR-коду», `/activate` подтверждает устройство с показом его имени и платформы, а `/settings` показывает список активных устройств с возможностью отзыва.[^10] Детали потока — [[flow-device-code-auth](pages/flow-device-code-auth.md)], поверхность эндпоинтов — [[api-auth-device](pages/api-auth-device.md)].
 
 ## Инварианты и уточнения
+
+- **Дизайн-система (2026-12-24):** motion-токены и `prefers-reduced-motion`, ховер/нажатие карточек, `EmptyState` с иконкой/действием, скелетоны с тем же aspect ratio, heart-pop/статус-анимации, active-индикаторы навигации, цикл темы `auto/light/dark`, confirm-модалка отзыва устройства, sticky-бар аудиоплеера.
 
 - **Purge в корзине требует подтверждения:** безвозвратное удаление больше не срабатывает одним кликом.[^11]
 - **SW работает network-first:** на deep link в offline отдаётся precached `index.html`, статика определяется по расширениям, а не по точке в пути, и SW её не перехватывает.[^12] Это кеш оболочки — он не отменяет [[dec-web-no-offline](pages/dec-web-no-offline.md)].

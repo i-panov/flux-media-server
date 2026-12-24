@@ -3,7 +3,7 @@ import type { Media } from "@flux/shared";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import { useState } from "react";
-import { Alert, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useDeleteMedia } from "../api/media";
 import { useSession } from "../auth/session";
 import { LEGACY_COLLECTIONS_ENABLED } from "../collections/legacy";
@@ -16,9 +16,137 @@ import { t } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
 import { tvCapabilities } from "../tv/profile";
 import { AddToCollectionSheet } from "./AddToCollectionSheet";
+import { AppSheet } from "./AppSheet";
 import { ChangeCoverSheet } from "./ChangeCoverSheet";
 import { ClipSheet } from "./ClipSheet";
 import { TagsSheet } from "./TagsSheet";
+
+type IoniconName = ComponentProps<typeof Ionicons>["name"];
+
+function ActionRow({
+	icon,
+	label,
+	onPress,
+	danger = false,
+	divider = false,
+}: {
+	icon: IoniconName;
+	label: string;
+	onPress: () => void;
+	danger?: boolean;
+	divider?: boolean;
+}) {
+	const { colors, radii, spacing } = useTheme();
+	return (
+		<>
+			{divider && (
+				<View
+					style={[
+						styles.divider,
+						{ backgroundColor: colors.border, marginVertical: spacing.xs },
+					]}
+				/>
+			)}
+			<Pressable
+				accessibilityRole="button"
+				accessibilityLabel={label}
+				onPress={onPress}
+				hitSlop={4}
+				style={({ pressed }) => [
+					styles.row,
+					{
+						gap: spacing.md,
+						paddingHorizontal: spacing.sm,
+						borderRadius: radii.sm,
+						backgroundColor: pressed ? colors.surfaceMuted : "transparent",
+					},
+				]}
+			>
+				<View
+					style={[styles.iconCircle, { backgroundColor: colors.surfaceMuted }]}
+				>
+					<Ionicons
+						name={icon}
+						size={20}
+						color={danger ? colors.danger : colors.text}
+					/>
+				</View>
+				<Text
+					style={[
+						styles.rowLabel,
+						{ color: danger ? colors.danger : colors.text },
+					]}
+				>
+					{label}
+				</Text>
+			</Pressable>
+		</>
+	);
+}
+
+// Строки скачивания вынесены отдельно: хук прогресса и три ветки состояния
+// не раздувают основной компонент меню.
+function DownloadRows({
+	media,
+	onClose,
+	onAddToCollection,
+}: {
+	media: Media;
+	onClose: () => void;
+	onAddToCollection: () => void;
+}) {
+	const indicator = useDownloadIndicator(media.id);
+	const actions = useDownloadActions();
+	if (!tvCapabilities.canDownload) return null;
+	const downloadLabel =
+		indicator === null
+			? t("downloads.download")
+			: indicator.status === "downloading"
+				? t("downloads.downloading")
+				: indicator.status === "error"
+					? t("downloads.retry")
+					: t("downloads.downloaded");
+	const onDownloadPress = () => {
+		if (indicator === null) {
+			actions.start(media);
+		} else if (indicator.status === "downloading") {
+			actions.cancel(media.id);
+		} else if (indicator.status === "error") {
+			actions.retry(media);
+		} else {
+			actions.remove(media.id);
+		}
+		onClose();
+	};
+	return (
+		<>
+			<ActionRow
+				icon={
+					indicator?.status === "downloaded"
+						? "checkmark-circle-outline"
+						: "cloud-download-outline"
+				}
+				label={downloadLabel}
+				onPress={onDownloadPress}
+			/>
+			<ActionRow
+				icon="download-outline"
+				label={t("media.saveFile")}
+				onPress={() => {
+					onClose();
+					void saveMediaFile(media);
+				}}
+			/>
+			{LEGACY_COLLECTIONS_ENABLED && media.type !== "image" && (
+				<ActionRow
+					icon="folder-open-outline"
+					label={t("collections.addTitle")}
+					onPress={onAddToCollection}
+				/>
+			)}
+		</>
+	);
+}
 
 export function MediaActionsSheet({
 	media,
@@ -27,11 +155,8 @@ export function MediaActionsSheet({
 	media: Media | null;
 	onClose: () => void;
 }) {
-	const { colors, radii, spacing } = useTheme();
 	const session = useSession();
 	const remove = useDeleteMedia();
-	const download = useDownloadIndicator(media?.id ?? 0);
-	const downloadActions = useDownloadActions();
 	const [coverOpen, setCoverOpen] = useState(false);
 	const [collectionOpen, setCollectionOpen] = useState(false);
 	const [tagsOpen, setTagsOpen] = useState(false);
@@ -55,106 +180,48 @@ export function MediaActionsSheet({
 			},
 		]);
 	};
-
-	const row = (
-		icon: ComponentProps<typeof Ionicons>["name"],
-		label: string,
-		onPress: () => void,
-	) => <ActionRow icon={icon} label={label} onPress={onPress} />;
+	const editMetadata = () => {
+		onClose();
+		router.push(`/media/${media.id}/edit`);
+	};
+	const openSource = () => {
+		onClose();
+		router.push(`/video/${media.source_media_id ?? 0}`);
+	};
 
 	return (
 		<>
-			<Modal visible transparent animationType="fade" onRequestClose={onClose}>
-				<Pressable style={styles.backdrop} onPress={onClose}>
-					<Pressable
-						onPress={() => undefined}
-						style={[
-							styles.sheet,
-							{
-								backgroundColor: colors.surface,
-								borderColor: colors.border,
-								borderRadius: radii.md,
-								padding: spacing.lg,
-								gap: spacing.xs,
-							},
-						]}
-					>
-						<View style={[styles.handle, { backgroundColor: colors.border }]} />
-						<Text style={[styles.title, { color: colors.text }]}>
-							{media.title}
-						</Text>
-						{tvCapabilities.canDownload &&
-							row(
-								download?.status === "downloaded"
-									? "checkmark-circle-outline"
-									: "cloud-download-outline",
-								download === null
-									? t("downloads.download")
-									: download.status === "downloading"
-										? t("downloads.downloading")
-										: download.status === "error"
-											? t("downloads.retry")
-											: t("downloads.downloaded"),
-								() => {
-									if (download === null) {
-										downloadActions.start(media);
-										onClose();
-										return;
-									}
-									if (download.status === "downloading") {
-										downloadActions.cancel(media.id);
-										onClose();
-										return;
-									}
-									if (download.status === "error") {
-										downloadActions.retry(media);
-										onClose();
-										return;
-									}
-									downloadActions.remove(media.id);
-									onClose();
-								},
-							)}
-						{tvCapabilities.canDownload &&
-							row("download-outline", t("media.saveFile"), () => {
-								onClose();
-								void saveMediaFile(media);
-							})}
-						{LEGACY_COLLECTIONS_ENABLED &&
-							media.type !== "image" &&
-							row("folder-open-outline", t("collections.addTitle"), () =>
-								setCollectionOpen(true),
-							)}
-						{tvCapabilities.canEditMetadata &&
-							admin &&
-							row("create-outline", t("metadata.edit"), () => {
-								onClose();
-								router.push(`/media/${media.id}/edit`);
-							})}
-						{tvCapabilities.canChangeCover &&
-							admin &&
-							media.type !== "image" &&
-							row("image-outline", t("cover.change"), () => setCoverOpen(true))}
-						<MediaExtraRows
-							media={media}
-							admin={admin}
-							onClip={() => setClipOpen(true)}
-							onSource={() => {
-								onClose();
-								router.push(`/video/${media.source_media_id ?? 0}`);
-							}}
-						/>
-						{admin &&
-							media.type !== "image" &&
-							row("pricetags-outline", t("tags.title"), () =>
-								setTagsOpen(true),
-							)}
-						{tvCapabilities.canDelete &&
-							admin &&
-							row("trash-outline", t("media.delete"), confirmDelete)}
-					</Pressable>
-				</Pressable>
-			</Modal>
+			<AppSheet
+				visible
+				onClose={onClose}
+				title={media.title}
+				subtitle={t("media.actions")}
+				testID="media-actions-sheet"
+			>
+				<DownloadRows
+					media={media}
+					onClose={onClose}
+					onAddToCollection={() => setCollectionOpen(true)}
+				/>
+				<AdminRows
+					media={media}
+					admin={admin}
+					onEdit={editMetadata}
+					onCover={() => setCoverOpen(true)}
+					onTags={() => setTagsOpen(true)}
+					onClip={() => setClipOpen(true)}
+					onSource={openSource}
+				/>
+				{admin && tvCapabilities.canDelete && (
+					<ActionRow
+						icon="trash-outline"
+						label={t("media.delete")}
+						onPress={confirmDelete}
+						danger
+						divider
+					/>
+				)}
+			</AppSheet>
 			{clipOpen && (
 				<ClipSheet
 					media={media}
@@ -189,57 +256,62 @@ export function MediaActionsSheet({
 	);
 }
 
-function ActionRow({
-	icon,
-	label,
-	onPress,
-}: {
-	icon: ComponentProps<typeof Ionicons>["name"];
-	label: string;
-	onPress: () => void;
-}) {
-	const { colors, spacing } = useTheme();
-	return (
-		<Pressable
-			accessibilityRole="button"
-			onPress={onPress}
-			style={({ pressed }) => [
-				styles.row,
-				{ gap: spacing.sm, paddingVertical: spacing.sm },
-				pressed && styles.pressed,
-			]}
-		>
-			<Ionicons name={icon} size={20} color={colors.text} />
-			<Text style={{ color: colors.text, fontSize: 16 }}>{label}</Text>
-		</Pressable>
-	);
-}
-
-function MediaExtraRows({
+function AdminRows({
 	media,
 	admin,
+	onEdit,
+	onCover,
+	onTags,
 	onClip,
 	onSource,
 }: {
 	media: Media;
 	admin: boolean;
+	onEdit: () => void;
+	onCover: () => void;
+	onTags: () => void;
 	onClip: () => void;
 	onSource: () => void;
 }) {
+	if (!admin) return null;
+	const isAudioOrVideo = media.type === "video" || media.type === "audio";
+	const hasSource = (media.source_media_id ?? 0) > 0;
 	return (
 		<>
-			{admin && (media.type === "video" || media.type === "audio") && (
+			{tvCapabilities.canEditMetadata && (
+				<ActionRow
+					icon="create-outline"
+					label={t("metadata.edit")}
+					onPress={onEdit}
+					divider
+				/>
+			)}
+			{tvCapabilities.canChangeCover && media.type !== "image" && (
+				<ActionRow
+					icon="image-outline"
+					label={t("cover.change")}
+					onPress={onCover}
+				/>
+			)}
+			{isAudioOrVideo && (
 				<ActionRow
 					icon="cut-outline"
 					label={t("clip.submit")}
 					onPress={onClip}
 				/>
 			)}
-			{media.source_media_id != null && media.source_media_id > 0 && (
+			{hasSource && (
 				<ActionRow
 					icon="film-outline"
 					label={t("audio.sourceVideo")}
 					onPress={onSource}
+				/>
+			)}
+			{media.type !== "image" && (
+				<ActionRow
+					icon="pricetags-outline"
+					label={t("tags.title")}
+					onPress={onTags}
 				/>
 			)}
 		</>
@@ -247,14 +319,18 @@ function MediaExtraRows({
 }
 
 const styles = StyleSheet.create({
-	backdrop: {
-		flex: 1,
-		justifyContent: "flex-end",
-		backgroundColor: "rgba(0,0,0,0.45)",
+	row: {
+		flexDirection: "row",
+		alignItems: "center",
+		minHeight: 52,
 	},
-	sheet: { borderTopWidth: 1 },
-	handle: { alignSelf: "center", width: 36, height: 4, borderRadius: 2 },
-	title: { fontSize: 18, fontWeight: "700", marginBottom: 4 },
-	row: { flexDirection: "row", alignItems: "center", minHeight: 44 },
-	pressed: { opacity: 0.7 },
+	iconCircle: {
+		width: 36,
+		height: 36,
+		borderRadius: 18,
+		alignItems: "center",
+		justifyContent: "center",
+	},
+	rowLabel: { flex: 1, fontSize: 16, fontWeight: "500" },
+	divider: { height: StyleSheet.hairlineWidth },
 });

@@ -45,7 +45,8 @@ const styles = StyleSheet.create({
 	button: {
 		flexDirection: "row",
 		alignItems: "center",
-		minHeight: 36,
+		justifyContent: "center",
+		minHeight: 44,
 	},
 	label: { fontSize: 12, fontWeight: "600" },
 	pressed: { opacity: 0.7 },

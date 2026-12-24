@@ -81,7 +81,7 @@ afterEach(() => {
 
 describe("saveMediaFile", () => {
 	it("обновляет сессию, скачивает оригинал и открывает share sheet", async () => {
-		await saveMediaFile(media());
+		await expect(saveMediaFile(media())).resolves.toBe(true);
 		expect(mocks.apiFetch).toHaveBeenCalledWith("/auth/me");
 		expect(mocks.authSource).toHaveBeenCalledWith("/media/7/stream");
 		expect(mocks.downloadAsync).toHaveBeenCalledWith(
@@ -102,7 +102,7 @@ describe("saveMediaFile", () => {
 
 	it("не отдаёт в share sheet тело HTTP-ошибки", async () => {
 		mocks.downloadAsync.mockResolvedValue({ status: 404 });
-		await saveMediaFile(media());
+		await expect(saveMediaFile(media())).resolves.toBe(false);
 		expect(mocks.shareAsync).not.toHaveBeenCalled();
 		expect(mocks.alert).toHaveBeenCalledWith("common.error", "media.saveError");
 		expect(mocks.deleteAsync).toHaveBeenCalled();

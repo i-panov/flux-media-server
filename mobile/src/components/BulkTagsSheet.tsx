@@ -35,7 +35,10 @@ export function BulkTagsSheet({
 		tagID !== null && mediaIDs.length > 0 && !tooMany && !bulk.isPending;
 	return (
 		<Modal visible transparent animationType="slide" onRequestClose={onClose}>
-			<Pressable style={styles.backdrop} onPress={onClose}>
+			<Pressable
+				style={[styles.backdrop, { backgroundColor: colors.overlay }]}
+				onPress={onClose}
+			>
 				<Pressable
 					onPress={() => undefined}
 					style={[
@@ -189,7 +192,7 @@ export function BulkTagsSheet({
 }
 
 const styles = StyleSheet.create({
-	backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "#0008" },
+	backdrop: { flex: 1, justifyContent: "flex-end" },
 	sheet: { maxHeight: "90%" },
 	row: { flexDirection: "row", alignItems: "center" },
 	between: { justifyContent: "space-between" },

@@ -65,7 +65,7 @@ function VideoGridCard({
 			isFavorite={favorites.data?.has(media.id) ?? false}
 			download={download ?? undefined}
 			onPress={() => (selectable ? onSelect() : openVideo(media))}
-			onLongPress={allowSelect ? onSelect : undefined}
+			onLongPress={allowSelect ? onSelect : onMenu}
 			selected={selected}
 			onFavoritePress={() =>
 				toggleFavorite.mutate({

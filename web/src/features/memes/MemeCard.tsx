@@ -39,7 +39,7 @@ export function MemeCard({ media }: { media: Media }) {
 						? t("memes.title")
 						: media.title
 				}
-				className="block"
+				className="flux-card-link block"
 			>
 				<Card withBorder padding={0} radius="md" className="overflow-hidden">
 					<div className="relative aspect-square bg-[var(--mantine-color-default-hover)]">

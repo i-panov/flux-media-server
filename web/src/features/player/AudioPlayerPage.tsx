@@ -26,17 +26,18 @@ import {
 	SkipForward,
 	Volume2,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../../api/client";
 import { useLyrics, useSaveLyrics } from "../../api/lyrics";
 import { useSession } from "../../api/session";
-import { formatDuration } from "../../core/format";
 import { clickNode, TVFocusScope, TVTab, useTVFocusable } from "../tv/tvFocus";
 import { useTVMode } from "../tv/useTVMode";
 import { useAudioPlayer, useAudioPosition } from "./AudioPlayerProvider";
 import { CoverImage } from "./CoverImage";
 import { QueueTab } from "./QueueTab";
+import { SeekSlider } from "./SeekSlider";
+import { StickyPlayerBar } from "./StickyPlayerBar";
 import { SyncedLyricsView } from "./SyncedLyricsView";
 import { useTVPlayerRemote } from "./tvPlayerRemote";
 
@@ -149,69 +150,6 @@ function LyricsTab({ kind }: { kind: "lyrics" | "translation" }) {
 				</Text>
 			)}
 		</Stack>
-	);
-}
-
-function SeekSlider({
-	mediaId,
-	currentTime,
-	duration,
-	onSeek,
-}: {
-	mediaId: number;
-	currentTime: number;
-	duration: number;
-	onSeek: (value: number) => void;
-}) {
-	// Пока тянем бегунок, показываем его позицию, а не время из элемента:
-	// управляемый Slider без onChange не двигается под курсором.
-	const [seekPreview, setSeekPreview] = useState<{
-		mediaId: number;
-		seconds: number;
-	} | null>(null);
-	// Трек начала драга: если посередине переключился трек (автопереход,
-	// очередь), отпускание не должно сикать чужой трек на старую позицию.
-	const dragMediaId = useRef<number | null>(null);
-	const { t } = useTranslation();
-	const maxDuration = Math.max(duration, 1);
-	const position = Math.min(currentTime, maxDuration);
-	const preview = seekPreview?.mediaId === mediaId ? seekPreview.seconds : null;
-	const sliderValue = preview ?? position;
-	return (
-		<>
-			<Slider
-				value={sliderValue}
-				min={0}
-				max={maxDuration}
-				step={0.5}
-				label={formatDuration(sliderValue)}
-				thumbLabel={t("player.seekLabel")}
-				onChange={(value) => {
-					if (dragMediaId.current === null) {
-						dragMediaId.current = mediaId;
-					}
-					setSeekPreview({ mediaId, seconds: value });
-				}}
-				onChangeEnd={(value) => {
-					const startedId = dragMediaId.current;
-					dragMediaId.current = null;
-					if (startedId !== null && startedId !== mediaId) {
-						setSeekPreview(null);
-						return;
-					}
-					onSeek(value);
-					setSeekPreview(null);
-				}}
-			/>
-			<Group justify="space-between">
-				<Text size="xs" c="dimmed">
-					{formatDuration(sliderValue)}
-				</Text>
-				<Text size="xs" c="dimmed">
-					{formatDuration(duration)}
-				</Text>
-			</Group>
-		</>
 	);
 }
 
@@ -490,6 +428,14 @@ export function AudioPlayerPage() {
 						<TransportControls />
 					</Stack>
 				</Group>
+
+				{!tvMode && (
+					<StickyPlayerBar
+						title={current.title}
+						artists={artists === "" ? t("common.emptyFallback") : artists}
+						coverSrc={coverSrc}
+					/>
+				)}
 
 				<Tabs value={activeTab} onChange={(value) => setTab(value ?? "lyrics")}>
 					<Tabs.List>

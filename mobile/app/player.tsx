@@ -7,6 +7,7 @@ import {
 	Pressable,
 	StyleSheet,
 	Text,
+	useWindowDimensions,
 	View,
 } from "react-native";
 import {
@@ -68,6 +69,10 @@ export default function AudioPlayerScreen() {
 function AudioPlayerContent() {
 	useLanguage();
 	const { colors, radii, spacing } = useTheme();
+	const { width, height } = useWindowDimensions();
+	const coverSize = Math.round(
+		Math.max(180, Math.min(260, width * 0.64, height * 0.28)),
+	);
 	const {
 		current,
 		queue,
@@ -144,7 +149,11 @@ function AudioPlayerContent() {
 				</Pressable>
 			</View>
 			<View style={styles.coverWrap}>
-				<AudioCover media={current} size={260} testID="audio-player-cover" />
+				<AudioCover
+					media={current}
+					size={coverSize}
+					testID="audio-player-cover"
+				/>
 			</View>
 			<View style={[styles.info, { gap: spacing.xs }]}>
 				<Text

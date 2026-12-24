@@ -1,10 +1,14 @@
 import { signStreams } from "@flux/shared";
 import { Button } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { useState } from "react";
+import { Check, Download } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Media } from "../../core/media";
+import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import { downloadFilename } from "./downloadFilename";
+
+type DownloadState = "idle" | "loading" | "success";
 
 // Скачивание оригинала файлом: прямая <a href="/api/media/:id/stream">
 // не обновляет истёкшую access-куку (refresh живёт только в apiFetch),
@@ -20,13 +24,26 @@ export function DownloadMediaButton({
 	testID?: string;
 }) {
 	const { t } = useTranslation();
-	const [busy, setBusy] = useState(false);
+	const reducedMotion = usePrefersReducedMotion();
+	const [state, setState] = useState<DownloadState>("idle");
+	const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	useEffect(
+		() => () => {
+			if (resetTimer.current !== null) clearTimeout(resetTimer.current);
+		},
+		[],
+	);
 
 	const download = async () => {
-		if (busy) {
+		if (state !== "idle") {
 			return;
 		}
-		setBusy(true);
+		if (resetTimer.current !== null) {
+			clearTimeout(resetTimer.current);
+			resetTimer.current = null;
+		}
+		setState("loading");
 		try {
 			const signed = await signStreams([media.id]);
 			const source = signed[media.id];
@@ -41,27 +58,44 @@ export function DownloadMediaButton({
 			document.body.appendChild(anchor);
 			anchor.click();
 			anchor.remove();
+			setState("success");
+			resetTimer.current = setTimeout(() => {
+				resetTimer.current = null;
+				setState("idle");
+			}, 1800);
 		} catch {
+			setState("idle");
 			notifications.show({
 				message: t("common.downloadError"),
 				color: "red",
 			});
-		} finally {
-			setBusy(false);
 		}
 	};
 
 	return (
 		<Button
 			variant="light"
-			loading={busy}
-			disabled={busy}
+			color={state === "success" ? "teal" : undefined}
+			loading={state === "loading"}
+			disabled={state === "loading"}
+			aria-busy={state === "loading"}
+			data-state={state}
+			leftSection={
+				state === "success" ? (
+					<Check
+						size={16}
+						className={reducedMotion ? undefined : "flux-status-pop"}
+					/>
+				) : (
+					<Download size={16} />
+				)
+			}
 			onClick={() => {
 				void download();
 			}}
 			data-testid={testID}
 		>
-			{label}
+			{state === "success" ? t("common.downloaded") : label}
 		</Button>
 	);
 }

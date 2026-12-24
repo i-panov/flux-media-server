@@ -599,5 +599,11 @@
 	"upload.tooLarge": "Клиент не отправляет файлы больше {{size}} ГБ.",
 	"artists.title": "Исполнители",
 	"artists.empty": "Пока нет исполнителей",
-	"video.speed": "Скорость"
+	"video.speed": "Скорость",
+	"common.emptyLibraryHint": "Здесь пока ничего нет. Загрузите файлы или загляните позже.",
+	"common.emptySearchHint": "Попробуйте изменить запрос или сбросить фильтры.",
+	"theme.mode.auto": "Тема: как в системе",
+	"theme.mode.light": "Тема: светлая",
+	"theme.mode.dark": "Тема: тёмная",
+	"common.downloaded": "Готово"
 }

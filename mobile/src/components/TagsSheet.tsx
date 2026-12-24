@@ -306,7 +306,7 @@ export function TagsSheet(props: TagsSheetProps) {
 			onRequestClose={props.onClose}
 		>
 			<KeyboardAvoidingView
-				style={styles.backdrop}
+				style={[styles.backdrop, { backgroundColor: colors.overlay }]}
 				behavior={Platform.OS === "ios" ? "padding" : undefined}
 			>
 				<Pressable style={styles.backdrop} onPress={props.onClose}>
@@ -403,7 +403,6 @@ export function TagsSheet(props: TagsSheetProps) {
 const styles = StyleSheet.create({
 	backdrop: {
 		flex: 1,
-		backgroundColor: "rgba(0,0,0,0.4)",
 		justifyContent: "flex-end",
 	},
 	sheet: { maxHeight: "85%" },

@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
 	label: { fontSize: 12, fontWeight: "600" },
 	input: { minHeight: 44, borderWidth: 1 },
 	pills: { flexDirection: "row", flexWrap: "wrap" },
-	pill: { minHeight: 36, borderWidth: 1, justifyContent: "center" },
+	pill: { minHeight: 44, borderWidth: 1, justifyContent: "center" },
 	submit: {
 		minHeight: 44,
 		flexDirection: "row",

@@ -26,6 +26,7 @@ import { isTV } from "../tv/profile";
 import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { ListFooter } from "./ListFooter";
+import { MediaListSkeleton } from "./MediaSkeletons";
 
 type MediaListQuery = UseInfiniteQueryResult<InfiniteData<MediaListData>>;
 
@@ -142,9 +143,8 @@ export function MediaList({
 
 	if (query.isPending) {
 		return (
-			<View style={[styles.center, { gap: spacing.sm }]}>
-				<ActivityIndicator color={colors.accent} />
-				<Text style={{ color: colors.textMuted }}>{t("common.loading")}</Text>
+			<View style={{ flex: 1 }}>
+				<MediaListSkeleton />
 			</View>
 		);
 	}
@@ -210,6 +210,10 @@ export function MediaList({
 					onPress={
 						onPressItem === undefined ? undefined : () => onPressItem(item)
 					}
+					onLongPress={
+						onMenuItem === undefined ? undefined : () => onMenuItem(item)
+					}
+					delayLongPress={350}
 					testID={
 						onPressItem === undefined ? undefined : `media-row-${item.id}`
 					}

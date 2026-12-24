@@ -109,7 +109,10 @@ export function TagFilterBar({
 				animationType="fade"
 				onRequestClose={() => setMode(null)}
 			>
-				<Pressable style={styles.backdrop} onPress={() => setMode(null)}>
+				<Pressable
+					style={[styles.backdrop, { backgroundColor: colors.overlay }]}
+					onPress={() => setMode(null)}
+				>
 					<Pressable
 						style={[
 							styles.sheet,
@@ -222,7 +225,6 @@ const styles = StyleSheet.create({
 	},
 	backdrop: {
 		flex: 1,
-		backgroundColor: "rgba(0,0,0,0.4)",
 		justifyContent: "center",
 		padding: 24,
 	},

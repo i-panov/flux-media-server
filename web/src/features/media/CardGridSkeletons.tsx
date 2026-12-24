@@ -3,16 +3,14 @@ import { useTVFocusable } from "../tv/tvFocus";
 
 const GRID_SKELETON_COUNT = 12;
 
-// Скелетоны списков: одна сетка на разделы и пикер коллекций.
-// Квадрат без строк — мемы, иначе карточка с высотой картинки.
+// Скелетоны повторяют геометрию карточек: тот же aspect ratio и те же
+// две строки подписи, поэтому при загрузке сетка не прыгает.
 export function CardGridSkeletons({
 	count = GRID_SKELETON_COUNT,
-	imageHeight = 140,
 	square = false,
 	textLines = 1,
 }: {
 	count?: number;
-	imageHeight?: number;
 	square?: boolean;
 	textLines?: 0 | 1 | 2;
 }) {
@@ -21,6 +19,7 @@ export function CardGridSkeletons({
 	// на первую карточку.
 	const { targetRef, tvMode } =
 		useTVFocusable<HTMLDivElement>("content-skeleton");
+	const aspectRatio = square ? "1 / 1" : "16 / 9";
 	return (
 		<SimpleGrid
 			ref={targetRef}
@@ -28,21 +27,16 @@ export function CardGridSkeletons({
 			cols={{ base: 2, sm: 3, md: 4, lg: 5, xl: 6 }}
 			spacing="md"
 		>
-			{Array.from({ length: count }, (_, index) =>
-				square ? (
-					// Скелетоны без данных: индекс — стабильный
-					// идентификатор позиции, а не сущности.
-					// biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder
-					<Skeleton key={index} className="aspect-square" radius="md" />
-				) : (
-					// biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder
-					<Stack key={index} gap="xs">
-						<Skeleton height={imageHeight} radius="md" />
-						{textLines >= 1 && <Skeleton height={14} width="80%" radius="sm" />}
-						{textLines >= 2 && <Skeleton height={12} width="50%" radius="sm" />}
-					</Stack>
-				),
-			)}
+			{Array.from({ length: count }, (_, index) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder
+				<Stack key={index} gap="xs">
+					<div style={{ aspectRatio }}>
+						<Skeleton h="100%" w="100%" radius="md" />
+					</div>
+					{textLines >= 1 && <Skeleton height={14} width="80%" radius="sm" />}
+					{textLines >= 2 && <Skeleton height={12} width="50%" radius="sm" />}
+				</Stack>
+			))}
 		</SimpleGrid>
 	);
 }

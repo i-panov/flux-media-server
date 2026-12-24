@@ -8,9 +8,10 @@ import {
 	Title,
 } from "@mantine/core";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Heart } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useFavoriteMediaQuery } from "../../api/favorites";
+import { EmptyState } from "../media/EmptyState";
 import { useAudioPlayer } from "../player/AudioPlayerProvider";
 import { clickNode, TVFocusScope, useTVFocusable } from "../tv/tvFocus";
 import { AudioTrackRow } from "./AudioTrackRow";
@@ -87,7 +88,12 @@ export function FavoriteAudioPage() {
 						</Button>
 					</Alert>
 				) : items.length === 0 ? (
-					<Text c="dimmed">{t("favorites.empty")}</Text>
+					<EmptyState
+						icon={Heart}
+						title={t("favorites.empty")}
+						description={t("common.emptyLibraryHint")}
+						testID="favorites-empty"
+					/>
 				) : (
 					<Stack gap="xs">
 						{items.map((media, index) => (

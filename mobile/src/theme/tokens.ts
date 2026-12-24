@@ -76,6 +76,19 @@ export const radii = {
 	pill: 999,
 } as const;
 
+// Единые тайминги для конечных UI-переходов; при system reduce motion
+// компоненты пропускают анимацию и сразу показывают финальное состояние.
+export const motion = {
+	fast: 120,
+	base: 200,
+	settle: 280,
+	pressScale: 0.97,
+} as const;
+
+export function reducedDuration(ms: number, reduced: boolean): number {
+	return reduced ? 0 : ms;
+}
+
 export const lightColors: ThemeColors = {
 	background: "#ffffff",
 	surface: "#f8f9fa",
@@ -119,6 +132,7 @@ export interface ThemeTokens {
 	readonly colors: ThemeColors;
 	readonly spacing: typeof spacing;
 	readonly radii: typeof radii;
+	readonly motion: typeof motion;
 }
 
 export function getThemeTokens(scheme: ResolvedTheme): ThemeTokens {
@@ -127,5 +141,6 @@ export function getThemeTokens(scheme: ResolvedTheme): ThemeTokens {
 		colors: scheme === "dark" ? darkColors : lightColors,
 		spacing,
 		radii,
+		motion,
 	};
 }

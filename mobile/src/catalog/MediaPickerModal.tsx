@@ -44,7 +44,7 @@ export function MediaPickerModal({
 					flex: 1,
 					justifyContent: "center",
 					padding: spacing.lg,
-					backgroundColor: "rgba(0,0,0,0.45)",
+					backgroundColor: colors.overlay,
 				}}
 			>
 				<View

@@ -5,7 +5,6 @@ import {
 	Group,
 	Text,
 	Tooltip,
-	useComputedColorScheme,
 	useMantineColorScheme,
 } from "@mantine/core";
 import { Link } from "@tanstack/react-router";
@@ -13,6 +12,7 @@ import {
 	Film,
 	Image as ImageIcon,
 	LogOut,
+	Monitor,
 	Moon,
 	Music,
 	Settings,
@@ -60,7 +60,7 @@ const ADMIN_NAV: NavItemConfig = {
 const desktopNavClass =
 	"flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-[var(--mantine-color-dimmed)] transition-colors hover:bg-[var(--mantine-color-default-hover)] hover:text-[var(--mantine-color-text)]";
 const desktopNavActiveClass =
-	"bg-[var(--mantine-color-default-hover)] text-[var(--mantine-color-text)]";
+	"flux-nav-active text-[var(--mantine-color-text)]";
 
 function navFocusKey(prefix: string, to: NavTo): string {
 	return `${prefix}-${to === "/" ? "home" : to.slice(1)}`;
@@ -102,7 +102,7 @@ function MobileNavItem({ item }: { item: NavItemConfig }) {
 			to={item.to}
 			className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 py-1 text-[10px] font-medium text-[var(--mantine-color-dimmed)]"
 			activeProps={{
-				className: "text-[var(--mantine-color-violet-5)]",
+				className: "flux-mobile-nav-active",
 			}}
 			activeOptions={{ exact: item.exact ?? true }}
 		>
@@ -136,27 +136,40 @@ function Brand() {
 	);
 }
 
+const THEME_CYCLE = ["auto", "light", "dark"] as const;
+
 function ThemeToggle() {
 	const { t } = useTranslation();
 	const { targetRef } = useTVFocusable<HTMLButtonElement>(
 		"header-theme",
 		clickNode,
 	);
-	const { setColorScheme } = useMantineColorScheme();
-	const computed = useComputedColorScheme("dark", {
-		getInitialValueInEffect: true,
-	});
-	const isDark = computed === "dark";
+	const { colorScheme, setColorScheme } = useMantineColorScheme();
+	const current =
+		colorScheme === "light" || colorScheme === "dark" ? colorScheme : "auto";
+	const label = t(`theme.mode.${current}`);
 	return (
-		<Tooltip label={t("theme.toggle")} withArrow>
+		<Tooltip label={label} withArrow>
 			<ActionIcon
 				ref={targetRef}
 				variant="default"
 				size="lg"
-				aria-label={t("theme.toggle")}
-				onClick={() => setColorScheme(isDark ? "light" : "dark")}
+				aria-label={label}
+				title={label}
+				onClick={() => {
+					const index = THEME_CYCLE.indexOf(current);
+					setColorScheme(
+						THEME_CYCLE[(index + 1) % THEME_CYCLE.length] ?? "auto",
+					);
+				}}
 			>
-				{isDark ? <Sun size={18} /> : <Moon size={18} />}
+				{current === "auto" ? (
+					<Monitor size={18} />
+				) : current === "dark" ? (
+					<Moon size={18} />
+				) : (
+					<Sun size={18} />
+				)}
 			</ActionIcon>
 		</Tooltip>
 	);

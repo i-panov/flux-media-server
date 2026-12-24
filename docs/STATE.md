@@ -21,14 +21,14 @@ cd backend && docker compose up -d       # прод-путь, host :${HOST_PORT:
 Локальный Go: `export PATH=/usr/local/go/bin:$PATH GOTOOLCHAIN=local` —
 иначе `go` пытается скачать toolchain и падает без сети.
 
-## 2. Состояние на 2026-12-18
+## 2. Состояние на 2026-12-24
 
 - Ветка `master`; изменения этого цикла (каркас очередей, goose-миграции,
   пикеры mobile) закоммичены и запушены.
-- Версии: backend **1.0.49**, web **0.1.59**, mobile **0.1.62**
-  (versionCode 80), shared **0.3.0**.
-- Гейты зелёные: backend 13 пакетов, shared 193 теста, web 259 тестов
-  (`lint` без ошибок и предупреждений, `knip` чист), mobile 405 тестов,
+- Версии: backend **1.0.49**, web **0.1.60**, mobile **0.1.63**
+  (versionCode 81), shared **0.3.0**.
+- Гейты зелёные: backend 13 пакетов, shared 193 теста, web 260 тестов
+  (`lint` без ошибок и предупреждений, `knip` чист), mobile 407 тестов,
   `golangci-lint` 0 issues, `gofmt`/`go vet` чисто.
 - Аудио-плейлисты и целостность стриминга (2026-12-17): «Избранное» —
   отдельный плейлист-экран (`/audio/favorites` в web и mobile), клик в нём
@@ -60,6 +60,18 @@ cd backend && docker compose up -d       # прод-путь, host :${HOST_PORT:
   без перезаписи/резервирует путь/нормализует Content-Type; shared:
   чанкинг `signStreams` по 8 и `Partial`-результат, `parseWebVtt` не падает
   на битых numeric-сущностях; тесты и вики обновлены.
+
+- Дизайн-полировка по Open UI (2026-12-24, web 0.1.60, mobile 0.1.63/81):
+  motion-токены + reduced-motion (CSS `prefers-reduced-motion` и
+  `AccessibilityInfo.isReduceMotionEnabled`), hover/pressed на карточках,
+  heart-pop и статус-анимации, EmptyState в web/mobile и скелетоны сеток
+  без layout shift, `AppSheet` (slide-up, safe-area, скролл, группы действий)
+  на mobile, тач-таргеты 44px, токенизация backdrop/цветов, confirm-модалка
+  отзыва устройства, active-индикаторы в навигации, цикл темы
+  auto/light/dark, sticky-бар компактного плеера в web, адаптивная обложка
+  плеера mobile, long-press меню действий на карточках/строках.
+  Playwright: touch, keyboard и reduced-motion сценарии в
+  `web/e2e/design.spec.ts` (3 passed); `video`/`memes`/`settings` e2e зелёные.
 
 ## 3. Что сделано (крупными блоками)
 

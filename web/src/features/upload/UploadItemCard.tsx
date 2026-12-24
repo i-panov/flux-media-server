@@ -70,14 +70,16 @@ export function UploadItemCard({
 		<Card withBorder padding="sm" radius="md">
 			<Group align="flex-start" wrap="nowrap" gap="sm">
 				<Group gap="xs" mt={2} wrap="nowrap">
-					<StatusIcon status={item.status} />
+					<span className="flux-status-pop">
+						<StatusIcon status={item.status} />
+					</span>
 					<FileTypeIcon type={item.type} />
 				</Group>
 				<Stack gap={4} className="min-w-0 flex-1">
 					<Text size="sm" fw={600} truncate>
 						{item.file.name}
 					</Text>
-					<Text size="xs" c="dimmed">
+					<Text size="xs" c="dimmed" aria-live="polite">
 						{formatFileSize(item.file.size)} ·{" "}
 						{t(`upload.status.${item.status}`)}
 					</Text>

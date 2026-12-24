@@ -1,10 +1,8 @@
 import type { ReactElement } from "react";
 import {
-	ActivityIndicator,
 	FlatList,
 	type StyleProp,
 	StyleSheet,
-	Text,
 	View,
 	type ViewStyle,
 } from "react-native";
@@ -20,6 +18,7 @@ import {
 	type MediaCardVariant,
 	type MediaDownloadState,
 } from "./MediaCard";
+import { MediaGridSkeleton } from "./MediaSkeletons";
 import { resolveMediaGridState } from "./mediaGridState";
 
 // Минимальная форма элемента сетки: Media из shared подходит структурно,
@@ -77,7 +76,7 @@ export function MediaGrid<T extends MediaGridItem>({
 	testID,
 }: MediaGridProps<T>) {
 	useLanguage();
-	const { colors, spacing } = useTheme();
+	const { spacing } = useTheme();
 	const state = resolveMediaGridState({
 		isPending,
 		isError,
@@ -88,13 +87,11 @@ export function MediaGrid<T extends MediaGridItem>({
 	if (state === "loading") {
 		return (
 			<View
-				style={[styles.loading, { gap: spacing.sm }]}
 				testID={
 					testID === undefined ? "media-grid-loading" : `${testID}-loading`
 				}
 			>
-				<ActivityIndicator color={colors.accent} />
-				<Text style={{ color: colors.textMuted }}>{t("common.loading")}</Text>
+				<MediaGridSkeleton />
 			</View>
 		);
 	}

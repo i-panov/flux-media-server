@@ -1,7 +1,6 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet } from "react-native";
 import { t, useLanguage } from "../i18n";
-import { useTheme } from "../theme/ThemeProvider";
+import { AnimatedHeart } from "./AnimatedHeart";
 
 interface ArtistFavoriteButtonProps {
 	artistName: string;
@@ -22,7 +21,6 @@ export function ArtistFavoriteButton({
 	onPress,
 }: ArtistFavoriteButtonProps) {
 	useLanguage();
-	const { colors } = useTheme();
 	const label = active ? t("media.unfavorite") : t("media.favorite");
 	// Пока избранное грузится/переключается, отдельный testID не даёт
 	// Maestro нажать кнопку раньше, чем она станет активной.
@@ -43,11 +41,7 @@ export function ArtistFavoriteButton({
 				pressed && styles.pressed,
 			]}
 		>
-			<Ionicons
-				name={active ? "heart" : "heart-outline"}
-				size={22}
-				color={active ? colors.favorite : colors.textMuted}
-			/>
+			<AnimatedHeart active={active} size={22} />
 		</Pressable>
 	);
 }

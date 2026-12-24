@@ -37,9 +37,9 @@ function shareOptions(media: Media): {
 
 // «Сохранить как файл»: тянем оригинал во временный cache и отдаём в
 // системный share sheet (Android — «Сохранить в Files», iOS — Files).
-export async function saveMediaFile(media: Media): Promise<void> {
+export async function saveMediaFile(media: Media): Promise<boolean> {
 	if (inFlight.has(media.id)) {
-		return;
+		return false;
 	}
 	inFlight.add(media.id);
 	const errorTitle = t("common.error");
@@ -48,11 +48,11 @@ export async function saveMediaFile(media: Media): Promise<void> {
 	try {
 		if (cache === null) {
 			Alert.alert(errorTitle, t("media.saveError"));
-			return;
+			return false;
 		}
 		if (!(await Sharing.isAvailableAsync())) {
 			Alert.alert(errorTitle, t("media.saveUnavailable"));
-			return;
+			return false;
 		}
 		// Preflight через apiFetch обновляет истёкший access-токен до
 		// прямого скачивания с заголовком Authorization.
@@ -71,8 +71,10 @@ export async function saveMediaFile(media: Media): Promise<void> {
 			throw new Error(`download failed: ${result.status}`);
 		}
 		await Sharing.shareAsync(target, shareOptions(media));
+		return true;
 	} catch {
 		Alert.alert(errorTitle, t("media.saveError"));
+		return false;
 	} finally {
 		if (staging !== null) {
 			await FileSystem.deleteAsync(staging, { idempotent: true }).catch(

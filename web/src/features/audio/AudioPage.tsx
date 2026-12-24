@@ -4,12 +4,12 @@ import {
 	Group,
 	SegmentedControl,
 	Stack,
-	Text,
 	TextInput,
 	Title,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { Disc3 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAudioList, useMedia } from "../../api/media";
@@ -18,12 +18,27 @@ import { CollectionsSection } from "../collections/CollectionsSection";
 import { LEGACY_COLLECTIONS_ENABLED } from "../collections/legacy";
 import { FavoriteArtistsSection } from "../favorites/FavoriteArtistsSection";
 import { CardGridSkeletons } from "../media/CardGridSkeletons";
+import { EmptyState } from "../media/EmptyState";
 import { useAudioPlayer } from "../player/AudioPlayerProvider";
 import { TVButton, TVFocusScope, useTVFocusable } from "../tv/tvFocus";
 import { useTVMode } from "../tv/useTVMode";
 import { UploadButton } from "../upload/UploadButton";
 import { AudioTrackRow } from "./AudioTrackRow";
 import { FavoriteAudioLink } from "./FavoriteAudioLink";
+
+function AudioEmptyState({ searching }: { searching: boolean }) {
+	const { t } = useTranslation();
+	return (
+		<EmptyState
+			icon={Disc3}
+			title={t("audio.empty")}
+			description={
+				searching ? t("common.emptySearchHint") : t("common.emptyLibraryHint")
+			}
+			testID="audio-empty"
+		/>
+	);
+}
 
 export function AudioPage() {
 	const { t } = useTranslation();
@@ -158,7 +173,7 @@ export function AudioPage() {
 				<CollectionsSection type="audio" />
 			)}
 			{list.isPending ? (
-				<CardGridSkeletons imageHeight={160} textLines={2} />
+				<CardGridSkeletons textLines={2} />
 			) : list.isError && items.length === 0 ? (
 				<Alert color="red" variant="light" title={t("audio.error")}>
 					<Button
@@ -173,7 +188,7 @@ export function AudioPage() {
 					</Button>
 				</Alert>
 			) : items.length === 0 ? (
-				<Text c="dimmed">{t("audio.empty")}</Text>
+				<AudioEmptyState searching={debounced !== ""} />
 			) : (
 				<TVFocusScope focusKey="audio-page">
 					{debounced === "" && (

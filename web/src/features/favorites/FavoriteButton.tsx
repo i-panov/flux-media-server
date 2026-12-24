@@ -31,6 +31,7 @@ export function FavoriteButton({
 			radius="xl"
 			size="lg"
 			aria-label={label}
+			aria-pressed={active}
 			title={label}
 			loading={toggle.isPending}
 			disabled={ids.isPending}
@@ -50,7 +51,11 @@ export function FavoriteButton({
 				);
 			}}
 		>
-			<Heart size={18} fill={active ? "currentColor" : "none"} />
+			<Heart
+				size={18}
+				fill={active ? "currentColor" : "none"}
+				className={active ? "flux-heart-pop" : undefined}
+			/>
 		</TVActionIcon>
 	);
 }

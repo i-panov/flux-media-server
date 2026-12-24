@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
 		justifyContent: "space-between",
 	},
 	info: { flex: 1, gap: 2 },
-	title: { fontSize: 18, fontWeight: "700" },
+	title: { fontSize: 24, fontWeight: "700" },
 	subtitle: { fontSize: 13 },
 	action: {
 		paddingHorizontal: 12,

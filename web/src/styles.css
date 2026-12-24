@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/complexity/noImportantStyles: prefers-reduced-motion должен перекрывать компонентные transition/animation. */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
@@ -251,4 +252,126 @@ body {
    мелких подписей. gray-7 сохраняет иерархию, но проходит AA. */
 :root[data-mantine-color-scheme="light"] {
 	--mantine-color-dimmed: var(--mantine-color-gray-7);
+}
+
+/* Design-system motion: short, purposeful transitions; the global reduce
+   rule below collapses every animation to an instant state change. */
+:root {
+	--flux-motion-fast: 140ms;
+	--flux-motion-base: 220ms;
+	--flux-motion-slow: 320ms;
+	--flux-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* Interactive cards: hover/pressed lift without changing layout. */
+.flux-card-link {
+	display: block;
+	height: 100%;
+	border-radius: var(--mantine-radius-md);
+	transition:
+		transform var(--flux-motion-fast) var(--flux-ease-out),
+		box-shadow var(--flux-motion-fast) var(--flux-ease-out);
+}
+
+.flux-card-link:hover {
+	transform: translateY(-2px);
+	box-shadow: 0 8px 20px rgb(0 0 0 / 10%);
+}
+
+.flux-card-link:active {
+	transform: translateY(0) scale(0.99);
+}
+
+/* Sidebar active item: accent bar + clearer text hierarchy. */
+.flux-nav-active {
+	position: relative;
+	background: var(--mantine-color-default-hover);
+	color: var(--mantine-color-text);
+}
+
+.flux-nav-active::before {
+	position: absolute;
+	top: 50%;
+	left: 0;
+	width: 3px;
+	height: 18px;
+	border-radius: 999px;
+	background: var(--mantine-color-violet-5);
+	content: "";
+	transform: translateY(-50%);
+}
+
+/* Mobile bottom nav active item: accent indicator above the icon. */
+.flux-mobile-nav-active {
+	position: relative;
+	color: var(--mantine-color-violet-5);
+}
+
+.flux-mobile-nav-active::before {
+	position: absolute;
+	top: 0;
+	left: 50%;
+	width: 20px;
+	height: 2px;
+	border-radius: 999px;
+	background: var(--mantine-color-violet-5);
+	content: "";
+	transform: translateX(-50%);
+}
+
+/* Heart toggle micro-interaction (disabled automatically by reduce rule). */
+.flux-heart-pop {
+	animation: flux-heart-pop var(--flux-motion-base) var(--flux-ease-out);
+}
+
+@keyframes flux-heart-pop {
+	0% {
+		transform: scale(1);
+	}
+	45% {
+		transform: scale(1.28);
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+
+/* Status transition for uploads/downloads and inline feedback. */
+.flux-status-pop {
+	animation: flux-status-pop var(--flux-motion-base) var(--flux-ease-out);
+}
+
+@keyframes flux-status-pop {
+	0% {
+		opacity: 0.4;
+		transform: scale(0.88);
+	}
+	100% {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+
+/* Compact sticky player bar shown while reading long lyrics/queue. */
+.flux-player-sticky {
+	position: sticky;
+	z-index: 30;
+	top: 64px;
+}
+
+@media (max-width: 61.99em) {
+	.flux-player-sticky {
+		top: 56px;
+	}
 }

@@ -1,6 +1,6 @@
 {
 	"name": "mobile",
-	"version": "0.1.62",
+	"version": "0.1.63",
 	"main": "expo-router/entry",
 	"dependencies": {
 		"@expo/vector-icons": "^15.0.2",

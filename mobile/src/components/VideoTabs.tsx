@@ -97,9 +97,9 @@ export function VideoTabs({
 const styles = StyleSheet.create({
 	tab: {
 		borderWidth: 1,
-		minHeight: 34,
-		paddingHorizontal: 12,
-		paddingVertical: 7,
+		minHeight: 44,
+		paddingHorizontal: 14,
+		paddingVertical: 10,
 		alignItems: "center",
 		justifyContent: "center",
 	},

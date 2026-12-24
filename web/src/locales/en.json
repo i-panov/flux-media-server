@@ -599,5 +599,11 @@
 	"upload.tooLarge": "The client does not upload files larger than {{size}} GB.",
 	"artists.title": "Artists",
 	"artists.empty": "No artists yet",
-	"video.speed": "Speed"
+	"video.speed": "Speed",
+	"common.emptyLibraryHint": "Nothing here yet. Upload files or come back later.",
+	"common.emptySearchHint": "Try a different search or clear the filters.",
+	"theme.mode.auto": "Theme: system",
+	"theme.mode.light": "Theme: light",
+	"theme.mode.dark": "Theme: dark",
+	"common.downloaded": "Done"
 }

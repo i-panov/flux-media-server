@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import type { RepeatMode } from "@flux/shared";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { AnimatedHeart } from "../components/AnimatedHeart";
 import { t, useLanguage } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
 import { AudioTimeline } from "./AudioTimeline";
@@ -208,11 +209,7 @@ export function AudioPlayerControls({
 					disabled={favoriteDisabled}
 					selected={favorite}
 				>
-					<Ionicons
-						name={favorite ? "heart" : "heart-outline"}
-						size={22}
-						color={favorite ? colors.favorite : colors.textMuted}
-					/>
+					<AnimatedHeart active={favorite} size={22} />
 				</ControlButton>
 				<ControlButton
 					label={t("audio.player.queue")}

@@ -1,11 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Media } from "@flux/shared";
 import type { ComponentProps } from "react";
-import { useState } from "react";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Pressable, StyleSheet, Text } from "react-native";
 import { saveMediaFile } from "../downloads/saveMediaFile";
 import { t } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
+import { usePressScale } from "../theme/usePressScale";
+import { useReducedMotion } from "../theme/useReducedMotion";
 import { DownloadButton } from "./DownloadButton";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
@@ -33,49 +35,77 @@ export function SaveFileButton({
 	testID?: string;
 }) {
 	const { colors, radii, spacing } = useTheme();
-	const [saving, setSaving] = useState(false);
-	const label = t("media.saveFile");
+	const reduced = useReducedMotion();
+	const [status, setStatus] = useState<"idle" | "saving" | "done">("idle");
+	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const press = usePressScale(status === "idle");
+	const saving = status === "saving";
+	const done = status === "done";
+	const label = done ? t("media.savedFile") : t("media.saveFile");
+	useEffect(
+		() => () => {
+			if (timer.current !== null) clearTimeout(timer.current);
+		},
+		[],
+	);
 	const onPress = async () => {
-		if (saving) {
+		if (status !== "idle") {
 			return;
 		}
-		setSaving(true);
-		try {
-			await saveMediaFile(media);
-		} finally {
-			setSaving(false);
+		if (timer.current !== null) {
+			clearTimeout(timer.current);
+			timer.current = null;
 		}
+		setStatus("saving");
+		const ok = await saveMediaFile(media);
+		if (!ok) {
+			setStatus("idle");
+			return;
+		}
+		setStatus("done");
+		timer.current = setTimeout(
+			() => {
+				timer.current = null;
+				setStatus("idle");
+			},
+			reduced ? 900 : 1600,
+		);
 	};
+	const accent = done ? colors.accent : colors.text;
 	return (
-		<Pressable
-			accessibilityRole="button"
-			accessibilityLabel={label}
-			accessibilityState={{ disabled: saving }}
-			disabled={saving}
-			onPress={() => void onPress()}
-			testID={testID}
-			hitSlop={4}
-			style={({ pressed }) => [
-				styles.button,
-				{
-					backgroundColor: colors.surface,
-					borderColor: colors.borderStrong,
-					borderRadius: radii.sm,
-					gap: spacing.xs,
-					paddingHorizontal: spacing.md,
-					paddingVertical: spacing.sm,
-				},
-				saving && styles.saving,
-				pressed && styles.pressed,
-			]}
-		>
-			<Ionicons
-				name={"download-outline" satisfies IoniconName}
-				size={18}
-				color={colors.text}
-			/>
-			<Text style={[styles.label, { color: colors.text }]}>{label}</Text>
-		</Pressable>
+		<Animated.View style={[press.scaleStyle, { alignSelf: "center" }]}>
+			<Pressable
+				accessibilityRole="button"
+				accessibilityLabel={label}
+				accessibilityState={{ disabled: saving, selected: done }}
+				disabled={saving}
+				onPress={() => void onPress()}
+				onPressIn={press.onPressIn}
+				onPressOut={press.onPressOut}
+				testID={testID}
+				hitSlop={4}
+				style={({ pressed }) => [
+					styles.button,
+					{
+						backgroundColor: colors.surface,
+						borderColor: done ? colors.accent : colors.borderStrong,
+						borderRadius: radii.sm,
+						gap: spacing.xs,
+						paddingHorizontal: spacing.md,
+						paddingVertical: spacing.sm,
+					},
+					saving && styles.saving,
+					pressed && styles.pressed,
+				]}
+			>
+				<Ionicons
+					name={(done ? "checkmark" : "download-outline") satisfies IoniconName}
+					size={18}
+					color={accent}
+				/>
+				<Text style={[styles.label, { color: accent }]}>{label}</Text>
+			</Pressable>
+		</Animated.View>
 	);
 }
 

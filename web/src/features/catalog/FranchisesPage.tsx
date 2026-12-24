@@ -17,6 +17,8 @@ import { useTranslation } from "react-i18next";
 import { useFranchisesInfinite } from "../../api/catalog";
 import { useSession } from "../../api/session";
 import { useTags } from "../../api/tags";
+import { CardGridSkeletons } from "../media/CardGridSkeletons";
+import { EmptyState } from "../media/EmptyState";
 import { clickFirstLink, useTVFocusable } from "../tv/tvFocus";
 import { useTVMode } from "../tv/useTVMode";
 import { CreateFranchiseButton } from "./admin/CreateFranchiseButton";
@@ -137,11 +139,26 @@ export function FranchisesPage({ embedded = false }: { embedded?: boolean }) {
 				/>
 			)}
 			{franchises.isPending ? (
-				<Text c="dimmed">{t("common.loading")}</Text>
+				<CardGridSkeletons textLines={1} />
 			) : franchises.isError ? (
-				<Alert color="red">{t("catalog.error")}</Alert>
+				<Alert color="red">
+					{t("catalog.error")}
+					<Button
+						variant="light"
+						size="xs"
+						mt="xs"
+						onClick={() => void franchises.refetch()}
+					>
+						{t("common.retry")}
+					</Button>
+				</Alert>
 			) : franchiseItems.length === 0 ? (
-				<Text c="dimmed">{t("catalog.emptyFranchises")}</Text>
+				<EmptyState
+					icon={Clapperboard}
+					title={t("catalog.emptyFranchises")}
+					description={t("common.emptyLibraryHint")}
+					testID="franchises-empty"
+				/>
 			) : (
 				<Stack gap="sm">
 					<SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 5 }} spacing="md">

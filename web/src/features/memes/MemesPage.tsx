@@ -4,11 +4,11 @@ import {
 	Group,
 	SimpleGrid,
 	Stack,
-	Text,
 	TextInput,
 	Title,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
+import { Image as ImageIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useImageList } from "../../api/media";
@@ -17,6 +17,7 @@ import { CollectionsSection } from "../collections/CollectionsSection";
 import { LEGACY_COLLECTIONS_ENABLED } from "../collections/legacy";
 import { FavoriteSection } from "../favorites/FavoriteSection";
 import { CardGridSkeletons } from "../media/CardGridSkeletons";
+import { EmptyState } from "../media/EmptyState";
 import { TVButton, TVFocusScope, useTVFocusable } from "../tv/tvFocus";
 import { UploadButton } from "../upload/UploadButton";
 import { MemeCard } from "./MemeCard";
@@ -83,7 +84,16 @@ export function MemesPage() {
 					</Button>
 				</Alert>
 			) : items.length === 0 ? (
-				<Text c="dimmed">{t("memes.empty")}</Text>
+				<EmptyState
+					icon={ImageIcon}
+					title={t("memes.empty")}
+					description={
+						debounced === ""
+							? t("common.emptyLibraryHint")
+							: t("common.emptySearchHint")
+					}
+					testID="memes-empty"
+				/>
 			) : (
 				<TVFocusScope focusKey="memes-page">
 					<SimpleGrid

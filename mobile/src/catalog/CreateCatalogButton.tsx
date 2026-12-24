@@ -53,7 +53,7 @@ export function CreateCatalogButton({ mode }: { mode: "work" | "franchise" }) {
 						flex: 1,
 						justifyContent: "center",
 						padding: spacing.lg,
-						backgroundColor: "rgba(0,0,0,0.4)",
+						backgroundColor: colors.overlay,
 					}}
 				>
 					<View

@@ -10,8 +10,10 @@ import {
 	Title,
 } from "@mantine/core";
 import { Link } from "@tanstack/react-router";
+import { MicVocal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useMediaArtists } from "../../api/metadata";
+import { EmptyState } from "../media/EmptyState";
 
 // Список всех артистов: на web раньше были только избранные и deep link.
 export function ArtistsPage() {
@@ -45,7 +47,12 @@ export function ArtistsPage() {
 					</Button>
 				</Alert>
 			) : (artists.data ?? []).length === 0 ? (
-				<Text c="dimmed">{t("artists.empty")}</Text>
+				<EmptyState
+					icon={MicVocal}
+					title={t("artists.empty")}
+					description={t("common.emptyLibraryHint")}
+					testID="artists-empty"
+				/>
 			) : (
 				<SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 5 }} spacing="md">
 					{(artists.data ?? []).map((artist) => (

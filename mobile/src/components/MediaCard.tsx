@@ -3,6 +3,7 @@ import { formatDuration } from "@flux/shared";
 import { Image, type ImageProps, type ImageSource } from "expo-image";
 import type { ComponentProps } from "react";
 import {
+	Animated,
 	Pressable,
 	type StyleProp,
 	StyleSheet,
@@ -12,7 +13,9 @@ import {
 } from "react-native";
 import { t, useLanguage } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
+import { usePressScale } from "../theme/usePressScale";
 import { tvFocusStyle } from "../tv/focus";
+import { AnimatedHeart } from "./AnimatedHeart";
 import { clampProgress } from "./homeRows";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
@@ -91,7 +94,7 @@ function SelectedBadge({ visible }: { visible: boolean }) {
 					backgroundColor: colors.accent,
 					borderRadius: radii.pill,
 					left: spacing.sm,
-					bottom: spacing.sm,
+					top: spacing.sm,
 				},
 			]}
 		>
@@ -123,7 +126,7 @@ function CardAction({
 			accessibilityState={selected === undefined ? undefined : { selected }}
 			onPress={onPress}
 			testID={testID}
-			hitSlop={8}
+			hitSlop={4}
 			style={({ pressed, focused }) => [
 				styles.actionButton,
 				{
@@ -135,7 +138,16 @@ function CardAction({
 				tvFocusStyle(focused, colors.accent),
 			]}
 		>
-			<Ionicons name={icon} size={17} color={colors.onOverlay} />
+			{icon === "heart" || icon === "heart-outline" ? (
+				<AnimatedHeart
+					active={icon === "heart"}
+					size={17}
+					inactiveColor={colors.onOverlay}
+					activeColor={colors.onOverlay}
+				/>
+			) : (
+				<Ionicons name={icon} size={17} color={colors.onOverlay} />
+			)}
 		</Pressable>
 	);
 }
@@ -194,7 +206,31 @@ function DownloadBadge({
 	);
 }
 
-// eslint-disable-next-line max-lines-per-function -- карточка держит все варианты и оверлеи.
+function CardBadge({ badge, selected }: { badge: string; selected: boolean }) {
+	const { colors, radii, spacing } = useTheme();
+	return (
+		<View
+			style={[
+				styles.badge,
+				{
+					backgroundColor: colors.overlay,
+					borderRadius: radii.sm,
+					left: selected ? 42 : spacing.sm,
+					top: spacing.sm,
+					paddingHorizontal: spacing.sm,
+				},
+			]}
+		>
+			<Text
+				style={[styles.overlayText, { color: colors.onOverlay }]}
+				numberOfLines={1}
+			>
+				{badge}
+			</Text>
+		</View>
+	);
+}
+
 export function MediaCard({
 	title,
 	subtitle,
@@ -222,6 +258,7 @@ export function MediaCard({
 	const { colors, radii, spacing } = useTheme();
 	const image = normalizeImageSource(imageSource);
 	const interactive = onPress !== undefined || onLongPress !== undefined;
+	const press = usePressScale(interactive);
 	const showActions =
 		onFavoritePress !== undefined || onMenuPress !== undefined;
 	const favoriteText =
@@ -262,25 +299,7 @@ export function MediaCard({
 					/>
 				)}
 				{badge !== undefined && badge !== "" && (
-					<View
-						style={[
-							styles.badge,
-							{
-								backgroundColor: colors.overlay,
-								borderRadius: radii.sm,
-								left: spacing.sm,
-								top: spacing.sm,
-								paddingHorizontal: spacing.sm,
-							},
-						]}
-					>
-						<Text
-							style={[styles.overlayText, { color: colors.onOverlay }]}
-							numberOfLines={1}
-						>
-							{badge}
-						</Text>
-					</View>
+					<CardBadge badge={badge} selected={selected} />
 				)}
 				{duration !== undefined && (
 					<View
@@ -337,7 +356,7 @@ export function MediaCard({
 	);
 
 	return (
-		<View
+		<Animated.View
 			style={[
 				styles.card,
 				{
@@ -345,6 +364,7 @@ export function MediaCard({
 					borderColor: selected ? colors.accent : colors.borderStrong,
 					borderRadius: radii.md,
 				},
+				press.scaleStyle,
 				style,
 			]}
 		>
@@ -358,7 +378,11 @@ export function MediaCard({
 					}
 					onPress={onPress}
 					onLongPress={onLongPress}
+					delayLongPress={350}
+					onPressIn={press.onPressIn}
+					onPressOut={press.onPressOut}
 					hasTVPreferredFocus={hasTVPreferredFocus}
+					accessibilityState={{ selected }}
 					testID={testID}
 					style={({ pressed, focused }) => [
 						styles.content,
@@ -402,7 +426,7 @@ export function MediaCard({
 					)}
 				</View>
 			)}
-		</View>
+		</Animated.View>
 	);
 }
 
@@ -423,8 +447,8 @@ const styles = StyleSheet.create({
 	},
 	selectedBadge: {
 		position: "absolute",
-		width: 24,
-		height: 24,
+		width: 28,
+		height: 28,
 		alignItems: "center",
 		justifyContent: "center",
 	},
@@ -461,8 +485,8 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 	},
 	actionButton: {
-		width: 30,
-		height: 30,
+		width: 36,
+		height: 36,
 		alignItems: "center",
 		justifyContent: "center",
 	},

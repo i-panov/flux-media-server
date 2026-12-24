@@ -1,13 +1,14 @@
 import type { Media } from "@flux/shared";
 import { Redirect, router } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
 import { useImageList } from "../../src/api/media";
 import { EmptyState } from "../../src/components/EmptyState";
 import { ListFooter } from "../../src/components/ListFooter";
 import { MediaActionsSheet } from "../../src/components/MediaActionsSheet";
 import { MediaCard } from "../../src/components/MediaCard";
 import { MediaSearchBar } from "../../src/components/MediaSearchBar";
+import { MediaGridSkeleton } from "../../src/components/MediaSkeletons";
 import { Screen } from "../../src/components/Screen";
 import { SectionHeader } from "../../src/components/SectionHeader";
 import { UploadAction } from "../../src/components/UploadAction";
@@ -33,6 +34,7 @@ function MemeTile({ media, onMenu }: { media: Media; onMenu: () => void }) {
 				aspectRatio={1}
 				variant="video"
 				onPress={() => router.push(`/meme/${media.id}`)}
+				onLongPress={onMenu}
 				onMenuPress={onMenu}
 				testID={`meme-card-${media.id}`}
 			/>
@@ -42,7 +44,7 @@ function MemeTile({ media, onMenu }: { media: Media; onMenu: () => void }) {
 
 function MemesContent() {
 	useLanguage();
-	const { colors, spacing } = useTheme();
+	const { spacing } = useTheme();
 	const [query, setQuery] = useState("");
 	const debounced = useDebouncedValue(query);
 	const list = useImageList(debounced);
@@ -67,9 +69,7 @@ function MemesContent() {
 				testID="memes-search"
 			/>
 			{list.isPending ? (
-				<View style={styles.center}>
-					<ActivityIndicator color={colors.accent} />
-				</View>
+				<MediaGridSkeleton square />
 			) : list.isError && list.data === undefined ? (
 				<EmptyState
 					title={t("memes.loadError")}

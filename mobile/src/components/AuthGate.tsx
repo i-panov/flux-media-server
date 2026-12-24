@@ -83,7 +83,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
 			>
 				<Text style={{ color: colors.text }}>{t("common.error")}</Text>
 				{failureMessage !== null && (
-					<Text selectable testID="auth-error-detail" style={styles.detail}>
+					<Text
+						selectable
+						testID="auth-error-detail"
+						style={[styles.detail, { color: colors.textMuted }]}
+					>
 						{failureMessage}
 					</Text>
 				)}
@@ -161,7 +165,6 @@ const styles = StyleSheet.create({
 	},
 	link: { fontWeight: "600" },
 	detail: {
-		color: "#8a8a8a",
 		fontSize: 12,
 		textAlign: "center",
 		paddingHorizontal: 24,

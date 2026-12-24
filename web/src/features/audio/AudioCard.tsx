@@ -32,7 +32,7 @@ export function AudioCard({ media }: { media: Media }) {
 			<button
 				type="button"
 				onClick={() => player.playQueue([media], 0)}
-				className="block w-full cursor-pointer border-0 bg-transparent p-0 text-left [color:inherit]"
+				className="flux-card-link block w-full cursor-pointer border-0 bg-transparent p-0 text-left [color:inherit]"
 			>
 				<Card withBorder padding="sm" radius="md">
 					<Card.Section className="relative">
