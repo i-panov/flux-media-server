@@ -1,15 +1,18 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import type { Media } from "@flux/shared";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
 	ActivityIndicator,
 	Alert,
 	Pressable,
+	ScrollView,
 	StyleSheet,
 	Text,
 	useWindowDimensions,
 	View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import {
 	useFavoriteAudioIds,
 	useToggleAudioFavorite,
@@ -51,6 +54,141 @@ function CloseButton() {
 		>
 			<Ionicons name="chevron-down" size={24} color={colors.text} />
 		</Pressable>
+	);
+}
+
+function PlayerStickyHeader({
+	current,
+	artists,
+	displayPlaying,
+	onToggle,
+}: {
+	current: Media;
+	artists: string;
+	displayPlaying: boolean;
+	onToggle: () => void;
+}) {
+	const { colors, spacing } = useTheme();
+	return (
+		<View
+			testID="audio-player-header"
+			style={[
+				styles.header,
+				{
+					backgroundColor: colors.background,
+					borderBottomColor: colors.border,
+					gap: spacing.sm,
+					paddingHorizontal: spacing.lg,
+				},
+			]}
+		>
+			<CloseButton />
+			<View style={styles.headerText}>
+				<Text
+					numberOfLines={1}
+					style={[styles.headerTitle, { color: colors.text }]}
+				>
+					{current.title}
+				</Text>
+				<Text
+					numberOfLines={1}
+					style={[styles.headerSubtitle, { color: colors.textMuted }]}
+				>
+					{artists === "" ? t("audio.player.unknownArtist") : artists}
+				</Text>
+			</View>
+			<Pressable
+				accessibilityRole="button"
+				accessibilityLabel={t("audio.lyrics.open")}
+				onPress={() => router.push(`/audio/${current.id}`)}
+				testID="audio-player-lyrics"
+				hitSlop={8}
+				style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+			>
+				<Ionicons name="document-text-outline" size={22} color={colors.text} />
+			</Pressable>
+			<Pressable
+				accessibilityRole="button"
+				accessibilityLabel={
+					displayPlaying ? t("audio.player.pause") : t("audio.player.play")
+				}
+				onPress={onToggle}
+				testID="audio-player-header-toggle"
+				hitSlop={8}
+				style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+			>
+				<Ionicons
+					name={displayPlaying ? "pause" : "play"}
+					size={22}
+					color={colors.accent}
+				/>
+			</Pressable>
+		</View>
+	);
+}
+
+function PlayerTrackInfo({
+	current,
+	index,
+	queueLength,
+	bufferingNow,
+	error,
+}: {
+	current: Media;
+	index: number;
+	queueLength: number;
+	bufferingNow: boolean;
+	error: string | null;
+}) {
+	useLanguage();
+	const { colors, spacing } = useTheme();
+	return (
+		<View style={[styles.info, { gap: spacing.xs }]}>
+			<Text
+				testID="audio-player-title"
+				numberOfLines={2}
+				style={[styles.title, { color: colors.text }]}
+			>
+				{current.title}
+			</Text>
+			<ArtistLinks
+				artists={current.artists}
+				emptyLabel={t("audio.player.unknownArtist")}
+				style={styles.artist}
+				testID="audio-player-artist"
+				align="center"
+			/>
+			<View style={[styles.metaRow, { gap: spacing.sm }]}>
+				<Text
+					testID="audio-player-index"
+					style={[styles.meta, { color: colors.textMuted }]}
+				>
+					{`${index + 1}/${queueLength}`}
+				</Text>
+				{bufferingNow && (
+					<View style={[styles.metaRow, { gap: spacing.xs }]}>
+						<ActivityIndicator size="small" color={colors.accent} />
+						<Text
+							testID="audio-player-buffering"
+							accessibilityLiveRegion="polite"
+							style={[styles.meta, { color: colors.textMuted }]}
+						>
+							{t("audio.player.buffering")}
+						</Text>
+					</View>
+				)}
+			</View>
+			{error !== null && (
+				<Text
+					accessibilityRole="alert"
+					accessibilityLiveRegion="polite"
+					testID="audio-player-error"
+					style={[styles.error, { color: colors.danger }]}
+				>
+					{error}
+				</Text>
+			)}
+		</View>
 	);
 }
 
@@ -126,131 +264,103 @@ function AudioPlayerContent() {
 		);
 	};
 
+	const artists = current.artists
+		.map((artist) => artist.name)
+		.filter((name) => name !== "")
+		.join(", ");
 	return (
-		<Screen scroll testID="audio-player" edges={["top", "bottom"]}>
-			<View style={styles.header}>
-				{closeButton}
-				<Text style={[styles.headerTitle, { color: colors.textMuted }]}>
-					{t("audio.player.nowPlaying")}
-				</Text>
-				<Pressable
-					accessibilityRole="button"
-					accessibilityLabel={t("audio.lyrics.open")}
-					onPress={() => router.push(`/audio/${current.id}`)}
-					testID="audio-player-lyrics"
-					hitSlop={8}
-					style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+		<SafeAreaView
+			style={[styles.screen, { backgroundColor: colors.background }]}
+			edges={["top", "bottom"]}
+			testID="audio-player"
+		>
+			<ScrollView
+				stickyHeaderIndices={[0]}
+				contentContainerStyle={{ paddingBottom: spacing.xl }}
+			>
+				<PlayerStickyHeader
+					current={current}
+					artists={artists}
+					displayPlaying={displayPlaying}
+					onToggle={toggle}
+				/>
+				<View
+					style={{
+						paddingHorizontal: spacing.lg,
+						paddingTop: spacing.md,
+						gap: spacing.md,
+					}}
 				>
-					<Ionicons
-						name="document-text-outline"
-						size={24}
-						color={colors.text}
+					<View style={styles.coverWrap}>
+						<AudioCover
+							media={current}
+							size={coverSize}
+							testID="audio-player-cover"
+						/>
+					</View>
+					<PlayerTrackInfo
+						current={current}
+						index={index}
+						queueLength={queue.length}
+						bufferingNow={bufferingNow}
+						error={error}
 					/>
-				</Pressable>
-			</View>
-			<View style={styles.coverWrap}>
-				<AudioCover
-					media={current}
-					size={coverSize}
-					testID="audio-player-cover"
-				/>
-			</View>
-			<View style={[styles.info, { gap: spacing.xs }]}>
-				<Text
-					testID="audio-player-title"
-					numberOfLines={2}
-					style={[styles.title, { color: colors.text }]}
-				>
-					{current.title}
-				</Text>
-				<ArtistLinks
-					artists={current.artists}
-					emptyLabel={t("audio.player.unknownArtist")}
-					style={styles.artist}
-					testID="audio-player-artist"
-					align="center"
-				/>
-				<View style={[styles.metaRow, { gap: spacing.sm }]}>
-					<Text
-						testID="audio-player-index"
-						style={[styles.meta, { color: colors.textMuted }]}
-					>
-						{`${index + 1}/${queue.length}`}
-					</Text>
-					{bufferingNow && (
-						<View style={[styles.metaRow, { gap: spacing.xs }]}>
-							<ActivityIndicator size="small" color={colors.accent} />
-							<Text
-								testID="audio-player-buffering"
-								accessibilityLiveRegion="polite"
-								style={[styles.meta, { color: colors.textMuted }]}
+					<View style={[styles.actionRow, { gap: spacing.sm }]}>
+						{tvCapabilities.canDownload && (
+							<DownloadButton media={current} testID="audio-player-download" />
+						)}
+						{LEGACY_COLLECTIONS_ENABLED && (
+							<Pressable
+								accessibilityRole="button"
+								accessibilityLabel={t("collections.addButton")}
+								onPress={() => setCollectionOpen(true)}
+								testID="audio-player-add-collection"
+								style={({ pressed }) => [
+									styles.collectionButton,
+									{
+										borderColor: colors.borderStrong,
+										backgroundColor: colors.surface,
+										borderRadius: radii.pill,
+										gap: spacing.xs,
+										paddingHorizontal: spacing.md,
+									},
+									pressed && styles.pressed,
+								]}
 							>
-								{t("audio.player.buffering")}
-							</Text>
-						</View>
-					)}
-				</View>
-				{error !== null && (
-					<Text
-						accessibilityRole="alert"
-						accessibilityLiveRegion="polite"
-						testID="audio-player-error"
-						style={[styles.error, { color: colors.danger }]}
-					>
-						{error}
-					</Text>
-				)}
-			</View>
-			{tvCapabilities.canDownload && (
-				<DownloadButton media={current} testID="audio-player-download" />
-			)}
-			{LEGACY_COLLECTIONS_ENABLED && (
-				<Pressable
-					accessibilityRole="button"
-					accessibilityLabel={t("collections.addButton")}
-					onPress={() => setCollectionOpen(true)}
-					testID="audio-player-add-collection"
-					style={({ pressed }) => [
-						styles.collectionButton,
-						{
-							borderColor: colors.borderStrong,
-							backgroundColor: colors.surface,
-							borderRadius: radii.pill,
-							gap: spacing.xs,
-							paddingHorizontal: spacing.md,
-						},
-						pressed && styles.pressed,
-					]}
-				>
-					<Ionicons
-						name="folder-open-outline"
-						size={18}
-						color={colors.accent}
+								<Ionicons
+									name="folder-open-outline"
+									size={18}
+									color={colors.accent}
+								/>
+								<Text
+									style={[styles.collectionLabel, { color: colors.accent }]}
+								>
+									{t("collections.addButton")}
+								</Text>
+							</Pressable>
+						)}
+					</View>
+					<AudioPlayerControls
+						position={currentTime}
+						duration={duration}
+						displayPlaying={displayPlaying}
+						rate={rate}
+						shuffle={shuffle}
+						repeat={repeat}
+						favorite={isFavorite}
+						favoriteDisabled={favoriteBusy}
+						onSeekTo={seek}
+						onToggle={toggle}
+						onNext={next}
+						onPrevious={previous}
+						onCycleRate={cycleRate}
+						onToggleShuffle={toggleShuffle}
+						onCycleRepeat={cycleRepeat}
+						onToggleFavorite={onToggleFavorite}
+						onOpenQueue={() => setQueueOpen(true)}
 					/>
-					<Text style={[styles.collectionLabel, { color: colors.accent }]}>
-						{t("collections.addButton")}
-					</Text>
-				</Pressable>
-			)}
-			<AudioPlayerControls
-				position={currentTime}
-				duration={duration}
-				displayPlaying={displayPlaying}
-				rate={rate}
-				shuffle={shuffle}
-				repeat={repeat}
-				favorite={isFavorite}
-				favoriteDisabled={favoriteBusy}
-				onSeekTo={seek}
-				onToggle={toggle}
-				onNext={next}
-				onPrevious={previous}
-				onCycleRate={cycleRate}
-				onToggleShuffle={toggleShuffle}
-				onCycleRepeat={cycleRepeat}
-				onToggleFavorite={onToggleFavorite}
-				onOpenQueue={() => setQueueOpen(true)}
-			/>
+				</View>
+			</ScrollView>
 			{collectionOpen && (
 				<AddToCollectionSheet
 					visible
@@ -263,17 +373,27 @@ function AudioPlayerContent() {
 				visible={queueOpen}
 				onClose={() => setQueueOpen(false)}
 			/>
-		</Screen>
+		</SafeAreaView>
 	);
 }
 
 const styles = StyleSheet.create({
+	screen: { flex: 1 },
 	header: {
 		flexDirection: "row",
 		alignItems: "center",
-		justifyContent: "space-between",
+		borderBottomWidth: StyleSheet.hairlineWidth,
+		paddingVertical: 4,
 	},
-	headerTitle: { fontSize: 13, fontWeight: "600", letterSpacing: 0.5 },
+	headerText: { flex: 1, minWidth: 0 },
+	headerTitle: { fontSize: 15, fontWeight: "700" },
+	headerSubtitle: { fontSize: 12 },
+	actionRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "center",
+		flexWrap: "wrap",
+	},
 	close: {
 		width: 44,
 		height: 44,

@@ -2,7 +2,9 @@ import { parseSyncedLyrics } from "@flux/shared";
 import {
 	ActionIcon,
 	Alert,
+	Badge,
 	Button,
+	Card,
 	Group,
 	Skeleton,
 	Slider,
@@ -31,6 +33,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../../api/client";
 import { useLyrics, useSaveLyrics } from "../../api/lyrics";
 import { useSession } from "../../api/session";
+import { FavoriteButton } from "../favorites/FavoriteButton";
 import { clickNode, TVFocusScope, TVTab, useTVFocusable } from "../tv/tvFocus";
 import { useTVMode } from "../tv/useTVMode";
 import { useAudioPlayer, useAudioPosition } from "./AudioPlayerProvider";
@@ -379,55 +382,65 @@ export function AudioPlayerPage() {
 					</Alert>
 				)}
 
-				<Group align="flex-start" gap="xl" wrap="wrap">
-					<div className="grid h-60 w-60 shrink-0 place-items-center overflow-hidden rounded-lg bg-[var(--mantine-color-default-hover)]">
-						<CoverImage src={coverSrc} iconSize={48} />
-					</div>
-					<Stack
-						gap="sm"
-						className="min-w-0 flex-1 basis-full min-[48em]:basis-auto"
-					>
-						<Stack gap={2}>
-							<Title order={1} size="h2" lineClamp={2}>
-								{current.title}
-							</Title>
-							<Text c="dimmed">
-								{artists === "" ? t("common.emptyFallback") : artists}
-							</Text>
-							{current.album !== "" && (
-								<Text size="sm" c="dimmed">
-									{current.album}
+				<Card withBorder padding="lg" radius="lg">
+					<Group align="flex-start" gap="xl" wrap="wrap">
+						<div className="flux-player-cover grid h-56 w-56 shrink-0 place-items-center overflow-hidden rounded-xl border border-[var(--mantine-color-default-border)] bg-[var(--mantine-color-default-hover)] shadow-md sm:h-64 sm:w-64">
+							<CoverImage src={coverSrc} iconSize={48} />
+						</div>
+						<Stack
+							gap="sm"
+							className="min-w-0 flex-1 basis-full min-[48em]:basis-auto"
+						>
+							<Stack gap={4}>
+								<Group gap="xs" wrap="nowrap" align="center">
+									<Badge variant="light" color="violet" size="sm">
+										{t("player.nowPlaying")}
+									</Badge>
+									<FavoriteButton mediaId={current.id} type="audio" />
+								</Group>
+								<Title order={1} size="h2" lineClamp={2}>
+									{current.title}
+								</Title>
+								<Text c="dimmed">
+									{artists === "" ? t("common.emptyFallback") : artists}
 								</Text>
-							)}
-							{current.source_media_id != null &&
-								current.source_media_id > 0 && (
-									<Button
-										variant="subtle"
-										size="compact-sm"
-										w="fit-content"
-										px={0}
-										onClick={() => {
-											void navigate({
-												to: "/video/$id",
-												params: { id: String(current.source_media_id) },
-											});
-										}}
-									>
-										{t("audio.sourceVideo")}
-									</Button>
+								{current.album !== "" && (
+									<Text size="sm" c="dimmed">
+										{current.album}
+									</Text>
 								)}
+								{current.source_media_id != null &&
+									current.source_media_id > 0 && (
+										<Button
+											variant="subtle"
+											size="compact-sm"
+											w="fit-content"
+											px={0}
+											onClick={() => {
+												void navigate({
+													to: "/video/$id",
+													params: { id: String(current.source_media_id) },
+												});
+											}}
+										>
+											{t("audio.sourceVideo")}
+										</Button>
+									)}
+							</Stack>
+
+							<SeekSlider
+								mediaId={current.id}
+								currentTime={position.currentTime}
+								duration={position.duration}
+								onSeek={(value) => player.seek(value)}
+							/>
+
+							<div className="rounded-lg border border-[var(--mantine-color-default-border)] bg-[var(--mantine-color-default-hover)]/40 p-3">
+								<TransportControls />
+							</div>
 						</Stack>
-
-						<SeekSlider
-							mediaId={current.id}
-							currentTime={position.currentTime}
-							duration={position.duration}
-							onSeek={(value) => player.seek(value)}
-						/>
-
-						<TransportControls />
-					</Stack>
-				</Group>
+					</Group>
+				</Card>
 
 				{!tvMode && (
 					<StickyPlayerBar

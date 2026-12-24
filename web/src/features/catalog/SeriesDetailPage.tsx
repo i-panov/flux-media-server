@@ -1,8 +1,18 @@
-import { Alert, Card, Stack, Text, Title } from "@mantine/core";
+import {
+	Alert,
+	Button,
+	Card,
+	Skeleton,
+	Stack,
+	Text,
+	Title,
+} from "@mantine/core";
 import { Link } from "@tanstack/react-router";
+import { Clapperboard } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useWork } from "../../api/catalog";
 import { formatDuration } from "../../core/format";
+import { EmptyState } from "../media/EmptyState";
 import { clickFirstLink, useTVFocusable } from "../tv/tvFocus";
 import { WorkAdminPanel } from "./admin/WorkAdminPanel";
 
@@ -55,15 +65,30 @@ export function SeriesDetailPage({ id }: { id: number }) {
 			<Stack
 				ref={loadingRef}
 				tabIndex={loadingTVMode ? -1 : undefined}
+				gap="md"
 				data-tv-page-root="true"
 				data-tv-focus-key={`series-detail-loading-${id}`}
 			>
-				<Text c="dimmed">{t("common.loading")}</Text>
+				<Skeleton height={30} width="42%" radius="sm" />
+				<Skeleton height={18} width="70%" radius="sm" />
+				<Skeleton height={96} radius="md" />
 			</Stack>
 		);
 	}
-	if (work.isError || !work.data)
-		return <Alert color="red">{t("catalog.error")}</Alert>;
+	if (work.isError || !work.data) {
+		return (
+			<Alert color="red" variant="light" title={t("catalog.error")}>
+				<Button
+					variant="light"
+					size="xs"
+					mt="xs"
+					onClick={() => void work.refetch()}
+				>
+					{t("common.retry")}
+				</Button>
+			</Alert>
+		);
+	}
 
 	const data = work.data;
 	const titleOf = (title: string | undefined, fallbackID: number) =>
@@ -82,7 +107,13 @@ export function SeriesDetailPage({ id }: { id: number }) {
 			{data.description && <Text c="dimmed">{data.description}</Text>}
 			{data.kind === "film_series" ? (
 				(data.items ?? []).length === 0 ? (
-					<Text c="dimmed">{t("catalog.noFilms")}</Text>
+					<EmptyState
+						compact
+						icon={Clapperboard}
+						title={t("catalog.noFilms")}
+						description={t("common.emptyLibraryHint")}
+						testID="series-empty"
+					/>
 				) : (
 					<Stack gap="xs">
 						{data.items?.map((item) => (
@@ -96,7 +127,13 @@ export function SeriesDetailPage({ id }: { id: number }) {
 					</Stack>
 				)
 			) : (data.seasons ?? []).length === 0 ? (
-				<Text c="dimmed">{t("catalog.noSeasons")}</Text>
+				<EmptyState
+					compact
+					icon={Clapperboard}
+					title={t("catalog.noSeasons")}
+					description={t("common.emptyLibraryHint")}
+					testID="series-seasons-empty"
+				/>
 			) : (
 				data.seasons?.map((season) => (
 					<Stack key={season.id} gap="sm">
@@ -105,9 +142,11 @@ export function SeriesDetailPage({ id }: { id: number }) {
 								t("catalog.season", { number: season.season_number })}
 						</Title>
 						{(season.items ?? []).length === 0 ? (
-							<Text size="sm" c="dimmed">
-								{t("catalog.noEpisodes")}
-							</Text>
+							<EmptyState
+								compact
+								icon={Clapperboard}
+								title={t("catalog.noEpisodes")}
+							/>
 						) : (
 							<Stack gap="xs">
 								{season.items?.map((item) => (

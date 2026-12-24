@@ -4,14 +4,11 @@ import { useEffect, useState } from "react";
 import {
 	ActivityIndicator,
 	Alert,
-	FlatList,
-	Modal,
 	Pressable,
 	StyleSheet,
 	Text,
 	View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
 	type AddableCollectionType,
 	isAlreadyInCollection,
@@ -20,7 +17,9 @@ import {
 } from "../api/collections";
 import { t, useLanguage } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
+import { AppSheet } from "./AppSheet";
 import { CreateCollectionModal } from "./CreateCollectionModal";
+import { EmptyState } from "./EmptyState";
 
 interface AddToCollectionSheetProps {
 	visible: boolean;
@@ -41,7 +40,6 @@ export function AddToCollectionSheet({
 }: AddToCollectionSheetProps) {
 	useLanguage();
 	const { colors, radii, spacing } = useTheme();
-	const insets = useSafeAreaInsets();
 	const collections = useCollectionsByTypeInfinite(type);
 	const add = useAddMediaToCollection();
 	const [createOpen, setCreateOpen] = useState(false);
@@ -79,40 +77,37 @@ export function AddToCollectionSheet({
 	};
 
 	return (
-		<Modal
-			visible={visible}
-			transparent
-			animationType="slide"
-			onRequestClose={onClose}
-		>
-			<View style={styles.overlay}>
-				<Pressable
-					accessibilityRole="button"
-					accessibilityLabel={t("common.close")}
-					onPress={onClose}
-					testID="add-to-collection-backdrop"
-					style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
-				/>
-				<View
-					testID="add-to-collection-sheet"
-					style={[
-						styles.sheet,
-						{
-							backgroundColor: colors.surface,
-							borderTopLeftRadius: radii.lg,
-							borderTopRightRadius: radii.lg,
-							gap: spacing.md,
-							padding: spacing.lg,
-							paddingBottom: spacing.lg + insets.bottom,
-						},
-					]}
-				>
-					<Text style={[styles.title, { color: colors.text }]}>
-						{t("collections.addTitle")}
-					</Text>
-
+		<>
+			<AppSheet
+				visible={visible}
+				onClose={onClose}
+				title={t("collections.addTitle")}
+				testID="add-to-collection-sheet"
+				backdropTestID="add-to-collection-backdrop"
+				closeTestID="add-to-collection-close"
+			>
+				<View style={{ gap: spacing.md }}>
 					{collections.isPending ? (
-						<ActivityIndicator color={colors.accent} />
+						<View style={{ gap: spacing.xs }}>
+							<View
+								style={[
+									styles.skeleton,
+									{
+										backgroundColor: colors.surfaceMuted,
+										borderRadius: radii.sm,
+									},
+								]}
+							/>
+							<View
+								style={[
+									styles.skeleton,
+									{
+										backgroundColor: colors.surfaceMuted,
+										borderRadius: radii.sm,
+									},
+								]}
+							/>
+						</View>
 					) : collections.isError ? (
 						<View style={[styles.message, { gap: spacing.sm }]}>
 							<Text style={{ color: colors.danger }}>
@@ -131,9 +126,12 @@ export function AddToCollectionSheet({
 							</Pressable>
 						</View>
 					) : items.length === 0 ? (
-						<Text style={{ color: colors.textMuted }}>
-							{t("collections.emptyForType")}
-						</Text>
+						<EmptyState
+							compact
+							icon="folder-open-outline"
+							title={t("collections.emptyForType")}
+							testID="add-to-collection-empty"
+						/>
 					) : (
 						<CollectionChoices
 							items={items}
@@ -185,7 +183,7 @@ export function AddToCollectionSheet({
 						</Text>
 					</Pressable>
 				</View>
-			</View>
+			</AppSheet>
 			{createOpen && (
 				<CreateCollectionModal
 					visible
@@ -194,7 +192,7 @@ export function AddToCollectionSheet({
 					onCreated={addToCreated}
 				/>
 			)}
-		</Modal>
+		</>
 	);
 }
 
@@ -215,24 +213,10 @@ function CollectionChoices({
 }) {
 	const { colors, radii, spacing } = useTheme();
 	return (
-		<FlatList
-			data={items}
-			keyExtractor={(collection) => String(collection.id)}
-			style={styles.list}
-			contentContainerStyle={{ gap: spacing.xs }}
-			onEndReached={() => {
-				if (hasNextPage && !isFetchingNextPage) {
-					onLoadMore();
-				}
-			}}
-			onEndReachedThreshold={0.4}
-			ListFooterComponent={
-				isFetchingNextPage ? (
-					<ActivityIndicator color={colors.accent} />
-				) : undefined
-			}
-			renderItem={({ item: collection }) => (
+		<View style={{ gap: spacing.xs }}>
+			{items.map((collection) => (
 				<Pressable
+					key={collection.id}
 					accessibilityRole="button"
 					accessibilityLabel={collection.name}
 					disabled={pending}
@@ -254,22 +238,29 @@ function CollectionChoices({
 						{collection.name}
 					</Text>
 				</Pressable>
-			)}
-		/>
+			))}
+			{isFetchingNextPage ? (
+				<ActivityIndicator color={colors.accent} />
+			) : hasNextPage ? (
+				<Pressable
+					accessibilityRole="button"
+					accessibilityLabel={t("common.showMore")}
+					onPress={onLoadMore}
+					style={styles.retry}
+				>
+					<Text style={{ color: colors.accent, fontWeight: "600" }}>
+						{t("common.showMore")}
+					</Text>
+				</Pressable>
+			) : null}
+		</View>
 	);
 }
 
 const styles = StyleSheet.create({
-	overlay: { flex: 1, justifyContent: "flex-end" },
-	sheet: { width: "100%" },
-	title: { fontSize: 18, fontWeight: "700" },
-	list: { maxHeight: 320 },
+	skeleton: { height: 48, width: "100%" },
 	message: { alignItems: "flex-start" },
-	retry: {
-		minHeight: 44,
-		justifyContent: "center",
-		paddingHorizontal: 8,
-	},
+	retry: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
 	collectionRow: {
 		flexDirection: "row",
 		alignItems: "center",

@@ -8,6 +8,7 @@ import {
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { FolderOpen } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -17,6 +18,7 @@ import {
 } from "../../api/collections";
 import type { Media, MediaType } from "../../core/media";
 import { isMediaType } from "../../lib/mediaType";
+import { EmptyState } from "../media/EmptyState";
 import { TVFocusScope, useTVFocusable } from "../tv/tvFocus";
 import { useTVMode } from "../tv/useTVMode";
 import { AddMediaToCollectionModal } from "./AddMediaToCollectionModal";
@@ -78,9 +80,13 @@ function CollectionMediaGrid({
 	}
 	if (items.length === 0) {
 		return (
-			<Alert color="gray" variant="light">
-				{t("collections.emptyItems")}
-			</Alert>
+			<EmptyState
+				compact
+				icon={FolderOpen}
+				title={t("collections.emptyItems")}
+				description={t("common.emptyLibraryHint")}
+				testID="collection-empty"
+			/>
 		);
 	}
 	return (

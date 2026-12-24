@@ -1,7 +1,6 @@
 import {
 	ActionIcon,
 	Button,
-	Card,
 	Group,
 	Modal,
 	Stack,
@@ -11,7 +10,7 @@ import {
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import type { TFunction } from "i18next";
-import { Download, Trash2 } from "lucide-react";
+import { Archive, Download, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -20,6 +19,7 @@ import {
 	useDeleteOriginal,
 } from "../../api/admin";
 import { ApiError } from "../../api/client";
+import { EmptyState } from "../media/EmptyState";
 import { useTVMode } from "../tv/useTVMode";
 
 const QUEUE_STATUSES = [
@@ -75,9 +75,12 @@ export function OriginalsTable({ items }: { items: OriginalItem[] }) {
 
 	if (sorted.length === 0) {
 		return (
-			<Card withBorder padding="md" radius="md">
-				<Text c="dimmed">{t("admin.originals.empty")}</Text>
-			</Card>
+			<EmptyState
+				compact
+				icon={Archive}
+				title={t("admin.originals.empty")}
+				testID="originals-empty"
+			/>
 		);
 	}
 

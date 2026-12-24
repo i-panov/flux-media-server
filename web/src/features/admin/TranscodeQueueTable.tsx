@@ -1,6 +1,5 @@
 import {
 	ActionIcon,
-	Card,
 	Group,
 	Progress,
 	Stack,
@@ -9,9 +8,10 @@ import {
 	Tooltip,
 } from "@mantine/core";
 import type { TFunction } from "i18next";
-import { RotateCcw, X } from "lucide-react";
+import { ListVideo, RotateCcw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { TranscodeItem } from "../../api/transcode";
+import { EmptyState } from "../media/EmptyState";
 
 const QUEUE_STATUSES = [
 	"queued",
@@ -60,9 +60,12 @@ export function TranscodeQueueTable({
 	const { t } = useTranslation();
 	if (items.length === 0) {
 		return (
-			<Card withBorder padding="md" radius="md">
-				<Text c="dimmed">{t("admin.queue.empty")}</Text>
-			</Card>
+			<EmptyState
+				compact
+				icon={ListVideo}
+				title={t("admin.queue.empty")}
+				testID="transcode-queue-empty"
+			/>
 		);
 	}
 	return (

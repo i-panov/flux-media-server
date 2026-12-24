@@ -1,7 +1,17 @@
-import { Alert, Card, Stack, Text, Title } from "@mantine/core";
+import {
+	Alert,
+	Button,
+	Card,
+	Skeleton,
+	Stack,
+	Text,
+	Title,
+} from "@mantine/core";
 import { Link } from "@tanstack/react-router";
+import { Clapperboard } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useFranchise } from "../../api/catalog";
+import { EmptyState } from "../media/EmptyState";
 import { clickFirstLink, useTVFocusable } from "../tv/tvFocus";
 import { FranchiseAdminPanel } from "./admin/FranchiseAdminPanel";
 
@@ -54,12 +64,25 @@ export function FranchiseDetailPage({ id }: { id: number }) {
 				data-tv-page-root="true"
 				data-tv-focus-key={`franchise-detail-loading-${id}`}
 			>
-				<Text c="dimmed">{t("common.loading")}</Text>
+				<Skeleton height={30} width="42%" radius="sm" />
+				<Skeleton height={96} radius="md" />
 			</Stack>
 		);
 	}
-	if (franchise.isError || !franchise.data)
-		return <Alert color="red">{t("catalog.error")}</Alert>;
+	if (franchise.isError || !franchise.data) {
+		return (
+			<Alert color="red" variant="light" title={t("catalog.error")}>
+				<Button
+					variant="light"
+					size="xs"
+					mt="xs"
+					onClick={() => void franchise.refetch()}
+				>
+					{t("common.retry")}
+				</Button>
+			</Alert>
+		);
+	}
 
 	const data = franchise.data;
 	const visible = (data.entries ?? []).filter(
@@ -78,7 +101,13 @@ export function FranchiseDetailPage({ id }: { id: number }) {
 			</Title>
 			{data.description && <Text c="dimmed">{data.description}</Text>}
 			{visible.length === 0 ? (
-				<Text c="dimmed">{t("catalog.emptyFranchise")}</Text>
+				<EmptyState
+					compact
+					icon={Clapperboard}
+					title={t("catalog.emptyFranchise")}
+					description={t("common.emptyLibraryHint")}
+					testID="franchise-empty"
+				/>
 			) : (
 				<Stack gap="xs">
 					{visible.map((entry) => {

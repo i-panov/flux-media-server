@@ -98,7 +98,7 @@ export function AudioPlayerControls({
 	onOpenQueue,
 }: AudioPlayerControlsProps) {
 	useLanguage();
-	const { colors, spacing } = useTheme();
+	const { colors, radii, spacing } = useTheme();
 	const showPause = displayPlaying;
 
 	const seekByStep = (delta: number) => {
@@ -106,7 +106,19 @@ export function AudioPlayerControls({
 	};
 
 	return (
-		<View style={[styles.controls, { gap: spacing.sm }]}>
+		<View
+			style={[
+				styles.controls,
+				{
+					gap: spacing.sm,
+					padding: spacing.md,
+					backgroundColor: colors.surfaceMuted,
+					borderColor: colors.border,
+					borderWidth: 1,
+					borderRadius: radii.md,
+				},
+			]}
+		>
 			<AudioTimeline
 				position={position}
 				duration={duration}
@@ -232,7 +244,7 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		justifyContent: "center",
 	},
-	primaryButton: { flex: 0, width: 52, height: 52 },
+	primaryButton: { flex: 0, width: 56, height: 56 },
 	rateText: { fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
 	repeatWrap: { alignItems: "center", justifyContent: "center" },
 	repeatBadge: {

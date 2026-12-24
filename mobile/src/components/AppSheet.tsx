@@ -1,7 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
 import {
+	KeyboardAvoidingView,
 	Modal,
+	Platform,
 	Pressable,
 	ScrollView,
 	StyleSheet,
@@ -13,6 +15,7 @@ import { t } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
 import { radii, spacing } from "../theme/tokens";
 import { useReducedMotion } from "../theme/useReducedMotion";
+import { sheetAnimationType } from "./appSheetMotion";
 
 // Единый bottom sheet приложения: slide-up, ручка, safe-area, скролл и
 // возврат фокуса. При reduced motion открывается без анимации.
@@ -21,15 +24,21 @@ export function AppSheet({
 	onClose,
 	title,
 	subtitle,
+	headerAction,
 	children,
 	testID = "app-sheet",
+	closeTestID,
+	backdropTestID,
 }: {
 	visible: boolean;
 	onClose: () => void;
 	title?: string;
 	subtitle?: string;
+	headerAction?: ReactNode;
 	children: ReactNode;
 	testID?: string;
+	closeTestID?: string;
+	backdropTestID?: string;
 }) {
 	const { colors } = useTheme();
 	const reduced = useReducedMotion();
@@ -39,34 +48,41 @@ export function AppSheet({
 			visible={visible}
 			transparent
 			statusBarTranslucent
-			animationType={reduced ? "none" : "slide"}
+			animationType={sheetAnimationType(reduced)}
 			onRequestClose={onClose}
 		>
-			<View style={styles.root} testID={testID}>
-				<Pressable
-					style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
-					onPress={onClose}
-					accessibilityRole="button"
-					accessibilityLabel={t("common.close")}
-				/>
-				<View
-					accessibilityViewIsModal
-					onAccessibilityEscape={onClose}
-					style={[
-						styles.sheet,
-						{
-							backgroundColor: colors.surface,
-							borderColor: colors.border,
-							borderTopLeftRadius: radii.lg,
-							borderTopRightRadius: radii.lg,
-							paddingBottom: Math.max(insets.bottom, spacing.lg),
-						},
-					]}
-				>
-					<View
-						style={[styles.handle, { backgroundColor: colors.borderStrong }]}
+			<KeyboardAvoidingView
+				style={styles.keyboard}
+				behavior={Platform.OS === "ios" ? "padding" : undefined}
+			>
+				<View style={styles.root} testID={testID}>
+					<Pressable
+						testID={backdropTestID}
+						style={[
+							StyleSheet.absoluteFill,
+							{ backgroundColor: colors.overlay },
+						]}
+						onPress={onClose}
+						accessibilityRole="button"
+						accessibilityLabel={t("common.close")}
 					/>
-					{(title !== undefined || subtitle !== undefined) && (
+					<View
+						accessibilityViewIsModal
+						onAccessibilityEscape={onClose}
+						style={[
+							styles.sheet,
+							{
+								backgroundColor: colors.surface,
+								borderColor: colors.border,
+								borderTopLeftRadius: radii.lg,
+								borderTopRightRadius: radii.lg,
+								paddingBottom: Math.max(insets.bottom, spacing.lg),
+							},
+						]}
+					>
+						<View
+							style={[styles.handle, { backgroundColor: colors.borderStrong }]}
+						/>
 						<View style={styles.header}>
 							<View style={styles.headerText}>
 								{title !== undefined && (
@@ -86,12 +102,13 @@ export function AppSheet({
 									</Text>
 								)}
 							</View>
+							{headerAction}
 							<Pressable
 								accessibilityRole="button"
 								accessibilityLabel={t("common.close")}
 								onPress={onClose}
 								hitSlop={8}
-								testID={`${testID}-close`}
+								testID={closeTestID ?? `${testID}-close`}
 								style={({ pressed }) => [
 									styles.close,
 									{ backgroundColor: colors.surfaceMuted },
@@ -101,28 +118,29 @@ export function AppSheet({
 								<Ionicons name="close" size={20} color={colors.text} />
 							</Pressable>
 						</View>
-					)}
-					<ScrollView
-						keyboardShouldPersistTaps="handled"
-						keyboardDismissMode="on-drag"
-						showsVerticalScrollIndicator={false}
-						contentContainerStyle={[
-							styles.content,
-							{
-								paddingHorizontal: spacing.lg,
-								gap: spacing.xs,
-							},
-						]}
-					>
-						{children}
-					</ScrollView>
+						<ScrollView
+							keyboardShouldPersistTaps="handled"
+							keyboardDismissMode="on-drag"
+							showsVerticalScrollIndicator={false}
+							contentContainerStyle={[
+								styles.content,
+								{
+									paddingHorizontal: spacing.lg,
+									gap: spacing.xs,
+								},
+							]}
+						>
+							{children}
+						</ScrollView>
+					</View>
 				</View>
-			</View>
+			</KeyboardAvoidingView>
 		</Modal>
 	);
 }
 
 const styles = StyleSheet.create({
+	keyboard: { flex: 1 },
 	root: { flex: 1, justifyContent: "flex-end" },
 	sheet: {
 		maxHeight: "88%",

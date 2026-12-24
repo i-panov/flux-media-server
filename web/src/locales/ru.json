@@ -605,5 +605,6 @@
 	"theme.mode.auto": "Тема: как в системе",
 	"theme.mode.light": "Тема: светлая",
 	"theme.mode.dark": "Тема: тёмная",
-	"common.downloaded": "Готово"
+	"common.downloaded": "Готово",
+	"player.nowPlaying": "Сейчас играет"
 }

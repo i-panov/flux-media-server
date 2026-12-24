@@ -23,6 +23,7 @@ import type { Media } from "../../core/media";
 import { ArtistFavoriteButton } from "../favorites/ArtistFavoriteButton";
 import { ChangeCoverButton } from "../media/ChangeCoverButton";
 import { EditMetadataModal } from "../media/EditMetadataModal";
+import { EmptyState } from "../media/EmptyState";
 import { useAudioPlayer } from "../player/AudioPlayerProvider";
 import {
 	clickNode,
@@ -212,6 +213,19 @@ function RenameArtistModal({
 	);
 }
 
+function ArtistEmptyTracks() {
+	const { t } = useTranslation();
+	return (
+		<EmptyState
+			compact
+			icon={Music}
+			title={t("artists.noTracks")}
+			description={t("common.emptyLibraryHint")}
+			testID="artist-empty"
+		/>
+	);
+}
+
 export function ArtistPage() {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
@@ -359,7 +373,7 @@ export function ArtistPage() {
 						</Button>
 					</Alert>
 				) : tracks.length === 0 ? (
-					<Text c="dimmed">{t("artists.noTracks")}</Text>
+					<ArtistEmptyTracks />
 				) : (
 					<Stack gap="xs">
 						{tracks.map((media) => (

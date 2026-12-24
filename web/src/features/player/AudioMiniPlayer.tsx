@@ -87,7 +87,7 @@ export function AudioMiniPlayer() {
 						size="xs"
 					/>
 				</Group>
-				<Group gap={4} wrap="nowrap">
+				<Group gap={4} wrap="nowrap" visibleFrom="sm">
 					<FavoriteButton mediaId={current.id} type="audio" />
 					<Tooltip label={t("player.previous")} withArrow>
 						<TVActionIcon
@@ -100,26 +100,28 @@ export function AudioMiniPlayer() {
 							<SkipBack size={18} />
 						</TVActionIcon>
 					</Tooltip>
-					<Tooltip
-						label={player.playing ? t("player.pause") : t("player.play")}
-						withArrow
+				</Group>
+				<Tooltip
+					label={player.playing ? t("player.pause") : t("player.play")}
+					withArrow
+				>
+					<TVActionIcon
+						focusKey="audio-mini-toggle"
+						variant="filled"
+						radius="xl"
+						size="lg"
+						aria-label={player.playing ? t("player.pause") : t("player.play")}
+						data-testid={player.playing ? "player-pause" : "player-play"}
+						onClick={player.toggle}
 					>
-						<TVActionIcon
-							focusKey="audio-mini-toggle"
-							variant="filled"
-							radius="xl"
-							size="lg"
-							aria-label={player.playing ? t("player.pause") : t("player.play")}
-							data-testid={player.playing ? "player-pause" : "player-play"}
-							onClick={player.toggle}
-						>
-							{player.playing ? (
-								<Pause size={18} />
-							) : (
-								<Play size={18} fill="currentColor" />
-							)}
-						</TVActionIcon>
-					</Tooltip>
+						{player.playing ? (
+							<Pause size={18} />
+						) : (
+							<Play size={18} fill="currentColor" />
+						)}
+					</TVActionIcon>
+				</Tooltip>
+				<Group gap={4} wrap="nowrap" visibleFrom="sm">
 					<Tooltip label={t("player.next")} withArrow>
 						<TVActionIcon
 							focusKey="audio-mini-next"
@@ -131,17 +133,17 @@ export function AudioMiniPlayer() {
 							<SkipForward size={18} />
 						</TVActionIcon>
 					</Tooltip>
-					<Tooltip label={t("player.close")} withArrow>
-						<TVActionIcon
-							focusKey="audio-mini-close"
-							variant="subtle"
-							aria-label={t("player.close")}
-							onClick={player.clear}
-						>
-							<X size={18} />
-						</TVActionIcon>
-					</Tooltip>
 				</Group>
+				<Tooltip label={t("player.close")} withArrow>
+					<TVActionIcon
+						focusKey="audio-mini-close"
+						variant="subtle"
+						aria-label={t("player.close")}
+						onClick={player.clear}
+					>
+						<X size={18} />
+					</TVActionIcon>
+				</Tooltip>
 			</Group>
 		</div>
 	);

@@ -5,14 +5,16 @@ import {
 	MultiSelect,
 	SimpleGrid,
 	Stack,
-	Text,
 	Title,
 } from "@mantine/core";
+import { Clapperboard } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useWorksInfinite, type WorkKind } from "../../api/catalog";
 import { useSession } from "../../api/session";
 import { useTags } from "../../api/tags";
+import { CardGridSkeletons } from "../media/CardGridSkeletons";
+import { EmptyState } from "../media/EmptyState";
 import { useTVFocusable } from "../tv/tvFocus";
 import { useTVMode } from "../tv/useTVMode";
 import { CreateWorkButton } from "./admin/CreateWorkButton";
@@ -117,9 +119,15 @@ export function SeriesPage({
 								</Title>
 							)}
 							{series.isPending ? (
-								<Text c="dimmed">{t("common.loading")}</Text>
+								<CardGridSkeletons textLines={1} />
 							) : seriesItems.length === 0 ? (
-								<Text c="dimmed">{t("catalog.emptySeries")}</Text>
+								<EmptyState
+									compact
+									icon={Clapperboard}
+									title={t("catalog.emptySeries")}
+									description={t("common.emptyLibraryHint")}
+									testID="series-empty"
+								/>
 							) : (
 								<Stack gap="sm">
 									<SimpleGrid
@@ -156,9 +164,15 @@ export function SeriesPage({
 								</Title>
 							)}
 							{films.isPending ? (
-								<Text c="dimmed">{t("common.loading")}</Text>
+								<CardGridSkeletons textLines={1} />
 							) : filmItems.length === 0 ? (
-								<Text c="dimmed">{t("catalog.emptyFilms")}</Text>
+								<EmptyState
+									compact
+									icon={Clapperboard}
+									title={t("catalog.emptyFilms")}
+									description={t("common.emptyLibraryHint")}
+									testID="film-series-empty"
+								/>
 							) : (
 								<Stack gap="sm">
 									<SimpleGrid

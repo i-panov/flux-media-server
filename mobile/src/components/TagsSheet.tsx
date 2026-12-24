@@ -1,19 +1,13 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import {
 	ActivityIndicator,
 	Alert,
-	KeyboardAvoidingView,
-	Modal,
-	Platform,
 	Pressable,
-	ScrollView,
 	StyleSheet,
 	Text,
 	TextInput,
 	View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
 	useMediaCatalogContext,
 	useRemoveMediaFromCatalog,
@@ -28,6 +22,7 @@ import {
 } from "../api/tags";
 import { t, useLanguage } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
+import { AppSheet } from "./AppSheet";
 
 interface TagsSheetProps {
 	entity: TagEntity;
@@ -113,7 +108,7 @@ function TagsForm({
 			<Text style={[styles.heading, { color: colors.text }]}>
 				{t("tags.title")}
 			</Text>
-			<ScrollView contentContainerStyle={{ gap: spacing.md }}>
+			<View style={{ gap: spacing.md }}>
 				{entity === "media" && formats.length > 0 && (
 					<View style={{ gap: spacing.xs }}>
 						<Text style={{ color: colors.textMuted }}>{t("tags.format")}</Text>
@@ -242,7 +237,7 @@ function TagsForm({
 				{error !== null && (
 					<Text style={{ color: colors.danger }}>{error}</Text>
 				)}
-			</ScrollView>
+			</View>
 			<Pressable
 				testID="tags-save"
 				disabled={save.isPending}
@@ -278,7 +273,6 @@ function TagsForm({
 
 export function TagsSheet(props: TagsSheetProps) {
 	const { colors, radii, spacing } = useTheme();
-	const insets = useSafeAreaInsets();
 	const current = useEntityTags(props.entity, props.id);
 	const tags = useTags();
 	const context = useMediaCatalogContext(
@@ -299,118 +293,84 @@ export function TagsSheet(props: TagsSheetProps) {
 		current.data !== null &&
 		tags.data !== undefined;
 	return (
-		<Modal
+		<AppSheet
 			visible
-			transparent
-			animationType="slide"
-			onRequestClose={props.onClose}
+			onClose={props.onClose}
+			title={props.title}
+			testID="tags-sheet"
+			closeTestID="tags-close"
 		>
-			<KeyboardAvoidingView
-				style={[styles.backdrop, { backgroundColor: colors.overlay }]}
-				behavior={Platform.OS === "ios" ? "padding" : undefined}
-			>
-				<Pressable style={styles.backdrop} onPress={props.onClose}>
-					<Pressable
-						onPress={() => undefined}
-						style={[
-							styles.sheet,
-							{
-								backgroundColor: colors.surface,
-								borderRadius: radii.lg,
-								padding: spacing.lg,
-								paddingBottom: spacing.lg + insets.bottom,
-								gap: spacing.sm,
-							},
-						]}
-					>
-						<View style={[styles.row, styles.between]}>
-							<Text style={{ color: colors.textMuted }} numberOfLines={1}>
-								{props.title}
-							</Text>
-							<Pressable onPress={props.onClose} testID="tags-close">
-								<Ionicons name="close" size={20} color={colors.textMuted} />
-							</Pressable>
-						</View>
-						{inherited.length > 0 && (
-							<View style={{ gap: 4 }}>
-								<Text style={{ color: colors.textMuted }}>
-									{t("catalog.inheritedTags")}
-								</Text>
-								<View style={[styles.wrap, { gap: spacing.xs }]}>
-									{inherited.map((tag) => (
-										<View
-											key={tag.id}
-											style={[
-												styles.chip,
-												{
-													borderRadius: radii.md,
-													borderColor: colors.border,
-												},
-											]}
-										>
-											<Text style={{ color: colors.textMuted }}>
-												{tag.name}
-											</Text>
-										</View>
-									))}
+			<View style={{ gap: spacing.sm }}>
+				{inherited.length > 0 && (
+					<View style={{ gap: 4 }}>
+						<Text style={{ color: colors.textMuted }}>
+							{t("catalog.inheritedTags")}
+						</Text>
+						<View style={[styles.wrap, { gap: spacing.xs }]}>
+							{inherited.map((tag) => (
+								<View
+									key={tag.id}
+									style={[
+										styles.chip,
+										{
+											borderRadius: radii.md,
+											borderColor: colors.border,
+										},
+									]}
+								>
+									<Text style={{ color: colors.textMuted }}>{tag.name}</Text>
 								</View>
-							</View>
-						)}
-						{canRemoveFromCatalog && catalog !== undefined && (
-							<Pressable
-								testID="tags-remove-catalog"
-								accessibilityRole="button"
-								onPress={() =>
-									Alert.alert(
-										removeFromCatalogLabel,
-										t("catalog.removeFromCatalogConfirm"),
-										[
-											{ text: t("common.cancel"), style: "cancel" },
-											{
-												text: removeFromCatalogLabel,
-												style: "destructive",
-												onPress: () =>
-													removeFromCatalog.mutate(
-														{ mediaID: props.id, context: catalog },
-														{ onSuccess: props.onClose },
-													),
-											},
-										],
-									)
-								}
-							>
-								<Text style={{ color: colors.danger }}>
-									{removeFromCatalogLabel}
-								</Text>
-							</Pressable>
-						)}
-						{ready ? (
-							<TagsForm
-								{...props}
-								tags={tags.data ?? []}
-								initial={(current.data ?? []).map((tag) => tag.id)}
-							/>
-						) : (
-							<ActivityIndicator color={colors.accent} />
-						)}
+							))}
+						</View>
+					</View>
+				)}
+				{canRemoveFromCatalog && catalog !== undefined && (
+					<Pressable
+						testID="tags-remove-catalog"
+						accessibilityRole="button"
+						onPress={() =>
+							Alert.alert(
+								removeFromCatalogLabel,
+								t("catalog.removeFromCatalogConfirm"),
+								[
+									{ text: t("common.cancel"), style: "cancel" },
+									{
+										text: removeFromCatalogLabel,
+										style: "destructive",
+										onPress: () =>
+											removeFromCatalog.mutate(
+												{ mediaID: props.id, context: catalog },
+												{ onSuccess: props.onClose },
+											),
+									},
+								],
+							)
+						}
+					>
+						<Text style={{ color: colors.danger }}>
+							{removeFromCatalogLabel}
+						</Text>
 					</Pressable>
-				</Pressable>
-			</KeyboardAvoidingView>
-		</Modal>
+				)}
+				{ready ? (
+					<TagsForm
+						{...props}
+						tags={tags.data ?? []}
+						initial={(current.data ?? []).map((tag) => tag.id)}
+					/>
+				) : (
+					<ActivityIndicator color={colors.accent} />
+				)}
+			</View>
+		</AppSheet>
 	);
 }
 
 const styles = StyleSheet.create({
-	backdrop: {
-		flex: 1,
-		justifyContent: "flex-end",
-	},
-	sheet: { maxHeight: "85%" },
 	heading: { fontSize: 18, fontWeight: "600" },
 	wrap: { flexDirection: "row", flexWrap: "wrap" },
 	chip: { borderWidth: 1, paddingHorizontal: 10, paddingVertical: 6 },
 	row: { flexDirection: "row", alignItems: "center" },
-	between: { justifyContent: "space-between" },
 	input: { flex: 1, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8 },
 	groupButton: { borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8 },
 	save: { alignItems: "center", paddingVertical: 12 },

@@ -1,6 +1,7 @@
 import { Group, Stack, Text, Tooltip } from "@mantine/core";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ListMusic, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { EmptyState } from "../media/EmptyState";
 import { TVActionIcon, TVButton } from "../tv/tvFocus";
 import { useAudioPlayer } from "./AudioPlayerProvider";
 
@@ -9,7 +10,15 @@ export function QueueTab() {
 	const player = useAudioPlayer();
 	const currentPrefix = t("player.currentPrefix");
 	if (player.queue.length === 0) {
-		return <Text c="dimmed">{t("player.queueEmpty")}</Text>;
+		return (
+			<EmptyState
+				compact
+				icon={ListMusic}
+				title={t("player.queueEmpty")}
+				description={t("common.emptyLibraryHint")}
+				testID="queue-empty"
+			/>
+		);
 	}
 	return (
 		<Stack gap="xs">

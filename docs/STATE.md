@@ -28,7 +28,7 @@ cd backend && docker compose up -d       # прод-путь, host :${HOST_PORT:
 - Версии: backend **1.0.49**, web **0.1.60**, mobile **0.1.63**
   (versionCode 81), shared **0.3.0**.
 - Гейты зелёные: backend 13 пакетов, shared 193 теста, web 260 тестов
-  (`lint` без ошибок и предупреждений, `knip` чист), mobile 407 тестов,
+  (`lint` без ошибок и предупреждений, `knip` чист), mobile 408 тестов,
   `golangci-lint` 0 issues, `gofmt`/`go vet` чисто.
 - Аудио-плейлисты и целостность стриминга (2026-12-17): «Избранное» —
   отдельный плейлист-экран (`/audio/favorites` в web и mobile), клик в нём
@@ -71,7 +71,17 @@ cd backend && docker compose up -d       # прод-путь, host :${HOST_PORT:
   auto/light/dark, sticky-бар компактного плеера в web, адаптивная обложка
   плеера mobile, long-press меню действий на карточках/строках.
   Playwright: touch, keyboard и reduced-motion сценарии в
-  `web/e2e/design.spec.ts` (3 passed); `video`/`memes`/`settings` e2e зелёные.
+  `web/e2e/design.spec.ts` (3 passed); `video`/`memes`/`settings`/`player`/`audio` e2e зелёные (29 passed).
+  Дополнительно закрыты остальные EmptyState/ErrorState (сериалы, франшизы,
+  артист, коллекции, очередь, админ-таблицы), все mobile bottom-sheet'ы
+  (`AudioQueueSheet`, `TagsSheet`, `ChangeCoverSheet`, `AddToCollectionSheet`,
+  `BulkTagsSheet`, `ClipSheet`) переведены на `AppSheet`; полный плеер mobile
+  получил sticky-заголовок с транспортом/текстом и адаптивную обложку,
+  `AudioPlayerControls` — карточную группировку, web — Card-хиро, бейдж
+  «Сейчас играет», избранное и адаптивный мини-плеер. Mobile: проверки
+  reduced-motion/touch-токенов в `motion.test.ts` и `appSheetMotion.test.ts`
+  (408 тестов); проверка на устройстве/эмуляторе не запускалась (эмулятор
+  занят другим агентом).
 
 ## 3. Что сделано (крупными блоками)
 

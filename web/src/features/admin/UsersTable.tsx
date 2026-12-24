@@ -2,7 +2,6 @@ import {
 	ActionIcon,
 	Badge,
 	Button,
-	Card,
 	Group,
 	Modal,
 	Stack,
@@ -12,7 +11,7 @@ import {
 	Tooltip,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { Trash2 } from "lucide-react";
+import { Trash2, Users } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -21,6 +20,7 @@ import {
 	useSetUserAdmin,
 } from "../../api/admin";
 import { ApiError } from "../../api/client";
+import { EmptyState } from "../media/EmptyState";
 
 function formatDate(value: string): string {
 	const date = new Date(value);
@@ -52,9 +52,12 @@ export function UsersTable({
 
 	if (users.length === 0) {
 		return (
-			<Card withBorder padding="md" radius="md">
-				<Text c="dimmed">{t("admin.users.empty")}</Text>
-			</Card>
+			<EmptyState
+				compact
+				icon={Users}
+				title={t("admin.users.empty")}
+				testID="users-empty"
+			/>
 		);
 	}
 

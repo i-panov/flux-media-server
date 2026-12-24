@@ -47,7 +47,7 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 ## Инварианты дизайна (2026-12-24)
 
 - **Motion/reduced-motion:** токены `motion` в `theme/tokens.ts`, `useReducedMotion` на `AccessibilityInfo`, анимации heart/нажатий/листов отключаются при reduced motion.
-- **AppSheet:** единый bottom sheet (slide-up, ручка, safe-area, скролл, заголовок) для `MediaActionsSheet`; `EmptyState`/`ErrorState` с иконками и действиями, скелетоны `MediaGrid`/`MediaList`/мемов.
+- **AppSheet:** единый bottom sheet (slide-up, ручка, safe-area, скролл, заголовок) для меню действий, очереди, тегов, обложки, добавления в коллекцию, массовых тегов и обрезки; `EmptyState`/`ErrorState` с иконками и действиями, скелетоны `MediaGrid`/`MediaList`/мемов. Полный плеер — sticky-заголовок с транспортом и адаптивная обложка.
 - **Доступность:** тач-таргеты 44px (`UploadAction`, `VideoTabs`, `LinkDownloadCard`), long-press открывает меню действий при наличии кнопочной альтернативы, backdrop-цвета из токенов, статусы скачивания/избранного с объявлением состояния.
 
 ## Не проверено (важно)

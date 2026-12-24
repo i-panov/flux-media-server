@@ -5,13 +5,11 @@ import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import {
 	ActivityIndicator,
-	Modal,
 	Pressable,
 	StyleSheet,
 	Text,
 	View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
 	coverErrorKey,
 	coverUploadFile,
@@ -23,6 +21,7 @@ import { t, useLanguage } from "../i18n";
 import { type AuthSource, coverPath } from "../media/source";
 import { useAuthImageSource } from "../media/useAuthImageSource";
 import { useTheme } from "../theme/ThemeProvider";
+import { AppSheet } from "./AppSheet";
 
 interface ChangeCoverSheetProps {
 	visible: boolean;
@@ -136,7 +135,6 @@ export function ChangeCoverSheet({
 }: ChangeCoverSheetProps) {
 	useLanguage();
 	const { colors, radii, spacing } = useTheme();
-	const insets = useSafeAreaInsets();
 	const upload = useUploadCover(media.id);
 	const fromFrame = useCoverFromFrame(media.id);
 	const [error, setError] = useState<CoverMessageKey | null>(null);
@@ -203,51 +201,71 @@ export function ChangeCoverSheet({
 	};
 
 	return (
-		<Modal
+		<AppSheet
 			visible={visible}
-			transparent
-			animationType="slide"
-			onRequestClose={close}
+			onClose={close}
+			title={t("cover.title")}
+			testID="change-cover-sheet"
+			backdropTestID="change-cover-backdrop"
+			closeTestID="change-cover-close"
 		>
-			<View style={styles.overlay}>
+			<View style={{ gap: spacing.md }}>
+				<CoverPreview source={preview} hasCover={hasCover} />
+				<CoverStatus uploaded={uploaded} error={error} />
 				<Pressable
 					accessibilityRole="button"
-					accessibilityLabel={t("common.close")}
-					accessibilityState={{ disabled: false }}
-					onPress={close}
-					testID="change-cover-backdrop"
-					style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
-				/>
-				<View
-					testID="change-cover-sheet"
-					style={[
-						styles.sheet,
+					accessibilityLabel={t("cover.choose")}
+					accessibilityState={{ disabled: busy, busy }}
+					disabled={busy}
+					onPress={() => void choose()}
+					testID="change-cover-choose"
+					style={({ pressed }) => [
+						styles.primary,
 						{
-							backgroundColor: colors.surface,
-							borderTopLeftRadius: radii.lg,
-							borderTopRightRadius: radii.lg,
-							gap: spacing.md,
-							padding: spacing.lg,
-							paddingBottom: spacing.lg + insets.bottom,
+							backgroundColor: colors.accent,
+							borderRadius: radii.sm,
+							paddingHorizontal: spacing.md,
+							paddingVertical: spacing.md,
+							gap: spacing.sm,
 						},
+						(pressed || busy) && styles.pressed,
 					]}
 				>
-					<Text style={[styles.title, { color: colors.text }]}>
-						{t("cover.title")}
+					{busy ? (
+						<ActivityIndicator color={colors.onAccent} />
+					) : (
+						<Ionicons name="images-outline" size={20} color={colors.onAccent} />
+					)}
+					<Text
+						accessibilityLiveRegion="polite"
+						style={[styles.primaryLabel, { color: colors.onAccent }]}
+					>
+						{busy ? t("cover.uploading") : t("cover.choose")}
 					</Text>
-					<CoverPreview source={preview} hasCover={hasCover} />
-					<CoverStatus uploaded={uploaded} error={error} />
+				</Pressable>
+				{media.type === "video" && (
 					<Pressable
 						accessibilityRole="button"
-						accessibilityLabel={t("cover.choose")}
-						accessibilityState={{ disabled: busy, busy }}
+						accessibilityLabel={t("cover.fromFrame")}
+						accessibilityState={{ disabled: busy, busy: fromFrame.isPending }}
 						disabled={busy}
-						onPress={() => void choose()}
-						testID="change-cover-choose"
+						onPress={() => {
+							setError(null);
+							setUploaded(false);
+							fromFrame.mutate(undefined, {
+								onSuccess: () => {
+									setVersion(Date.now());
+									setUploaded(true);
+									onUploaded();
+								},
+								onError: () => setError("cover.uploadError"),
+							});
+						}}
+						testID="change-cover-from-frame"
 						style={({ pressed }) => [
-							styles.primary,
+							styles.secondary,
 							{
-								backgroundColor: colors.accent,
+								borderColor: colors.border,
 								borderRadius: radii.sm,
 								paddingHorizontal: spacing.md,
 								paddingVertical: spacing.md,
@@ -256,80 +274,12 @@ export function ChangeCoverSheet({
 							(pressed || busy) && styles.pressed,
 						]}
 					>
-						{busy ? (
-							<ActivityIndicator color={colors.onAccent} />
-						) : (
-							<Ionicons
-								name="images-outline"
-								size={20}
-								color={colors.onAccent}
-							/>
-						)}
-						<Text
-							accessibilityLiveRegion="polite"
-							style={[styles.primaryLabel, { color: colors.onAccent }]}
-						>
-							{busy ? t("cover.uploading") : t("cover.choose")}
-						</Text>
+						<Ionicons name="camera-outline" size={20} color={colors.text} />
+						<Text style={{ color: colors.text }}>{t("cover.fromFrame")}</Text>
 					</Pressable>
-					{media.type === "video" && (
-						<Pressable
-							accessibilityRole="button"
-							accessibilityLabel={t("cover.fromFrame")}
-							accessibilityState={{ disabled: busy, busy: fromFrame.isPending }}
-							disabled={busy}
-							onPress={() => {
-								setError(null);
-								setUploaded(false);
-								fromFrame.mutate(undefined, {
-									onSuccess: () => {
-										setVersion(Date.now());
-										setUploaded(true);
-										onUploaded();
-									},
-									onError: () => setError("cover.uploadError"),
-								});
-							}}
-							testID="change-cover-from-frame"
-							style={({ pressed }) => [
-								styles.secondary,
-								{
-									borderColor: colors.border,
-									borderRadius: radii.sm,
-									paddingHorizontal: spacing.md,
-									paddingVertical: spacing.md,
-									gap: spacing.sm,
-								},
-								(pressed || busy) && styles.pressed,
-							]}
-						>
-							<Ionicons name="camera-outline" size={20} color={colors.text} />
-							<Text style={{ color: colors.text }}>{t("cover.fromFrame")}</Text>
-						</Pressable>
-					)}
-					<Pressable
-						accessibilityRole="button"
-						accessibilityLabel={uploaded ? t("cover.done") : t("common.cancel")}
-						accessibilityState={{ disabled: false }}
-						onPress={close}
-						testID="change-cover-close"
-						style={({ pressed }) => [
-							styles.secondary,
-							{
-								borderColor: colors.borderStrong,
-								borderRadius: radii.sm,
-								paddingVertical: spacing.sm,
-							},
-							(pressed || busy) && styles.pressed,
-						]}
-					>
-						<Text style={[styles.secondaryLabel, { color: colors.text }]}>
-							{uploaded ? t("cover.done") : t("common.cancel")}
-						</Text>
-					</Pressable>
-				</View>
+				)}
 			</View>
-		</Modal>
+		</AppSheet>
 	);
 }
 

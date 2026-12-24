@@ -605,5 +605,6 @@
 	"theme.mode.auto": "Theme: system",
 	"theme.mode.light": "Theme: light",
 	"theme.mode.dark": "Theme: dark",
-	"common.downloaded": "Done"
+	"common.downloaded": "Done",
+	"player.nowPlaying": "Now playing"
 }
