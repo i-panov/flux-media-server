@@ -91,7 +91,9 @@ updates:
     groups:
       docker:
         patterns: ["*"]
-  - package-ecosystem: docker
+  # В /web/e2e/real только compose.yaml (Dockerfile нет) — это экосистема
+  # docker-compose; с `docker` Dependabot падает dependency_file_not_found.
+  - package-ecosystem: docker-compose
     directory: /web/e2e/real
     schedule:
       interval: weekly
