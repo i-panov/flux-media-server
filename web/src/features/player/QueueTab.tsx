@@ -1,7 +1,7 @@
 import { Group, Stack, Text, Tooltip } from "@mantine/core";
 import { ArrowDown, ArrowUp, ListMusic, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { EmptyState } from "../media/EmptyState";
+import { EmptyState } from "../../components/EmptyState";
 import { TVActionIcon, TVButton } from "../tv/tvFocus";
 import { useAudioPlayer } from "./AudioPlayerProvider";
 

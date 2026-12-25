@@ -11,8 +11,8 @@ import { Link } from "@tanstack/react-router";
 import { Clapperboard } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useWork } from "../../api/catalog";
+import { EmptyState } from "../../components/EmptyState";
 import { formatDuration } from "../../core/format";
-import { EmptyState } from "../media/EmptyState";
 import { clickFirstLink, useTVFocusable } from "../tv/tvFocus";
 import { WorkAdminPanel } from "./admin/WorkAdminPanel";
 

@@ -11,7 +11,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Heart } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useFavoriteMediaQuery } from "../../api/favorites";
-import { EmptyState } from "../media/EmptyState";
+import { EmptyState } from "../../components/EmptyState";
 import { useAudioPlayer } from "../player/AudioPlayerProvider";
 import { clickNode, TVFocusScope, useTVFocusable } from "../tv/tvFocus";
 import { AudioTrackRow } from "./AudioTrackRow";

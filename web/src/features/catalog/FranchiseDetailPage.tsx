@@ -11,7 +11,7 @@ import { Link } from "@tanstack/react-router";
 import { Clapperboard } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useFranchise } from "../../api/catalog";
-import { EmptyState } from "../media/EmptyState";
+import { EmptyState } from "../../components/EmptyState";
 import { clickFirstLink, useTVFocusable } from "../tv/tvFocus";
 import { FranchiseAdminPanel } from "./admin/FranchiseAdminPanel";
 

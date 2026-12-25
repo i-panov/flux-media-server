@@ -1,9 +1,9 @@
 import { Alert, Button, SimpleGrid, Title } from "@mantine/core";
 import { Film } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { EmptyState } from "../../components/EmptyState";
 import type { Media } from "../../core/media";
 import { CardGridSkeletons } from "../media/CardGridSkeletons";
-import { EmptyState } from "../media/EmptyState";
 import { TVButton, TVFocusScope } from "../tv/tvFocus";
 import { VideoCard } from "./VideoCard";
 
