@@ -13,7 +13,7 @@ import { Link } from "@tanstack/react-router";
 import { MicVocal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useMediaArtists } from "../../api/metadata";
-import { EmptyState } from "../media/EmptyState";
+import { EmptyState } from "../../components/EmptyState";
 
 // Список всех артистов: на web раньше были только избранные и deep link.
 export function ArtistsPage() {

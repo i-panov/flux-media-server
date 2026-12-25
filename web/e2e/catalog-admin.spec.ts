@@ -244,7 +244,9 @@ test("каталог: не-админ не видит управление", asy
 		}),
 	);
 	await page.goto("/series/7");
-	await expect(page.getByRole("heading", { name: "Сериал" })).toBeVisible();
+	await expect(
+		page.getByRole("heading", { name: "Сериал", exact: true }),
+	).toBeVisible();
 	await expect(page.getByText("Управление каталогом")).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Удалить" })).toHaveCount(0);
 });

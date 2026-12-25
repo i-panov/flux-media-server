@@ -20,7 +20,7 @@ import {
 	useSetUserAdmin,
 } from "../../api/admin";
 import { ApiError } from "../../api/client";
-import { EmptyState } from "../media/EmptyState";
+import { EmptyState } from "../../components/EmptyState";
 
 function formatDate(value: string): string {
 	const date = new Date(value);

@@ -18,12 +18,12 @@ import { ApiError } from "../../api/client";
 import { useAudioList } from "../../api/media";
 import { useArtist, useRenameArtist } from "../../api/metadata";
 import { useSession } from "../../api/session";
+import { EmptyState } from "../../components/EmptyState";
 import { formatDuration } from "../../core/format";
 import type { Media } from "../../core/media";
 import { ArtistFavoriteButton } from "../favorites/ArtistFavoriteButton";
 import { ChangeCoverButton } from "../media/ChangeCoverButton";
 import { EditMetadataModal } from "../media/EditMetadataModal";
-import { EmptyState } from "../media/EmptyState";
 import { useAudioPlayer } from "../player/AudioPlayerProvider";
 import {
 	clickNode,

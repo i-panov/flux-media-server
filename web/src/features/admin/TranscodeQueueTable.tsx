@@ -11,7 +11,7 @@ import type { TFunction } from "i18next";
 import { ListVideo, RotateCcw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { TranscodeItem } from "../../api/transcode";
-import { EmptyState } from "../media/EmptyState";
+import { EmptyState } from "../../components/EmptyState";
 
 const QUEUE_STATUSES = [
 	"queued",

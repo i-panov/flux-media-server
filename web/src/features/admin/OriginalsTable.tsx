@@ -19,7 +19,7 @@ import {
 	useDeleteOriginal,
 } from "../../api/admin";
 import { ApiError } from "../../api/client";
-import { EmptyState } from "../media/EmptyState";
+import { EmptyState } from "../../components/EmptyState";
 import { useTVMode } from "../tv/useTVMode";
 
 const QUEUE_STATUSES = [

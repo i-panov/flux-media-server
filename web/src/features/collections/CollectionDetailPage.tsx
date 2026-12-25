@@ -16,9 +16,9 @@ import {
 	useCollections,
 	useRemoveFromCollection,
 } from "../../api/collections";
+import { EmptyState } from "../../components/EmptyState";
 import type { Media, MediaType } from "../../core/media";
 import { isMediaType } from "../../lib/mediaType";
-import { EmptyState } from "../media/EmptyState";
 import { TVFocusScope, useTVFocusable } from "../tv/tvFocus";
 import { useTVMode } from "../tv/useTVMode";
 import { AddMediaToCollectionModal } from "./AddMediaToCollectionModal";
