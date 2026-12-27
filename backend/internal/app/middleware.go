@@ -29,8 +29,19 @@ import (
 // initMiddleware (access-лог) и initLimiters.
 func makeClientKey(trustedProxies []*net.IPNet) func(*fiber.Ctx) string {
 	return func(c *fiber.Ctx) string {
-		return getClientIP(c, trustedProxies)
+		return limiterKey(getClientIP(c, trustedProxies))
 	}
+}
+
+// limiterKey агрегирует IPv6 до /64: клиент обычно владеет целой подсетью
+// и сменой младших битов получал бы новый бюджет всех лимитеров.
+func limiterKey(raw string) string {
+	ip := net.ParseIP(raw)
+	if ip == nil || ip.To4() != nil {
+		return raw
+	}
+	mask := net.CIDRMask(64, 128)
+	return ip.Mask(mask).String() + "/64"
 }
 
 // initMiddleware — секция middleware New: recover, RequestID,

@@ -43,7 +43,7 @@ export function BulkTagBar({
 					placeholder={t("tags.bulkPick")}
 					data={(tags.data ?? []).map((tag) => ({
 						value: String(tag.id),
-						label: `${tag.name} · ${tag.group}`,
+						label: `${tag.name} · ${t(`tags.${tag.group}`)}`,
 					}))}
 					value={tagID}
 					onChange={setTagID}

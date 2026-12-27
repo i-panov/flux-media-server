@@ -8,12 +8,12 @@ import {
 	deleteFranchise,
 	deleteSeason,
 	deleteWork,
+	fetchAllFranchises,
+	fetchAllWorks,
 	fetchFranchise,
-	fetchFranchises,
 	fetchFranchisesPage,
 	fetchMediaCatalogContext,
 	fetchWork,
-	fetchWorks,
 	fetchWorksPage,
 	removeEpisode,
 	removeFilm,
@@ -48,14 +48,14 @@ function invalidateCatalog(queryClient: ReturnType<typeof useQueryClient>) {
 	void queryClient.invalidateQueries({ queryKey: ["media"] });
 }
 
-export function useWorks(
+export function useAllWorks(
 	kind?: WorkKind,
 	enabled = true,
 	tagIDs: number[] = [],
 ) {
 	return useQuery({
-		queryKey: ["works", kind ?? "all", tagIDs.join(",")],
-		queryFn: () => fetchWorks(kind, tagIDs),
+		queryKey: ["works", kind ?? "all", tagIDs.join(","), "all"],
+		queryFn: () => fetchAllWorks(kind, tagIDs),
 		enabled,
 	});
 }
@@ -81,10 +81,10 @@ export function useWork(id: number, enabled = true) {
 	});
 }
 
-export function useFranchises(tagIDs: number[] = []) {
+export function useAllFranchises(tagIDs: number[] = []) {
 	return useQuery({
-		queryKey: ["franchises", tagIDs.join(",")],
-		queryFn: () => fetchFranchises(tagIDs),
+		queryKey: ["franchises", tagIDs.join(","), "all"],
+		queryFn: () => fetchAllFranchises(tagIDs),
 	});
 }
 

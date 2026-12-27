@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import type { RepeatMode } from "@flux/shared";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useFavoriteMediaIds, useToggleAudioFavorite } from "../api/favorites";
 import { AnimatedHeart } from "../components/AnimatedHeart";
 import { t, useLanguage } from "../i18n";
@@ -198,7 +198,20 @@ export function AudioBar() {
 						icon="close"
 						label={t("audio.player.close")}
 						testID="audio-bar-close"
-						onPress={clear}
+						onPress={() =>
+							Alert.alert(
+								t("audio.player.clearQueue"),
+								t("audio.player.clearQueueConfirm"),
+								[
+									{ text: t("common.cancel"), style: "cancel" },
+									{
+										text: t("audio.player.clearQueue"),
+										style: "destructive",
+										onPress: clear,
+									},
+								],
+							)
+						}
 					/>
 				</View>
 			</View>

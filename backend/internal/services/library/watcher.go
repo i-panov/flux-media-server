@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"errors"
 	"log"
 	"os"
 	"path/filepath"
@@ -19,8 +20,9 @@ const watcherFlushMaxWait = 10 * time.Second
 //
 // События обрабатываются инкрементально: watcher накапливает события за
 // debounce-окно в map (путь → последняя операция) и передаёт пачку сканеру
-// через HandleFSEvents. Полный ScanAll вызывается только вручную
-// (первичный скан при старте, консольный режим).
+// через HandleFSEvents. Полный скан запускается при старте и периодически
+// (scanner.interval), а новый каталог с готовым содержимым индексируется
+// сразу через ScanPath: inotify не присылает событий для уже лежащих файлов.
 type WatcherService struct {
 	scanner ScannerInterface
 	watcher *fsnotify.Watcher
@@ -188,7 +190,16 @@ func (w *WatcherService) handleEvent(ctx context.Context, watcher *fsnotify.Watc
 		// директории требует явного AddPath (рекурсивно, на случай
 		// вложенных папок).
 		if event.Op&fsnotify.Create != 0 {
-			go w.AddPath(event.Name)
+			go func(dir string) {
+				w.AddPath(dir)
+				// Каталог мог появиться сразу с файлами (mv/распаковка):
+				// inotify не ретроспективен, поэтому запускаем скан пути.
+				if w.scanner != nil {
+					if err := w.scanner.ScanPath(ctx, dir); err != nil && !errors.Is(err, ErrScanInProgress) {
+						log.Printf("watcher: scan new dir %s: %v", dir, err)
+					}
+				}
+			}(event.Name)
 		}
 		// Директории не участвуют в обработке медиа-записей.
 		return

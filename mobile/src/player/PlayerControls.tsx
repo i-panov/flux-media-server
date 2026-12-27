@@ -88,6 +88,7 @@ interface PlayerControlsProps {
 	onCycleRate: () => void;
 	onFullscreen: () => void;
 	onPictureInPicture: () => void;
+	fullscreen?: boolean;
 }
 
 export function PlayerControls({
@@ -102,6 +103,7 @@ export function PlayerControls({
 	onCycleRate,
 	onFullscreen,
 	onPictureInPicture,
+	fullscreen = false,
 }: PlayerControlsProps) {
 	useLanguage();
 	const { colors, radii, spacing } = useTheme();
@@ -116,7 +118,8 @@ export function PlayerControls({
 		if (duration <= 0 || timelineWidth <= 0) {
 			return;
 		}
-		onSeekTo((event.nativeEvent.locationX / timelineWidth) * duration);
+		const x = Math.max(0, Math.min(event.nativeEvent.locationX, timelineWidth));
+		onSeekTo((x / timelineWidth) * duration);
 	};
 
 	const handleTimelineLayout = (event: LayoutChangeEvent) => {
@@ -155,6 +158,10 @@ export function PlayerControls({
 					]}
 					onAccessibilityAction={handleAccessibilityAction}
 					onLayout={handleTimelineLayout}
+					onStartShouldSetResponder={() => true}
+					onMoveShouldSetResponder={() => true}
+					onResponderGrant={handleTimelinePress}
+					onResponderMove={handleTimelinePress}
 					onPress={handleTimelinePress}
 					testID="video-player-timeline"
 					hitSlop={8}
@@ -235,7 +242,11 @@ export function PlayerControls({
 					testID="video-player-fullscreen"
 					onPress={onFullscreen}
 				>
-					<Ionicons name="expand-outline" size={22} color={colors.onOverlay} />
+					<Ionicons
+						name={fullscreen ? "contract-outline" : "expand-outline"}
+						size={22}
+						color={colors.onOverlay}
+					/>
 				</ControlButton>
 				{pipSupported && (
 					<ControlButton

@@ -9,7 +9,7 @@ export interface VttCue {
 const TIMESTAMP = /^(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})$/;
 const BOM = /^\uFEFF/;
 const CRLF = /\r\n?/g;
-const BLANK_LINE = /\n{2,}/;
+const BLANK_LINE = /\n[ \t]*\n/;
 const WHITESPACE = /\s+/;
 const ENTITY = /&(amp|lt|gt|nbsp|lrm|rlm|quot|#\d+|#x[0-9a-f]+);/gi;
 const NAMED_ENTITIES: Record<string, string> = {

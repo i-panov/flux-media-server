@@ -150,7 +150,7 @@ func (r *UserStore) Delete(ctx context.Context, id uint) error {
 			return err
 		}
 		if err := cascadeDelete(tx, "user_id", id,
-			&models.RefreshToken{}, &models.Favorite{}, &models.WatchProgress{}); err != nil {
+			&models.RefreshToken{}, &models.Favorite{}, &models.WatchProgress{}, &models.DeviceAuth{}); err != nil {
 			return err
 		}
 		if err := tx.Unscoped().Where("user_id = ?", id).Delete(&models.Collection{}).Error; err != nil {

@@ -16,8 +16,8 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { FolderPlus, Upload, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFranchises, useWork, useWorks } from "../../api/catalog";
-import { useCollections } from "../../api/collections";
+import { useAllFranchises, useAllWorks, useWork } from "../../api/catalog";
+import { useAllCollections } from "../../api/collections";
 import { useSession } from "../../api/session";
 import type { UploadType } from "../../api/upload";
 import { CreateCollectionModal } from "../collections/CreateCollectionModal";
@@ -61,9 +61,9 @@ export function UploadPage() {
 	const [targetFranchiseID, setTargetFranchiseID] = useState<string | null>(
 		null,
 	);
-	const works = useWorks("series");
-	const filmSeries = useWorks("film_series");
-	const franchises = useFranchises();
+	const works = useAllWorks("series");
+	const filmSeries = useAllWorks("film_series");
+	const franchises = useAllFranchises();
 	const selectedWork = useWork(
 		Number(targetWorkID ?? 0),
 		targetWorkID !== null,
@@ -95,7 +95,7 @@ export function UploadPage() {
 						: { kind: "standalone" }
 			: { kind: "standalone" };
 	const [createOpened, setCreateOpened] = useState(false);
-	const collections = useCollections(LEGACY_COLLECTIONS_ENABLED);
+	const collections = useAllCollections(LEGACY_COLLECTIONS_ENABLED);
 	const {
 		items,
 		addFiles,

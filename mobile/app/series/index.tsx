@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { useWorks } from "../../src/api/catalog";
+import { useAllWorks } from "../../src/api/catalog";
 import { CatalogCard } from "../../src/catalog/CatalogCard";
 import { CatalogHeader } from "../../src/catalog/CatalogHeader";
 import { CreateCatalogButton } from "../../src/catalog/CreateCatalogButton";
@@ -22,8 +22,8 @@ export default function SeriesScreen() {
 function SeriesContent() {
 	useLanguage();
 	const { colors, spacing } = useTheme();
-	const series = useWorks("series");
-	const films = useWorks("film_series");
+	const series = useAllWorks("series");
+	const films = useAllWorks("film_series");
 	const works = mergeWorks(series.data, films.data);
 	const loading = series.isPending && films.isPending;
 	return (

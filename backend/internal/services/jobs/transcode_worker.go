@@ -240,9 +240,10 @@ func (q *TranscodeQueue) process(task *models.TranscodeTask) {
 
 	// 8. Запись Media (полный объект до Create — ассоциаций нет,
 	// затирать нечего).
+	retryableResult := plan.Kind != NormalizeDirect
 	resultInfo, err := os.Stat(resultPath)
 	if err != nil {
-		q.fail(task, err, "Failed to stat result", true)
+		q.fail(task, err, "Failed to stat result", retryableResult)
 		return
 	}
 	resultHash, err := library.HashFileContext(jobCtx, resultPath)
@@ -251,12 +252,12 @@ func (q *TranscodeQueue) process(task *models.TranscodeTask) {
 		return
 	}
 	if err != nil {
-		q.fail(task, err, "Failed to hash result", true)
+		q.fail(task, err, "Failed to hash result", retryableResult)
 		return
 	}
 	resultQuick, err := library.QuickHashFile(jobCtx, resultPath)
 	if err != nil {
-		q.fail(task, err, "Failed to hash result", true)
+		q.fail(task, err, "Failed to hash result", retryableResult)
 		return
 	}
 	title, year := metadata.ParseFilename(filepath.Base(resultPath))
@@ -280,7 +281,7 @@ func (q *TranscodeQueue) process(task *models.TranscodeTask) {
 		Height:     height,
 	}
 	if err := q.media.Create(context.Background(), media); err != nil {
-		q.fail(task, err, "Failed to save media record", true)
+		q.fail(task, err, "Failed to save media record", retryableResult)
 		return
 	}
 	task.MediaID = media.ID
@@ -417,6 +418,17 @@ func (q *TranscodeQueue) checkHashMatch(ctx context.Context, task *models.Transc
 	}
 	if existing == nil || existing.ID == 0 {
 		return false, ""
+	}
+	// Краш между Create Media и записью status=done: при рестарте задание
+	// находит собственную запись по хэшу — это не дубль, а потерянный финал.
+	if task.MediaID != 0 && existing.ID == task.MediaID {
+		os.Remove(task.SourcePath)
+		task.Status = TranscodeTaskDone
+		task.Progress = 100
+		task.MediaID = existing.ID
+		task.ErrorMsg = ""
+		q.saveTask(task)
+		return true, "done"
 	}
 	if existing.DeletedAt.Valid {
 		// Восстанавливаем только если файл копии на месте: иначе

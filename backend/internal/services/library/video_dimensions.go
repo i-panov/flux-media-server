@@ -42,9 +42,10 @@ func BackfillVideoDimensions(ctx context.Context, mediaRepo repository.MediaRepo
 
 	extract := NewMetadataExtractor()
 	updated := 0
+	var cursor uint
 
 	for {
-		media, err := mediaRepo.FindVideosMissingDimensions(ctx, dimensionsBackfillBatch)
+		media, err := mediaRepo.FindVideosMissingDimensionsAfter(ctx, cursor, dimensionsBackfillBatch)
 		if err != nil {
 			if ctx.Err() == nil {
 				log.Printf("dimensions: выборка не разобранных записей: %v", err)
@@ -55,26 +56,17 @@ func BackfillVideoDimensions(ctx context.Context, mediaRepo repository.MediaRepo
 			return updated
 		}
 
-		batchUpdated := 0
 		for i := range media {
 			if ctx.Err() != nil {
 				log.Printf("dimensions: бэкфилл прерван после %d записей: %v", updated, ctx.Err())
 				return updated
 			}
+			if media[i].ID > cursor {
+				cursor = media[i].ID
+			}
 			if backfillOne(ctx, &media[i], mediaRepo, extract) {
 				updated++
-				batchUpdated++
 			}
-		}
-
-		// Порция ничего не обновила — дальше идти незачем: нечитаемые
-		// файлы остаются нечитаемыми, и следующая выборка вернёт тот же
-		// набор ID. Без этой проверки полный батч битых файлов крутил бы
-		// цикл до истечения общего таймаута.
-		if batchUpdated == 0 {
-			log.Printf("dimensions: порция из %d записей не разобрана ffprobe, "+
-				"останавливаюсь (залито всего %d)", len(media), updated)
-			return updated
 		}
 	}
 }

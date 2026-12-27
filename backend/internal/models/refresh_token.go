@@ -7,6 +7,10 @@ type RefreshToken struct {
 	ID     uint   `json:"id" gorm:"primaryKey"`
 	UserID uint   `json:"user_id" gorm:"index"`
 	Token  string `json:"-" gorm:"uniqueIndex;size:512"`
+	// RotatedTo — хеш замены, выданной при ротации. Повторный refresh
+	// старым токеном в окне перекрытия возвращает ту же замену, а не
+	// создаёт скрытую ветку сессии.
+	RotatedTo string `json:"-" gorm:"size:512"`
 	// ExpiresAt индексируется для быстрого DeleteExpired.
 	ExpiresAt time.Time `json:"expires_at" gorm:"index"`
 	CreatedAt time.Time `json:"created_at"`

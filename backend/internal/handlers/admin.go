@@ -18,6 +18,7 @@ import (
 	"flux/internal/repository"
 	"flux/internal/response"
 	"flux/internal/services"
+	"flux/internal/services/library"
 )
 
 // AdminHandler обслуживает админку хранилища: диск, карантин оригиналов,
@@ -224,9 +225,12 @@ func (h *AdminHandler) OriginalDownload(c *fiber.Ctx) error {
 	if err != nil || st.IsDir() {
 		return response.Error(c, fiber.StatusNotFound, "Original not found")
 	}
-	// Кавычка в имени ломала бы заголовок (инъекция параметра) — меняем
-	// её только для заголовка, файл на диске не трогаем.
+	// Кавычки и управляющие символы ломали бы заголовок — заменяем их
+	// только для заголовка, файл на диске не трогаем.
 	safeName := strings.ReplaceAll(st.Name(), `"`, "_")
+	if cleaned, err := library.SanitizeFilename(safeName); err == nil {
+		safeName = cleaned
+	}
 	c.Set("Content-Disposition", "attachment; filename=\""+safeName+"\"")
 	return sendFile(c, full, "File not found")
 }
@@ -239,6 +243,12 @@ func (h *AdminHandler) OriginalDelete(c *fiber.Ctx) error {
 	full, ok := h.originalPath(c.Params("name"))
 	if !ok {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid file name")
+	}
+	if media, err := h.mediaRepo.FindByPath(c.UserContext(), full); err == nil && media != nil {
+		return response.Error(c, fiber.StatusConflict, "File is used by media")
+	} else if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		log.Printf("admin: check original %s: %v", full, err)
+		return response.Error(c, fiber.StatusInternalServerError, "Failed to check original")
 	}
 	if err := h.transQueue.CancelBySource(full); err != nil {
 		log.Printf("admin: cancel task for %s: %v", full, err)

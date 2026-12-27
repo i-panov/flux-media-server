@@ -23,6 +23,8 @@ export const uploadRu = {
 	"upload.tooLarge": "Сервер отклонил файл: превышен лимит размера.",
 	"upload.tooMany": "Слишком много загрузок. Попробуйте позже.",
 	"upload.networkError": "Нет связи с сервером. Проверьте сеть и повторите.",
+	"upload.connectionLost":
+		"Соединение потеряно. Нажмите «Повторить», чтобы продолжить ожидание.",
 	"upload.statusQueued": "В очереди",
 	"upload.statusUploading": "Загрузка",
 	"upload.statusProcessing": "Обработка",
@@ -92,6 +94,7 @@ export const uploadEn: Record<keyof typeof uploadRu, string> = {
 	"upload.tooMany": "Too many uploads. Try again later.",
 	"upload.networkError":
 		"Cannot reach the server. Check your network and retry.",
+	"upload.connectionLost": "Connection lost. Press Retry to keep waiting.",
 	"upload.statusQueued": "Queued",
 	"upload.statusUploading": "Uploading",
 	"upload.statusProcessing": "Processing",

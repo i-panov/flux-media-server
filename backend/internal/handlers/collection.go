@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"log"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -44,8 +45,12 @@ func (h *CollectionHandler) Create(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid request body")
 	}
+	req.Name = strings.TrimSpace(req.Name)
 	if req.Name == "" {
 		return response.Error(c, fiber.StatusBadRequest, "Name is required")
+	}
+	if len([]rune(req.Name)) > 255 {
+		return response.Error(c, fiber.StatusBadRequest, "Name is too long")
 	}
 	if req.Type == "" {
 		req.Type = models.MediaTypeVideo
@@ -92,6 +97,20 @@ func (h *CollectionHandler) List(c *fiber.Ctx) error {
 	return response.Paginated(c, cols, total, limit, offset)
 }
 
+// Get возвращает одну коллекцию владельца (404 и на чужую, и на
+// несуществующую). Странице не нужно искать объект в первых 50 списка.
+func (h *CollectionHandler) Get(c *fiber.Ctx) error {
+	id, err := parseIDParam(c, "id")
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "Invalid collection ID")
+	}
+	col, ok := h.getOwnedCollection(c, id)
+	if !ok {
+		return nil
+	}
+	return response.OK(c, col)
+}
+
 func (h *CollectionHandler) Update(c *fiber.Ctx) error {
 	userID, ok := middleware.GetUserID(c)
 	if !ok {
@@ -132,7 +151,11 @@ func (h *CollectionHandler) Update(c *fiber.Ctx) error {
 
 	var patch repository.CollectionPatch
 	if req.Name != "" {
-		patch.Name = &req.Name
+		name := strings.TrimSpace(req.Name)
+		if name == "" || len([]rune(name)) > 255 {
+			return response.Error(c, fiber.StatusBadRequest, "Invalid name")
+		}
+		patch.Name = &name
 	}
 	if req.Type != "" {
 		parsed := models.ParseMediaType(string(req.Type))
@@ -161,6 +184,8 @@ func (h *CollectionHandler) Update(c *fiber.Ctx) error {
 			return response.Error(c, fiber.StatusBadRequest, "Parent collection has different type")
 		case errors.Is(err, repository.ErrTypeChangeBlocked):
 			return response.Error(c, fiber.StatusBadRequest, "Cannot change type while collection has children or items")
+		case errors.Is(err, repository.ErrCollectionNameInvalid):
+			return response.Error(c, fiber.StatusBadRequest, "Invalid name")
 		default:
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return response.Error(c, fiber.StatusNotFound, "Parent collection not found")

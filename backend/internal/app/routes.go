@@ -46,7 +46,7 @@ type routeHandlers struct {
 // requireAdmin, все доменные группы, web-клиент. Health-эндпоинт
 // регистрируется в New раньше (до лимитеров) — как был в исходном коде.
 // Порядок регистрации — как был в New, поведение не меняется.
-func registerRoutes(fiberApp *fiber.App, cfg *config.Config, h *routeHandlers, lim *rateLimiters, jwtService *services.JWTManager, userRepo *repository.UserStore) error {
+func registerRoutes(fiberApp *fiber.App, cfg *config.Config, h *routeHandlers, lim *rateLimiters, jwtService *services.JWTManager, userRepo *repository.UserStore, refreshRepo repository.RefreshTokenRepository) error {
 	// Public auth routes. All of them are rate-limited: verify-code without a
 	// limiter would allow brute-forcing the 6-digit OTP within its TTL.
 	auth := fiberApp.Group("/api/auth")
@@ -62,7 +62,7 @@ func registerRoutes(fiberApp *fiber.App, cfg *config.Config, h *routeHandlers, l
 	fiberApp.Get("/api/stream/:id", lim.read, h.media.SignedStream)
 
 	// Protected routes
-	api := fiberApp.Group("/api", middleware.AuthMiddleware(jwtService, userRepo))
+	api := fiberApp.Group("/api", middleware.AuthMiddleware(jwtService, userRepo, refreshRepo))
 
 	// Все мутации в защищённой группе проходят write-лимитер. Тяжёлые
 	// операции (upload/extract/cover/clip) уже под своими бюджетами и сюда
@@ -78,9 +78,9 @@ func registerRoutes(fiberApp *fiber.App, cfg *config.Config, h *routeHandlers, l
 		return lim.write(c)
 	})
 
-	api.Get("/auth/me", h.auth.Me)
+	api.Get("/auth/me", lim.read, h.auth.Me)
 	api.Post("/auth/logout", h.auth.Logout)
-	api.Get("/auth/devices", h.auth.ListDevices)
+	api.Get("/auth/devices", lim.read, h.auth.ListDevices)
 	api.Delete("/auth/devices/:device_id", h.auth.RevokeDevice)
 	api.Patch("/auth/devices/:device_id", h.auth.RenameDevice)
 	api.Post("/auth/device/inspect", lim.deviceApprove, h.auth.InspectDevice)
@@ -173,6 +173,7 @@ func registerRoutes(fiberApp *fiber.App, cfg *config.Config, h *routeHandlers, l
 	// Collections
 	api.Post("/collections", h.collection.Create)
 	api.Get("/collections", lim.read, h.collection.List)
+	api.Get("/collections/:id", lim.read, h.collection.Get)
 	api.Put("/collections/:id", h.collection.Update)
 	api.Delete("/collections/:id", h.collection.Delete)
 	api.Post("/collections/:id/items", h.collection.AddItem)
@@ -198,9 +199,9 @@ func registerRoutes(fiberApp *fiber.App, cfg *config.Config, h *routeHandlers, l
 	api.Get("/import/:id", requireAdmin, h.importH.Get)
 	api.Delete("/import/:id", requireAdmin, h.importH.Cancel)
 
-	api.Post("/media/:id/clip", requireAdmin, h.clip.Create)
-	api.Get("/clips", requireAdmin, h.clip.List)
-	api.Get("/clips/:id", requireAdmin, h.clip.Get)
+	api.Post("/media/:id/clip", requireAdmin, lim.extract, h.clip.Create)
+	api.Get("/clips", requireAdmin, lim.read, h.clip.List)
+	api.Get("/clips/:id", requireAdmin, lim.read, h.clip.Get)
 	api.Delete("/clips/:id", requireAdmin, h.clip.Cancel)
 
 	api.Get("/tags", lim.read, h.tag.List)

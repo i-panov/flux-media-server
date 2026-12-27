@@ -36,7 +36,7 @@ func (r *FranchiseStore) Create(ctx context.Context, franchise *models.Franchise
 // List — страница франшиз (по name, id) и их общее число по фильтру.
 func (r *FranchiseStore) List(ctx context.Context, limit, offset int, tagIDs ...uint) ([]models.Franchise, int64, error) {
 	rows, total, err := page[models.Franchise](func() *gorm.DB {
-		query := r.db.WithContext(ctx).Order("name ASC, id ASC")
+		query := r.db.WithContext(ctx).Order("name COLLATE NOCASE ASC, id ASC")
 		if len(tagIDs) > 0 {
 			query = query.Where("franchises.id IN (SELECT franchise_id FROM franchise_tags WHERE tag_id IN ?)", tagIDs)
 		}

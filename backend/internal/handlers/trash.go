@@ -308,7 +308,8 @@ func (h *TrashHandler) Stats(c *fiber.Ctx) error {
 		return repoError(c, err, "Collection not found", "Failed to fetch collection")
 	}
 	if col.UserID != userID {
-		return response.Error(c, fiber.StatusForbidden, "Not your collection")
+		// 404, как и остальные хендлеры коллекций: не раскрываем чужие ID.
+		return response.Error(c, fiber.StatusNotFound, "Collection not found")
 	}
 
 	collections, items, err := h.colRepo.SubtreeStats(ctx, id)

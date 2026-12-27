@@ -193,6 +193,14 @@ func AutoMigrate(db *gorm.DB) error {
 	); err != nil {
 		return err
 	}
+	return FinalizeSchema(db)
+}
+
+// FinalizeSchema создаёт объекты и данные, которые не выражаются моделями
+// GORM: частичные индексы каталога, системные теги и триггеры инвариантов.
+// В production вызывается ПОСЛЕ goose-миграций; AutoMigrate использует его
+// же в тестах/утилитах, где схема строится из моделей.
+func FinalizeSchema(db *gorm.DB) error {
 	if err := createCatalogIndexes(db); err != nil {
 		return err
 	}

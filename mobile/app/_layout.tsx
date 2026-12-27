@@ -1,4 +1,8 @@
-import { createQueryClient } from "@flux/shared";
+import {
+	ACCESS_TOKEN_KEY,
+	createQueryClient,
+	REFRESH_TOKEN_KEY,
+} from "@flux/shared";
 import type { QueryClient } from "@tanstack/react-query";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack, usePathname, useRouter } from "expo-router";
@@ -16,6 +20,7 @@ import { DownloadProvider } from "../src/downloads/DownloadProvider";
 import { setLanguage } from "../src/i18n";
 import { loadLanguage } from "../src/i18n/languageStorage";
 import { AudioProvider } from "../src/player/AudioProvider";
+import { secureStore } from "../src/storage/secureStore";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeProvider";
 import { isTV } from "../src/tv/profile";
 
@@ -42,7 +47,15 @@ function AppShell({
 	const router = useRouter();
 
 	useEffect(() => {
-		setAuthFailureHandler(() => markSessionSignedOut(client));
+		setAuthFailureHandler(async () => {
+			// Подтверждённый 401 после повтора: только теперь удаляем пару
+			// из SecureStore, а не на первом же 401 refresh.
+			await Promise.allSettled([
+				secureStore.del(ACCESS_TOKEN_KEY),
+				secureStore.del(REFRESH_TOKEN_KEY),
+			]);
+			markSessionSignedOut(client);
+		});
 		return () => setAuthFailureHandler(null);
 	}, [client]);
 

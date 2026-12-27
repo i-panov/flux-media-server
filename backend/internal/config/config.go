@@ -2,6 +2,9 @@ package config
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
@@ -230,6 +233,15 @@ func Load(path string) (*Config, error) {
 	if cfg.Server.MaxUploadSize == 0 {
 		cfg.Server.MaxUploadSize = 100 * 1024 * 1024 // 100MB
 	}
+	// Секция scanner необязательна: без неё библиотека раньше не сканировалась
+	// вовсе (enabled=false, interval=0). Для полностью пустой секции ставим
+	// безопасные дефолты; интервал по умолчанию 15 минут, а не 30 секунд:
+	// изменения ловит watcher, полный скан — только страховка.
+	if cfg.Scanner == (ScannerConfig{}) {
+		cfg.Scanner = ScannerConfig{Enabled: true, Interval: 900, WatchEnabled: true}
+	} else if cfg.Scanner.Interval == 0 {
+		cfg.Scanner.Interval = 900
+	}
 	if cfg.Auth.CodeLength == 0 {
 		cfg.Auth.CodeLength = 6
 	}
@@ -249,7 +261,11 @@ func Load(path string) (*Config, error) {
 	// человеческий секрет для HMAC; дефолт (jwt_secret ≥32) не затрагивается.
 	pepperExplicit := cfg.Auth.DevicePepper != "" || os.Getenv("FLUX_DEVICE_PEPPER") != ""
 	if cfg.Auth.DevicePepper == "" {
-		cfg.Auth.DevicePepper = cfg.Auth.JWTSecret
+		// Domain-separated вывод из jwt_secret: device-коды не должны
+		// использовать тот же сырой ключ, что и подпись JWT.
+		mac := hmac.New(sha256.New, []byte(cfg.Auth.JWTSecret))
+		_, _ = mac.Write([]byte("device-auth-pepper|v1"))
+		cfg.Auth.DevicePepper = hex.EncodeToString(mac.Sum(nil))
 	}
 	if cfg.Auth.StreamTokenTTL == 0 {
 		cfg.Auth.StreamTokenTTL = 3600
@@ -362,9 +378,6 @@ func Load(path string) (*Config, error) {
 	}
 	if cfg.Auth.MaxOTPEntries <= 0 {
 		return nil, fmt.Errorf("auth.max_otp_entries must be > 0, got %d", cfg.Auth.MaxOTPEntries)
-	}
-	if cfg.Server.MaxUploadSize <= 0 {
-		return nil, fmt.Errorf("server.max_upload_size must be > 0, got %d", cfg.Server.MaxUploadSize)
 	}
 	if cfg.RateLimiter.Max <= 0 {
 		return nil, fmt.Errorf("rate_limiter.max must be > 0, got %d", cfg.RateLimiter.Max)

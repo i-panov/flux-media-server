@@ -25,6 +25,11 @@ func TestOTPVerifyInvalidatesAfterMaxAttempts(t *testing.T) {
 
 	// Even the correct code must now be rejected.
 	assert.False(t, s.Verify("a@b.c", code), "code must be invalidated after max attempts")
+
+	// Перевыпуск кода разрешён и снимает блокировку перебора.
+	fresh, err := s.Generate("a@b.c")
+	require.NoError(t, err)
+	assert.True(t, s.Verify("a@b.c", fresh), "новый код должен работать после перевыпуска")
 }
 
 func TestOTPVerifySuccessOnFirstTry(t *testing.T) {

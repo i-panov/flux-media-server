@@ -10,7 +10,7 @@ import {
 import { FolderPlus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useAddToCollection, useCollections } from "../../api/collections";
+import { useAddToCollection, useAllCollections } from "../../api/collections";
 import type { MediaType } from "../../core/media";
 import { TVButton, TVModalAutoFocus } from "../tv/tvFocus";
 import { CreateCollectionModal } from "./CreateCollectionModal";
@@ -28,7 +28,7 @@ export function AddToCollectionModal({
 	onClose: () => void;
 }) {
 	const { t } = useTranslation();
-	const collections = useCollections();
+	const collections = useAllCollections();
 	const add = useAddToCollection();
 	const notifyError = useCollectionError();
 	const [createOpened, setCreateOpened] = useState(false);

@@ -3,6 +3,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { clearSessionData } from "./api/session";
+import { clearPersistedQueue } from "./features/player/playerPersistence";
 import { getRouter, router } from "./router";
 import "./i18n";
 import "./styles.css";
@@ -17,6 +18,7 @@ configureApi({
 		// Refresh-сессия мертва: без этого вкладка остаётся «залогиненной»,
 		// а каждый экран показывает ошибки загрузки.
 		clearSessionData();
+		clearPersistedQueue();
 		const current = window.location.pathname + window.location.search;
 		void router.navigate({
 			to: "/login",

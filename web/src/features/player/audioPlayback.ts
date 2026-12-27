@@ -7,6 +7,12 @@ export function playAudio(
 	onError: (message: string) => void,
 ): void {
 	void element.play().catch((error: unknown) => {
+		const name = error instanceof Error ? error.name : "";
+		// Быстрое переключение треков и блокировка autoplay — не сбой
+		// воспроизведения: настоящие ошибки придут через событие error элемента.
+		if (name === "AbortError" || name === "NotAllowedError") {
+			return;
+		}
 		onError(error instanceof Error ? error.message : PLAYBACK_ERROR);
 	});
 }

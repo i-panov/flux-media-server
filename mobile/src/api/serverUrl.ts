@@ -2,6 +2,10 @@ const HTTP_SCHEME = /^https?:\/\//i;
 const ANY_SCHEME = /^([a-z][a-z0-9+.-]*):\/\//i;
 const IPV6_BRACKET = /^\[[^\]]+\]/;
 const PRIVATE_10 = /^10\./;
+const PRIVATE_CGNAT = /^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\./;
+const LINK_LOCAL_4 = /^169\.254\./;
+const IPV6_ULA = /^\[?f[cd][0-9a-f]{2}:/;
+const IPV6_LINK_LOCAL = /^\[?fe[89ab][0-9a-f]:/;
 const PRIVATE_192 = /^192\.168\./;
 const PRIVATE_172 = /^172\.(1[6-9]|2\d|3[0-1])\./;
 
@@ -24,7 +28,11 @@ function defaultScheme(value: string): "http" | "https" {
 		host.endsWith(".local") ||
 		PRIVATE_10.test(host) ||
 		PRIVATE_192.test(host) ||
-		PRIVATE_172.test(host)
+		PRIVATE_172.test(host) ||
+		PRIVATE_CGNAT.test(host) ||
+		LINK_LOCAL_4.test(host) ||
+		IPV6_ULA.test(host) ||
+		IPV6_LINK_LOCAL.test(host)
 	) {
 		return "http";
 	}

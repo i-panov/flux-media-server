@@ -608,7 +608,7 @@ func (q *ExtractService) markCancelled(job *ExtractJob) bool {
 // ffmpegArgs собирает аргументы извлечения (чистая функция —
 // тестируется без бинарника, в отличие от runFFmpeg).
 func ffmpegArgs(src, dst string, target extractTarget) []string {
-	args := []string{"-i", src, "-vn", "-n", "-f", target.format}
+	args := []string{"-protocol_whitelist", "file", "-i", src, "-vn", "-n", "-f", target.format}
 	// Только первая аудиодорожка: без -map copy тащил бы все дорожки
 	// (комментарии, дубляж), а сборка .m4a из AAC+DTS падала бы.
 	args = append(args, "-map", "0:a:0")

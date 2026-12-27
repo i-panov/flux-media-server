@@ -292,6 +292,7 @@ export function TagsSheet(props: TagsSheetProps) {
 		current.data !== undefined &&
 		current.data !== null &&
 		tags.data !== undefined;
+	const failed = current.isError || tags.isError;
 	return (
 		<AppSheet
 			visible
@@ -340,7 +341,14 @@ export function TagsSheet(props: TagsSheetProps) {
 										onPress: () =>
 											removeFromCatalog.mutate(
 												{ mediaID: props.id, context: catalog },
-												{ onSuccess: props.onClose },
+												{
+													onSuccess: props.onClose,
+													onError: () =>
+														Alert.alert(
+															t("common.error"),
+															t("catalog.removeFromCatalogError"),
+														),
+												},
 											),
 									},
 								],
@@ -358,6 +366,20 @@ export function TagsSheet(props: TagsSheetProps) {
 						tags={tags.data ?? []}
 						initial={(current.data ?? []).map((tag) => tag.id)}
 					/>
+				) : failed ? (
+					<View style={{ alignItems: "center", gap: spacing.sm }}>
+						<Text style={{ color: colors.danger }}>{t("tags.loadError")}</Text>
+						<Pressable
+							accessibilityRole="button"
+							onPress={() => {
+								void current.refetch();
+								void tags.refetch();
+							}}
+							style={{ padding: spacing.sm }}
+						>
+							<Text style={{ color: colors.accent }}>{t("common.retry")}</Text>
+						</Pressable>
+					</View>
 				) : (
 					<ActivityIndicator color={colors.accent} />
 				)}

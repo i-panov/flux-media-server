@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	ActivityIndicator,
 	Alert,
+	Modal,
 	Pressable,
 	StyleSheet,
 	Text,
@@ -158,6 +159,8 @@ export function VideoPlayer({
 	const [hasStarted, setHasStarted] = useState(false);
 	const [recoveredFromError, setRecoveredFromError] = useState(false);
 	const [pipSupported] = useState(isPictureInPictureSupported);
+	const [fullscreen, setFullscreen] = useState(false);
+	const [subtitleTrackIndex, setSubtitleTrackIndex] = useState(-1);
 
 	const player = useVideoPlayer(null, (instance) => {
 		instance.timeUpdateEventInterval = TIME_UPDATE_INTERVAL_SECONDS;
@@ -288,10 +291,11 @@ export function VideoPlayer({
 		setRate(next);
 	};
 
-	const enterFullscreen = () => {
-		viewRef.current?.enterFullscreen().catch(() => {
-			Alert.alert(t("video.player.fullscreenError"));
-		});
+	const toggleFullscreen = () => {
+		// Собственный полноэкранный оверлей: системный fullscreen expo-video
+		// переносит видео в отдельную activity/AVPlayerViewController без
+		// React-иерархии, из-за чего пропадают наши субтитры и контролы.
+		setFullscreen((value) => !value);
 	};
 
 	const startPictureInPicture = () => {
@@ -308,40 +312,57 @@ export function VideoPlayer({
 		pause: () => player.pause(),
 		toggle: togglePlayback,
 	});
-	return (
+	const renderStage = (isFullscreen: boolean) => (
 		<View
-			testID="video-player"
-			style={[
-				styles.container,
-				// Плеерная подложка всегда тёмная: на ней белые подписи и иконки
-				// onOverlay, поэтому полупрозрачный overlay на светлой теме не
-				// годится (давал серый фон и контраст около 1:1).
-				{ backgroundColor: colors.playerChrome, borderRadius: radii.md },
-			]}
+			style={
+				isFullscreen ? styles.fullscreenStage : [styles.stage, { aspectRatio }]
+			}
 		>
-			<View style={[styles.stage, { aspectRatio }]}>
-				<VideoView
-					ref={viewRef}
+			<VideoView
+				ref={viewRef}
+				player={player}
+				style={StyleSheet.absoluteFill}
+				nativeControls={false}
+				contentFit="contain"
+				allowsPictureInPicture={pipSupported}
+				fullscreenOptions={{ enable: false, orientation: "landscape" }}
+				accessibilityLabel={title ?? media.title}
+				onFirstFrameRender={() => setFirstFrame(true)}
+			/>
+			{!firstFrame && !failed && (
+				<VideoPoster media={media} coverVersion={coverVersion} />
+			)}
+			{!hasStarted && !failed && (
+				<PlayOverlay sourceReady={sourceReady} onPlay={startPlayback} />
+			)}
+			{!failed && (
+				<SubtitleOverlay
+					mediaId={media.id}
 					player={player}
-					style={StyleSheet.absoluteFill}
-					nativeControls={false}
-					contentFit="contain"
-					allowsPictureInPicture={pipSupported}
-					fullscreenOptions={{ enable: true, orientation: "landscape" }}
-					accessibilityLabel={title ?? media.title}
-					onFirstFrameRender={() => setFirstFrame(true)}
+					trackIndex={subtitleTrackIndex}
+					onTrackIndexChange={setSubtitleTrackIndex}
 				/>
-				{!firstFrame && !failed && (
-					<VideoPoster media={media} coverVersion={coverVersion} />
-				)}
-				{!hasStarted && !failed && (
-					<PlayOverlay sourceReady={sourceReady} onPlay={startPlayback} />
-				)}
-				{!failed && <SubtitleOverlay mediaId={media.id} player={player} />}
-				{failed && <ErrorOverlay onRetry={retry} />}
-				{/* Маленький неинтерактивный probe для Maestro: состояние playback. */}
+			)}
+			{failed && <ErrorOverlay onRetry={retry} />}
+			<Text
+				testID={
+					isFullscreen ? "video-player-state-fullscreen" : "video-player-state"
+				}
+				accessible={false}
+				pointerEvents="none"
+				style={[
+					styles.stateProbe,
+					{
+						backgroundColor: colors.playerChrome,
+						color: colors.playerChrome,
+					},
+				]}
+			>
+				{isPlaying ? "playing" : "paused"}
+			</Text>
+			{resumed && (
 				<Text
-					testID="video-player-state"
+					testID="video-player-resumed"
 					accessible={false}
 					pointerEvents="none"
 					style={[
@@ -352,49 +373,94 @@ export function VideoPlayer({
 						},
 					]}
 				>
-					{isPlaying ? "playing" : "paused"}
+					resumed
 				</Text>
-				{/* Маркер для Maestro: resume применён (время читать неудобно). */}
-				{resumed && (
-					<Text
-						testID="video-player-resumed"
-						accessible={false}
-						pointerEvents="none"
+			)}
+		</View>
+	);
+
+	const renderControls = (isFullscreen: boolean) =>
+		!failed && (
+			<PlayerControls
+				position={position}
+				duration={duration}
+				isPlaying={isPlaying}
+				rate={rate}
+				pipSupported={pipSupported}
+				fullscreen={isFullscreen}
+				onSeekTo={seekTo}
+				onTogglePlayback={togglePlayback}
+				onReset={resetPlayback}
+				onCycleRate={cycleRate}
+				onFullscreen={toggleFullscreen}
+				onPictureInPicture={startPictureInPicture}
+			/>
+		);
+
+	return (
+		<>
+			<View
+				testID="video-player"
+				style={[
+					styles.container,
+					{ backgroundColor: colors.playerChrome, borderRadius: radii.md },
+				]}
+			>
+				{!fullscreen && renderStage(false)}
+				{!fullscreen && renderControls(false)}
+				{isPlaying && <AwakeWhilePlaying />}
+			</View>
+			<Modal
+				visible={fullscreen}
+				animationType="fade"
+				supportedOrientations={["landscape", "portrait"]}
+				onRequestClose={() => setFullscreen(false)}
+				statusBarTranslucent
+			>
+				<View
+					testID="video-player-fullscreen"
+					style={[
+						styles.fullscreenRoot,
+						{ backgroundColor: colors.playerChrome },
+					]}
+				>
+					{renderStage(true)}
+					<View style={styles.fullscreenControls}>{renderControls(true)}</View>
+					<Pressable
+						accessibilityRole="button"
+						accessibilityLabel={t("common.close")}
+						testID="video-player-fullscreen-close"
+						onPress={() => setFullscreen(false)}
+						hitSlop={8}
 						style={[
-							styles.stateProbe,
-							{
-								backgroundColor: colors.playerChrome,
-								color: colors.playerChrome,
-							},
+							styles.fullscreenClose,
+							{ backgroundColor: colors.overlay },
 						]}
 					>
-						resumed
-					</Text>
-				)}
-			</View>
-			{!failed && (
-				<PlayerControls
-					position={position}
-					duration={duration}
-					isPlaying={isPlaying}
-					rate={rate}
-					pipSupported={pipSupported}
-					onSeekTo={seekTo}
-					onTogglePlayback={togglePlayback}
-					onReset={resetPlayback}
-					onCycleRate={cycleRate}
-					onFullscreen={enterFullscreen}
-					onPictureInPicture={startPictureInPicture}
-				/>
-			)}
-			{isPlaying && <AwakeWhilePlaying />}
-		</View>
+						<Ionicons name="close" size={22} color={colors.onOverlay} />
+					</Pressable>
+				</View>
+			</Modal>
+		</>
 	);
 }
 
 const styles = StyleSheet.create({
 	container: { width: "100%", overflow: "hidden" },
 	stage: { width: "100%" },
+	fullscreenRoot: { flex: 1 },
+	fullscreenStage: { flex: 1, width: "100%" },
+	fullscreenControls: { paddingBottom: 12 },
+	fullscreenClose: {
+		position: "absolute",
+		top: 16,
+		right: 16,
+		width: 44,
+		height: 44,
+		alignItems: "center",
+		justifyContent: "center",
+		borderRadius: 22,
+	},
 	overlay: {
 		position: "absolute",
 		top: 0,

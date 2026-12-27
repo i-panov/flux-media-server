@@ -19,6 +19,12 @@ func RequireAdmin(userRepo repository.UserRepository) fiber.Handler {
 		if !ok {
 			return response.Error(c, fiber.StatusUnauthorized, "Unauthorized")
 		}
+		if isAdmin, cached := GetIsAdmin(c); cached {
+			if !isAdmin {
+				return response.Error(c, fiber.StatusForbidden, "Admin access required")
+			}
+			return c.Next()
+		}
 
 		user, err := userRepo.FindByID(c.UserContext(), userID)
 		if err != nil {

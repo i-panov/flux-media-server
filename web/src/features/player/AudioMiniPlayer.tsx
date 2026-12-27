@@ -134,11 +134,11 @@ export function AudioMiniPlayer() {
 						</TVActionIcon>
 					</Tooltip>
 				</Group>
-				<Tooltip label={t("player.close")} withArrow>
+				<Tooltip label={t("player.clearQueue")} withArrow>
 					<TVActionIcon
 						focusKey="audio-mini-close"
 						variant="subtle"
-						aria-label={t("player.close")}
+						aria-label={t("player.clearQueue")}
 						onClick={player.clear}
 					>
 						<X size={18} />

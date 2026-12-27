@@ -23,6 +23,78 @@ cd backend && docker compose up -d       # прод-путь, host :${HOST_PORT:
 
 ## 2. Состояние на 2026-12-24
 
+## 2.1. Ревью 2026-12-26 — исправления (2026-12-27)
+
+Закрыты P1 и все 12 P2 из `docs/review-2026-12-26.md`, плюс часть P3.
+Версии: backend **1.0.50**, shared **0.3.1**, web **0.1.61**, mobile
+**0.1.64** (versionCode 82).
+
+- **P1 аудиоклипы:** публикуются в `media.audio_path` через
+  `publishLoaderFile`, отмена отменяет дочернее задание, ошибки без путей,
+  `safeClipFilename` чистит управляющие символы; `OriginalDelete` не удаляет
+  файл с живой/trashed записью Media.
+- **Миграции:** перед goose-миграциями автоматический бэкап файловой SQLite
+  (`VACUUM INTO`, 3 последних); production больше не запускает GORM
+  `AutoMigrate` — схема на goose (v18: `media.file_mtime`,
+  `refresh_tokens.rotated_to`), `FinalizeSchema` оставляет индексы/сиды/
+  триггеры. Существующие БД теперь получают миграции новее v17.
+- **Скан:** быстрый пропуск неизменившегося файла по size+mtime; интервал по
+  умолчанию 900 с (пример конфига тоже), дефолты пустой секции `scanner`;
+  новый каталог с готовыми файлами индексируется `ScanPath` из watcher;
+  ffprobe под `fileMu` с таймаутом; резерв publishing-пути при upload.
+- **Раздача:** общий `sendFilePath` с `EscapedPath` для субтитров, превью,
+  обложек, SPA, оригинала и обложки артиста; `/API/...` -> JSON 404;
+  Content-Disposition без управляющих символов.
+- **Auth:** AuthMiddleware проверяет живую сессию по `sid` с TTL 10 с и
+  кэширует `is_admin`; Refresh различает 401 и сбой БД (500), ротация
+  идемпотентна в окне перекрытия (детерминированный refresh из старого
+  токена, без скрытых веток); `device_id` валидируется до OTP; pepper
+  выводится HMAC из jwt_secret; OTP-хранилище вытесняет старую запись,
+  lockout снимается перевыпуском; каскад удаления чистит `device_auths`.
+- **HTTP/ffmpeg:** лимитеры на `/clip`, `/auth/me`, `/auth/devices`;
+  валидация X-Request-ID; IPv6 ключ лимитера /64; WriteTimeout 60 мин;
+  ffmpeg с `-protocol_whitelist file`; `io.ReadFull` в detectImageFormat;
+  атомарная обложка из кадра; курсор backfill размеров; Direct-ошибки не
+  ретраятся; краш после Create распознаётся как свой media_id; panic-recover
+  периодических проходов.
+- **Данные/API:** 500 при сбое чтения lyrics; системные format-теги не
+  удаляются; Stats чужой коллекции -> 404; имена коллекций trim/255;
+  сортировка `COLLATE NOCASE`; `resetEpisodesToMovies` через `Unscoped`;
+  порядок ошибок favorite, tie-breaker progress.
+- **Upload:** потоковый multipart (`StreamRequestBody` + `multipart.NewReader`)
+  пишет сразу во временный файл, проверяет лимит по ходу; `media_type`
+  сверяется с расширением; публикация без перезаписи/резервирование пути.
+- **Frontend P2:** mobile transport не удаляет токены до подтверждённого
+  `onAuthFailure` (mobile чистит SecureStore в обработчике); таймаут refresh
+  -> `RefreshError(0)`; атомарная запись пары; `GET /collections/:id` +
+  `fetchCollection`/`fetchAllCollections`/`fetchAllWorks`/`fetchAllFranchises`
+  для страниц и селекторов за пределами первых 50; общий `pollUploadStatus` в
+  shared с ретраями/бэкоффом (web и mobile не забывают job при обрыве);
+  mobile: собственный полноэкранный Modal с контролами и субтитрами (системный
+  fullscreen отключён); web TV: стрелки на странице аудиоплеера обрабатывает
+  только spatial-корень; web порог «просмотрено» 90% через shared.
+- **P3 (выборочно):** `isPrivateServerUrl` покрывает CGNAT/link-local/ULA;
+  очередь аудио mobile ограничена 500 и пишется с дебаунсом 400 мс; выбор
+  дубликата в очереди по `queueIndex`; подтверждения очистки очереди и
+  удаления скачанного; offline-экран без записи в индексе; гонка квоты и
+  staging share sheet; ошибка TagsSheet с retry; web: QR-поллинг терпит
+  сбои, код активации удаляется из sessionStorage, принудительный разлогин
+  чистит очередь, origin проверяется у download URL, `play()` AbortError не
+  ошибка, мини-плеер «Очистить очередь»; i18n клипа/групп тегов/оригиналов;
+  каталог: убраны устаревшие `thumbnail_url/cover_url` из схемы, WebVTT
+  пробельные строки; инфра: Semgrep ERROR, pinned govulncheck, Dependabot
+  backend compose, `fileURLToPath`, loopback media-loader, phone Maestro
+  пропускает tv-*.
+- **Не сделано / не проверено:** остальные P3 (TV-субтитры и отдельная
+  обработка ошибки дорожки в web, drag-таймлайны на устройстве, 79
+  accessibilityRole в mobile, мёртвые ключи i18n, N+1 OriginalsStatus,
+  потоковые ошибки Get, часть UX-мелочей), проверки на устройстве/эмуляторе
+  (fullscreen/subtitles/touch/reduced-motion), Maestro, APK 0.1.64 не
+  пересобирался. Гейты: backend/internal, shared 196, web 260, mobile 408,
+  typecheck/lint/knip.
+
+
+
 - Ветка `master`; изменения этого цикла (каркас очередей, goose-миграции,
   пикеры mobile) закоммичены и запушены.
 - Версии: backend **1.0.49**, web **0.1.60**, mobile **0.1.63**

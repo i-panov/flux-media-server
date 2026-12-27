@@ -1,4 +1,4 @@
-import type { Media } from "@flux/shared";
+import { type Media, pollUploadStatus } from "@flux/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -54,12 +54,6 @@ interface PipelineContext {
 	readonly onDone: (title: string, media: Media | null) => void;
 }
 
-function sleep(ms: number): Promise<void> {
-	return new Promise((resolve) => {
-		setTimeout(resolve, ms);
-	});
-}
-
 function errorMessage(error: unknown): string {
 	switch (classifyUploadError(error)) {
 		case "timeout":
@@ -82,53 +76,73 @@ async function pollUploadJob(
 	ctx: PipelineContext,
 	job: UploadJobRef | null,
 ): Promise<void> {
-	while (job !== null) {
-		if (!ctx.isCurrent()) {
-			return;
-		}
-		const status = await fetchUploadJob(job);
-		if (!ctx.isCurrent()) {
-			return;
-		}
-		if (status.status === "done") {
-			const title = status.media?.title ?? ctx.source.name;
-			ctx.patch({
-				status: "done",
-				progress: 100,
-				mediaTitle: title,
-				error: "",
-				duplicate: null,
-				job: null,
-			});
-			ctx.invalidate();
-			ctx.onDone(title, status.media ?? null);
-			return;
-		}
-		if (status.status === "duplicate") {
+	if (job === null) {
+		return;
+	}
+	const result = await pollUploadStatus(() => fetchUploadJob(job), {
+		intervalMs: UPLOAD_POLL_INTERVAL_MS,
+		shouldStop: () => !ctx.isCurrent(),
+		isTerminal: (status) =>
+			status.status === "done" ||
+			status.status === "duplicate" ||
+			status.status === "error" ||
+			status.status === "cancelled",
+	});
+	if (result.kind !== "value") {
+		if (result.kind === "exhausted") {
+			// Серверное задание живо: оставляем job, чтобы «Повторить»
+			// продолжил опрос, а не загружал файл заново.
 			ctx.patch({
 				status: "error",
 				progress: null,
-				error: status.error ?? "",
-				duplicate: status.duplicate,
-				job: null,
+				error: t("upload.connectionLost"),
+				job,
 			});
-			return;
 		}
-		if (status.status === "error" || status.status === "cancelled") {
-			ctx.patch({
-				status: status.status,
-				progress: null,
-				error: status.error ?? "",
-				job: null,
-			});
-			return;
-		}
-		ctx.patch({ status: "processing", progress: status.progress });
-		await sleep(UPLOAD_POLL_INTERVAL_MS);
+		return;
 	}
+	const status = result.value;
+	if (status.status === "done") {
+		const title = status.media?.title ?? ctx.source.name;
+		ctx.patch({
+			status: "done",
+			progress: 100,
+			mediaTitle: title,
+			error: "",
+			duplicate: null,
+			job: null,
+		});
+		ctx.invalidate();
+		ctx.onDone(title, status.media ?? null);
+		return;
+	}
+	if (status.status === "duplicate") {
+		ctx.patch({
+			status: "error",
+			progress: null,
+			error: status.error ?? "",
+			duplicate: status.duplicate,
+			job: null,
+		});
+		return;
+	}
+	ctx.patch({
+		status: status.status === "cancelled" ? "cancelled" : "error",
+		progress: null,
+		error: status.error ?? "",
+		job: null,
+	});
 }
 
-async function runUploadPipeline(ctx: PipelineContext): Promise<void> {
+async function runUploadPipeline(
+	ctx: PipelineContext,
+	resumeJob: UploadJobRef | null = null,
+): Promise<void> {
+	if (resumeJob !== null) {
+		ctx.patch({ status: "processing", job: resumeJob });
+		await pollUploadJob(ctx, resumeJob);
+		return;
+	}
 	const release = await ctx.semaphore.acquire();
 	let job: UploadJobRef | null = null;
 	try {
@@ -261,35 +275,41 @@ export function useUploadQueue(options?: {
 			if (item === undefined || semaphore === null) {
 				return;
 			}
+			// После исчерпания ретраев опроса job сохранён: «Повторить»
+			// продолжает ожидание того же задания, не переливая файл.
+			const resumeJob = force ? null : item.job;
 			active.current.add(key);
 			const token = bumpToken(key);
 			patchItem(key, {
-				status: "queued",
+				status: resumeJob === null ? "queued" : "processing",
 				progress: null,
 				error: "",
 				duplicate: null,
-				job: null,
+				job: resumeJob,
 				mediaTitle: "",
 			});
 			try {
-				await runUploadPipeline({
-					force,
-					source: item.source,
-					semaphore,
-					isCurrent: () => isCurrent(key, token),
-					patch: (patch) => {
-						if (isCurrent(key, token)) {
-							patchItem(key, patch);
-						}
+				await runUploadPipeline(
+					{
+						force,
+						source: item.source,
+						semaphore,
+						isCurrent: () => isCurrent(key, token),
+						patch: (patch) => {
+							if (isCurrent(key, token)) {
+								patchItem(key, patch);
+							}
+						},
+						registerAbort: (abort) => aborts.current.set(key, abort),
+						clearAbort: () => aborts.current.delete(key),
+						invalidate: invalidateAfterUpload,
+						onDone: (title, media) => {
+							setCompleted({ key, title, media });
+							onCompletedRef.current?.(media);
+						},
 					},
-					registerAbort: (abort) => aborts.current.set(key, abort),
-					clearAbort: () => aborts.current.delete(key),
-					invalidate: invalidateAfterUpload,
-					onDone: (title, media) => {
-						setCompleted({ key, title, media });
-						onCompletedRef.current?.(media);
-					},
-				});
+					resumeJob,
+				);
 			} catch (error) {
 				if (!isCurrent(key, token)) {
 					return;

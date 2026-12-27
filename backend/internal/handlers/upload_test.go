@@ -73,7 +73,9 @@ func setupUploadTest(t *testing.T, workers, queueLimit int) (*fiber.App, reposit
 	handler := handlers.NewUploadHandler(mediaRepo, queue, stub, mediaCfg, storageCfg, cfg)
 
 	app := fiber.New(fiber.Config{
-		BodyLimit: 5 * 1024 * 1024,
+		BodyLimit:                    5 * 1024 * 1024,
+		StreamRequestBody:            true,
+		DisablePreParseMultipartForm: true,
 	})
 	app.Post("/api/media/upload", handler.Upload)
 	app.Get("/api/media/uploads/:id", handler.UploadStatus)
@@ -397,15 +399,21 @@ func TestUploadFileTooLarge(t *testing.T) {
 	app, _, libraryPath, _, _, cleanup := setupUploadTest(t, 2, 50)
 	defer cleanup()
 
-	fileContent := make([]byte, 7*1024*1024)
+	// Файл больше MaxFileSize (10 МБ): хендлер обязан отдать 413 и не
+	// оставить файл в библиотеке даже при потоковом разборе.
+	fileContent := make([]byte, 11*1024*1024)
 	body, contentType := createMultipartForm(t, "large.mp4", fileContent, string(models.MediaTypeVideo))
 
 	req := httptest.NewRequest("POST", "/api/media/upload", body)
 	req.Header.Set("Content-Type", contentType)
 
-	_, err := app.Test(req, 10000)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "body size exceeds the given limit")
+	resp, err := app.Test(req, 10000)
+	if err != nil {
+		assert.Contains(t, err.Error(), "body size exceeds the given limit")
+	} else {
+		assert.Equal(t, fiber.StatusRequestEntityTooLarge, resp.StatusCode)
+		resp.Body.Close()
+	}
 	assert.Equal(t, 0, countFilesInDir(t, filepath.Join(libraryPath, "video")))
 }
 
@@ -533,9 +541,13 @@ func TestUploadMediaTypeFromForm(t *testing.T) {
 	app, mediaRepo, _, _, _, cleanup := setupUploadTest(t, 2, 50)
 	defer cleanup()
 
-	// media_type=audio задан явно: в Type записи сохраняется именно он,
-	// а не определение по расширению (.mp4 → video).
-	resp := uploadFile(t, app, "song.mp4", []byte("audio content"), string(models.MediaTypeAudio))
+	// Тип из формы обязан совпадать с расширением: .mp4 с media_type=audio
+	// отклоняется, а не попадает в каталог аудио с чужим типом.
+	mismatch := uploadFile(t, app, "song.mp4", []byte("audio content"), string(models.MediaTypeAudio))
+	assert.Equal(t, fiber.StatusBadRequest, mismatch.StatusCode)
+	mismatch.Body.Close()
+
+	resp := uploadFile(t, app, "song.mp3", []byte("audio content"), string(models.MediaTypeAudio))
 	require.Equal(t, fiber.StatusAccepted, resp.StatusCode)
 	jobID := jobIDFromResponse(t, resp)
 	out, _ := waitForUploadJob(t, app, jobID)

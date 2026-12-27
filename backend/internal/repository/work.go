@@ -70,7 +70,7 @@ func (r *WorkStore) List(ctx context.Context, kind models.WorkKind, limit, offse
 		return nil, 0, ErrInvalidWorkKind
 	}
 	works, total, err := page[models.Work](func() *gorm.DB {
-		q := r.db.WithContext(ctx).Order("title ASC, id ASC")
+		q := r.db.WithContext(ctx).Order("title COLLATE NOCASE ASC, id ASC")
 		if kind != "" {
 			q = q.Where("kind = ?", kind)
 		}
@@ -683,7 +683,7 @@ func resetEpisodesToMovies(tx *gorm.DB, mediaIDs []uint) error {
 		if count > 0 {
 			continue
 		}
-		if err := tx.Model(&models.Media{}).
+		if err := tx.Unscoped().Model(&models.Media{}).
 			Where("id = ? AND type = ? AND video_kind = ?", mediaID, models.MediaTypeVideo, models.VideoKindEpisode).
 			Update("video_kind", models.VideoKindMovie).Error; err != nil {
 			return err

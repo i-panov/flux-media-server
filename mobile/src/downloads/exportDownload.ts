@@ -9,16 +9,6 @@ import {
 	exportStagingPath,
 } from "./exportStore";
 
-// Удаление staging-каталога не должно затирать результат экспорта: ошибку
-// очистки игнорируем, ОС всё равно чистит cacheDirectory.
-async function removeExportStaging(directory: string): Promise<void> {
-	try {
-		await FileSystem.deleteAsync(directory, { idempotent: true });
-	} catch {
-		// Staging останется в кеше — это не влияет на исходный файл.
-	}
-}
-
 // Открывает системный share sheet для скачанного файла: на iOS там есть
 // «Сохранить в Files», на Android — приложения, умеющие принять файл
 // (Files, Drive, мессенджеры). Оригинал после экспорта остаётся в кеше,
@@ -66,7 +56,8 @@ export async function exportDownload(
 		return null;
 	} catch {
 		return "error";
-	} finally {
-		await removeExportStaging(stagingDirectory);
 	}
+	// staging не удаляем сразу после share sheet: Android отдаёт получателю
+	// content:// на этот файл, и фоновая служба может читать его позже.
+	// Каталог чистится перед следующим экспортом/на старте.
 }

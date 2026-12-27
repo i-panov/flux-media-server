@@ -26,7 +26,7 @@ func NewArtistRepository(db *gorm.DB) *ArtistStore {
 // FindAll — страница артистов (по name, id) и их общее число.
 func (r *ArtistStore) FindAll(ctx context.Context, limit, offset int) ([]models.Artist, int64, error) {
 	return page[models.Artist](func() *gorm.DB {
-		return r.db.WithContext(ctx).Order("name ASC, id ASC")
+		return r.db.WithContext(ctx).Order("name COLLATE NOCASE ASC, id ASC")
 	}, limit, offset)
 }
 

@@ -21,8 +21,6 @@ export const catalogMediaSchema = z.object({
 	id: z.number(),
 	title: z.string().default(""),
 	duration: z.number().default(0),
-	thumbnail_url: z.string().default(""),
-	cover_url: z.string().default(""),
 });
 export type CatalogMedia = z.infer<typeof catalogMediaSchema>;
 
@@ -132,6 +130,21 @@ export async function fetchWorks(
 	return (await fetchWorksPage(kind, tagIDs)).items;
 }
 
+// Все страницы произведений (селекторы/списки каталога без UI-пагинации).
+export async function fetchAllWorks(
+	kind?: WorkKind,
+	tagIDs: number[] = [],
+): Promise<CatalogWork[]> {
+	const all: CatalogWork[] = [];
+	for (;;) {
+		const page = await fetchWorksPage(kind, tagIDs, 200, all.length);
+		all.push(...page.items);
+		if (page.items.length === 0 || all.length >= page.total) {
+			return all;
+		}
+	}
+}
+
 export async function fetchWork(id: number): Promise<CatalogWork> {
 	return catalogWorkSchema.parse(await apiFetch<unknown>(`/works/${id}`));
 }
@@ -156,6 +169,19 @@ export async function fetchFranchises(
 	tagIDs: number[] = [],
 ): Promise<CatalogFranchise[]> {
 	return (await fetchFranchisesPage(tagIDs)).items;
+}
+
+export async function fetchAllFranchises(
+	tagIDs: number[] = [],
+): Promise<CatalogFranchise[]> {
+	const all: CatalogFranchise[] = [];
+	for (;;) {
+		const page = await fetchFranchisesPage(tagIDs, 200, all.length);
+		all.push(...page.items);
+		if (page.items.length === 0 || all.length >= page.total) {
+			return all;
+		}
+	}
 }
 
 export async function fetchFranchise(id: number): Promise<CatalogFranchise> {

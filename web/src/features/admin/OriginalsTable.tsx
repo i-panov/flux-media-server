@@ -180,7 +180,9 @@ export function OriginalsTable({ items }: { items: OriginalItem[] }) {
 				centered
 			>
 				<Stack gap="md">
-					<Text size="sm">{t("admin.originals.deleteConfirm")}</Text>
+					<Text size="sm">
+						{t("admin.originals.deleteConfirm", { name: confirm ?? "" })}
+					</Text>
 					<Group justify="flex-end">
 						<Button variant="default" onClick={() => setConfirm(null)}>
 							{t("collections.cancel")}

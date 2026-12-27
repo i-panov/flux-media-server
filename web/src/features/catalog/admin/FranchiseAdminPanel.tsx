@@ -18,11 +18,11 @@ import { useTranslation } from "react-i18next";
 import {
 	type CatalogFranchise,
 	useAddFranchiseEntry,
+	useAllWorks,
 	useDeleteFranchise,
 	useRemoveFranchiseEntry,
 	useReorderFranchiseEntries,
 	useUpdateFranchise,
-	useWorks,
 } from "../../../api/catalog";
 import { useSession } from "../../../api/session";
 import { TagEditor } from "../../tags/TagEditor";
@@ -41,7 +41,7 @@ export function FranchiseAdminPanel({
 	const navigate = useNavigate();
 	const isAdmin = session.data?.is_admin === true;
 	const canManage = isAdmin && capabilities.canAccessAdmin;
-	const works = useWorks(undefined, canManage);
+	const works = useAllWorks(undefined, canManage);
 	const update = useUpdateFranchise();
 	const remove = useDeleteFranchise();
 	const addEntry = useAddFranchiseEntry();

@@ -16,6 +16,9 @@ import (
 // (уникальный индекс (collection_id, media_id)).
 var ErrDuplicateItem = errors.New("collection item already exists")
 
+// ErrCollectionNameInvalid — пустое или слишком длинное имя коллекции.
+var ErrCollectionNameInvalid = errors.New("invalid collection name")
+
 // ErrNotMember — элемента нет в исходной коллекции (переносить нечего).
 var ErrNotMember = errors.New("media is not a member of the source collection")
 
@@ -227,7 +230,11 @@ func (r *CollectionStore) Patch(ctx context.Context, id uint, p CollectionPatch)
 			col.Type = *p.Type
 		}
 		if p.Name != nil {
-			col.Name = *p.Name
+			name := strings.TrimSpace(*p.Name)
+			if name == "" || len([]rune(name)) > 255 {
+				return ErrCollectionNameInvalid
+			}
+			col.Name = name
 		}
 		if err := tx.Model(&col).Select("name", "type").Updates(&col).Error; err != nil {
 			return err

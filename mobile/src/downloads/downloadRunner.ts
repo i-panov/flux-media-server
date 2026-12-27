@@ -421,17 +421,20 @@ async function commitDownload(
 			...(playingId === null ? [] : [playingId]),
 		]),
 	});
+	if (!run.isCurrent(media.id, token)) {
+		return;
+	}
+	// Индекс обновляем синхронно до удаления файлов: иначе вторая
+	// параллельная загрузка могла прочитать старый индекс и потерять
+	// одну из записей.
+	run.setEntries(quota.kept);
+	run.persist(quota.kept);
 	for (const evicted of quota.evicted) {
 		const path = pathForEntry(evicted);
 		if (path !== null) {
 			await removeFile(path);
 		}
 	}
-	if (!run.isCurrent(media.id, token)) {
-		return;
-	}
-	run.setEntries(quota.kept);
-	run.persist(quota.kept);
 	run.removeActive(media.id);
 }
 

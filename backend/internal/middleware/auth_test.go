@@ -17,7 +17,7 @@ import (
 	"flux/internal/services"
 )
 
-func setupTestDBAndServices(t *testing.T) (*gorm.DB, repository.UserRepository, services.JWTService) {
+func setupTestDBAndServices(t *testing.T) (*gorm.DB, repository.UserRepository, *services.JWTManager) {
 	t.Helper()
 
 	// Create test database

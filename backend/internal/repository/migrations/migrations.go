@@ -21,4 +21,4 @@ const BaselineVersion int64 = 17
 
 // LatestVersion — номер последней миграции. Тесты сверяют с ним число
 // строк в schema_migrations после прогона на чистой базе.
-const LatestVersion uint = uint(BaselineVersion)
+const LatestVersion uint = 18

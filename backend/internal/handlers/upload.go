@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime"
 	"mime/multipart"
 	"os"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 	"flux/internal/repository"
 	"flux/internal/response"
 	"flux/internal/services"
+	"flux/internal/services/library"
 )
 
 // UploadHandler handles file uploads.
@@ -60,69 +62,60 @@ func NewUploadHandler(
 	}
 }
 
+// uploadSource — результат потокового разбора multipart: файл уже лежит
+// во временном файле на диске, а не в памяти процесса.
+type uploadSource struct {
+	mediaType string
+	force     bool
+	filename  string
+	size      int64
+	tmpPath   string
+}
+
+func (u *uploadSource) cleanup() {
+	if u != nil && u.tmpPath != "" {
+		_ = os.Remove(u.tmpPath)
+	}
+}
+
 // Upload handles multipart file upload. Файл валидируется и сохраняется
 // синхронно; хэш, ffprobe и превью выполняются воркером очереди в фоне.
-// Ответ — 202 с job_id; статус обработки — GET /api/media/uploads/:id.
+// Тело разбирается потоково (multipart.NewReader) и сразу пишется во
+// временный файл — большой фильм не буферизуется целиком в памяти.
 func (h *UploadHandler) Upload(c *fiber.Ctx) error {
-	// Поля читаем только из multipart. FormValue в fasthttp сначала смотрит
-	// query-параметры, поэтому ?media_type=image перекрывал бы форму и мог
-	// протащить неверный тип в каталог картинок.
-	form, err := c.MultipartForm()
-	if err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "File is required")
+	src, status, message := h.parseUpload(c)
+	if status != 0 {
+		return response.Error(c, status, message)
 	}
-	// Тип определяем консистентно: заданный валидный media_type имеет
-	// приоритет (он и каталог выбирает, и в запись Type попадает);
-	// при отсутствии media_type — по расширению файла.
-	rawType := firstFormValue(form.Value, "media_type")
-	mediaType := models.MediaTypeVideo
-	if rawType != "" {
-		mediaType = models.ParseMediaType(rawType)
-		if !mediaType.Valid() {
-			return response.Error(c, fiber.StatusBadRequest, "Invalid media_type")
-		}
-	}
+	defer src.cleanup()
 
-	// force пропускает проверку похожих картинок (pHash), но не точного
-	// дубля по хэшу: подтверждение пользователя относится только к
-	// «похоже, уже есть».
-	force, _ := strconv.ParseBool(firstFormValue(form.Value, "force"))
-
-	// Get uploaded file.
-	fileHeaders := form.File["file"]
-	if len(fileHeaders) == 0 {
-		return response.Error(c, fiber.StatusBadRequest, "File is required")
-	}
-	fileHeader := fileHeaders[0]
-
-	// Check file is not empty.
-	if fileHeader.Size == 0 {
-		return response.Error(c, fiber.StatusBadRequest, "File is empty")
-	}
-
-	// Check file size.
-	if h.config.MaxFileSize > 0 && fileHeader.Size > h.config.MaxFileSize {
-		return response.Error(c, fiber.StatusRequestEntityTooLarge, "File too large")
-	}
-
-	// Sanitize the filename to prevent path traversal attacks.
-	filename, err := services.SanitizeFilename(fileHeader.Filename)
+	filename, err := services.SanitizeFilename(src.filename)
 	if err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid filename")
 	}
-
-	// Check extension.
 	ext := strings.ToLower(filepath.Ext(filename))
 	if !h.isAllowedExtension(ext) {
 		return response.Error(c, fiber.StatusBadRequest, "File type not allowed: "+ext)
 	}
 
-	// Resolve destination path by media_type.
-	if rawType == "" {
-		mediaType = services.DetermineMediaType(filename)
+	mediaType := models.MediaTypeVideo
+	detected := services.DetermineMediaType(filename)
+	if strings.TrimSpace(src.mediaType) == "" {
+		mediaType = detected
+	} else {
+		mediaType = models.ParseMediaType(src.mediaType)
+		if !mediaType.Valid() {
+			return response.Error(c, fiber.StatusBadRequest, "Invalid media_type")
+		}
+		// Тип из формы обязан совпадать с расширением: иначе .mp4
+		// оказывался бы в каталоге картинок с записью Type=image.
+		if mediaType != detected {
+			return response.Error(c, fiber.StatusBadRequest, "media_type does not match file extension")
+		}
 	}
+
 	if mediaType == models.MediaTypeVideo {
-		return h.uploadVideo(c, fileHeader, filename)
+		return h.uploadVideoStaged(c, src, filename)
 	}
 	destPath := h.mediaCfg.VideoPath
 	switch mediaType {
@@ -136,26 +129,16 @@ func (h *UploadHandler) Upload(c *fiber.Ctx) error {
 	if destPath == "" {
 		return response.Error(c, fiber.StatusInternalServerError, "No path configured for media type: "+string(mediaType))
 	}
-
-	// Ensure destination directory exists.
 	if err := os.MkdirAll(destPath, 0750); err != nil {
 		log.Printf("upload: mkdir %s: %v", destPath, err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to create directory")
 	}
 
-	// Save file to destination path.
 	dstPath := filepath.Join(destPath, filename)
 	if !services.IsSubPath(destPath, dstPath) {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid filename")
 	}
-
-	// Check if file already exists.
 	if _, err := os.Stat(dstPath); err == nil {
-		// Файл есть: чей он? Живая строка — честный 409. Trashed-строка —
-		// 409 с намёком на корзину (файл принадлежит ей, восстанавливать
-		// оттуда). Ничья строка — сирота отменённой/упавшей загрузки:
-		// сносим stale-файл и принимаем загрузку, иначе повтор вечно
-		// упирался бы в 409, а файла не было бы видно в приложении.
 		existing, err := h.mediaRepo.FindByPathBasic(c.UserContext(), dstPath)
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			log.Printf("upload: FindByPath %s: %v", dstPath, err)
@@ -167,18 +150,16 @@ func (h *UploadHandler) Upload(c *fiber.Ctx) error {
 			}
 			return response.Error(c, fiber.StatusConflict, "File already exists")
 		}
-		// Ничья строка: файл может принадлежать активному заданию.
-		// Не удаляем и не перезаписываем — ниже O_EXCL сохранит под
-		// следующим свободным именем.
 	}
 
 	// O_EXCL + уникальное имя: параллельные загрузки не перезаписывают
 	// друг друга и не удаляют файл активного задания.
-	savedPath, saveErr := saveUploadExclusive(c, fileHeader, destPath, filename)
+	savedPath, release, saveErr := publishTempExclusive(src.tmpPath, destPath, filename)
 	if saveErr != nil {
 		log.Printf("upload: save file: %v", saveErr)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to save file")
 	}
+	defer release()
 	dstPath = savedPath
 	filename = filepath.Base(dstPath)
 
@@ -186,11 +167,10 @@ func (h *UploadHandler) Upload(c *fiber.Ctx) error {
 		FilePath:  dstPath,
 		Filename:  filename,
 		MediaType: mediaType,
-		Force:     force,
+		Force:     src.force,
 	})
 	if err != nil {
 		log.Printf("upload: enqueue: %v", err)
-		// Убираем осиротевший файл: задание в очередь не попало.
 		if rmErr := os.Remove(dstPath); rmErr != nil {
 			log.Printf("upload: remove orphaned file %s: %v", dstPath, rmErr)
 		}
@@ -203,11 +183,173 @@ func (h *UploadHandler) Upload(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusAccepted).JSON(response.SuccessResponse{Data: fiber.Map{"job_id": jobID, "job_type": "upload"}})
 }
 
-// uploadVideo принимает видео в карантин для нормализации. В отличие от
-// аудио-пути, 409 за то же имя здесь нет: коллизии разруливаются
+// parseUpload разбирает форму потоково (multipart.NewReader по
+// RequestBodyStream) и сохраняет файл во временный файл. Если поток
+// недоступен (например, тестовое приложение без StreamRequestBody),
+// используется обычный MultipartForm — результат тот же.
+func (h *UploadHandler) parseUpload(c *fiber.Ctx) (*uploadSource, int, string) {
+	if err := os.MkdirAll(h.storageCfg.TempDir, 0750); err != nil {
+		log.Printf("upload: mkdir temp %s: %v", h.storageCfg.TempDir, err)
+		return nil, fiber.StatusInternalServerError, "Failed to create temp directory"
+	}
+	contentType := c.Get(fiber.HeaderContentType)
+	mediaTypeHeader, params, ctErr := mime.ParseMediaType(contentType)
+	stream := c.Context().RequestBodyStream()
+	if stream != nil && ctErr == nil && mediaTypeHeader == "multipart/form-data" && params["boundary"] != "" {
+		return h.parseUploadStream(stream, params["boundary"])
+	}
+	return h.parseUploadBuffered(c)
+}
+
+func (h *UploadHandler) parseUploadStream(stream io.Reader, boundary string) (*uploadSource, int, string) {
+	src := &uploadSource{}
+	reader := multipart.NewReader(stream, boundary)
+	maxSize := h.config.MaxFileSize
+	for {
+		part, err := reader.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			src.cleanup()
+			return nil, fiber.StatusBadRequest, "Invalid multipart form"
+		}
+		name := part.FormName()
+		switch name {
+		case "media_type", "force":
+			value, readErr := io.ReadAll(io.LimitReader(part, 1024))
+			_ = part.Close()
+			if readErr != nil {
+				src.cleanup()
+				return nil, fiber.StatusBadRequest, "Invalid multipart form"
+			}
+			if name == "media_type" && src.mediaType == "" {
+				src.mediaType = strings.TrimSpace(string(value))
+			}
+			if name == "force" {
+				src.force, _ = strconv.ParseBool(strings.TrimSpace(string(value)))
+			}
+			continue
+		case "file":
+			// Берём первый файл; последующие вычитываем и игнорируем.
+			if src.tmpPath != "" {
+				_, _ = io.Copy(io.Discard, part)
+				_ = part.Close()
+				continue
+			}
+			filename := part.FileName()
+			tmp, createErr := os.CreateTemp(h.storageCfg.TempDir, ".upload-*")
+			if createErr != nil {
+				_ = part.Close()
+				src.cleanup()
+				log.Printf("upload: temp file: %v", createErr)
+				return nil, fiber.StatusInternalServerError, "Failed to save file"
+			}
+			written, copyErr := copyWithLimit(tmp, part, maxSize)
+			closeErr := tmp.Close()
+			_ = part.Close()
+			if copyErr != nil {
+				_ = os.Remove(tmp.Name())
+				if errors.Is(copyErr, errUploadTooLarge) {
+					return nil, fiber.StatusRequestEntityTooLarge, "File too large"
+				}
+				log.Printf("upload: stream copy: %v", copyErr)
+				return nil, fiber.StatusBadRequest, "Failed to read upload"
+			}
+			if closeErr != nil {
+				_ = os.Remove(tmp.Name())
+				return nil, fiber.StatusInternalServerError, "Failed to save file"
+			}
+			src.tmpPath = tmp.Name()
+			src.filename = filename
+			src.size = written
+			continue
+		default:
+			_, _ = io.Copy(io.Discard, part)
+			_ = part.Close()
+			continue
+		}
+	}
+	if src.tmpPath == "" || src.filename == "" {
+		src.cleanup()
+		return nil, fiber.StatusBadRequest, "File is required"
+	}
+	if src.size == 0 {
+		src.cleanup()
+		return nil, fiber.StatusBadRequest, "File is empty"
+	}
+	return src, 0, ""
+}
+
+func (h *UploadHandler) parseUploadBuffered(c *fiber.Ctx) (*uploadSource, int, string) {
+	form, err := c.MultipartForm()
+	if err != nil {
+		return nil, fiber.StatusBadRequest, "File is required"
+	}
+	files := form.File["file"]
+	if len(files) == 0 {
+		return nil, fiber.StatusBadRequest, "File is required"
+	}
+	fileHeader := files[0]
+	if fileHeader.Size == 0 {
+		return nil, fiber.StatusBadRequest, "File is empty"
+	}
+	if h.config.MaxFileSize > 0 && fileHeader.Size > h.config.MaxFileSize {
+		return nil, fiber.StatusRequestEntityTooLarge, "File too large"
+	}
+	tmp, err := os.CreateTemp(h.storageCfg.TempDir, ".upload-*")
+	if err != nil {
+		return nil, fiber.StatusInternalServerError, "Failed to save file"
+	}
+	srcFile, err := fileHeader.Open()
+	if err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmp.Name())
+		return nil, fiber.StatusBadRequest, "File is required"
+	}
+	written, copyErr := copyWithLimit(tmp, srcFile, h.config.MaxFileSize)
+	_ = srcFile.Close()
+	closeErr := tmp.Close()
+	if copyErr != nil || closeErr != nil {
+		_ = os.Remove(tmp.Name())
+		if errors.Is(copyErr, errUploadTooLarge) {
+			return nil, fiber.StatusRequestEntityTooLarge, "File too large"
+		}
+		return nil, fiber.StatusInternalServerError, "Failed to save file"
+	}
+	force, _ := strconv.ParseBool(firstFormValue(form.Value, "force"))
+	return &uploadSource{
+		mediaType: firstFormValue(form.Value, "media_type"),
+		force:     force,
+		filename:  fileHeader.Filename,
+		size:      written,
+		tmpPath:   tmp.Name(),
+	}, 0, ""
+}
+
+var errUploadTooLarge = errors.New("upload too large")
+
+// copyWithLimit копирует поток в файл, не читая в память больше буфера.
+func copyWithLimit(dst io.Writer, src io.Reader, maxSize int64) (int64, error) {
+	var reader io.Reader = src
+	if maxSize > 0 {
+		reader = io.LimitReader(src, maxSize+1)
+	}
+	n, err := io.Copy(dst, reader)
+	if err != nil {
+		return n, err
+	}
+	if maxSize > 0 && n > maxSize {
+		return n, errUploadTooLarge
+	}
+	return n, nil
+}
+
+// uploadVideoStaged принимает видео в карантин для нормализации. В отличие
+// от аудио-пути, 409 за то же имя здесь нет: коллизии разруливаются
 // уникальным именем, а настоящие дубли — асинхронным хэш-дедупом
 // в воркере (файл уже на диске, синхронно хэшировать гигабайты нельзя).
-func (h *UploadHandler) uploadVideo(c *fiber.Ctx, fileHeader *multipart.FileHeader, filename string) error {
+func (h *UploadHandler) uploadVideoStaged(c *fiber.Ctx, src *uploadSource, filename string) error {
 	if h.storageCfg.OriginalsDir == "" {
 		return response.Error(c, fiber.StatusInternalServerError, "Originals directory is not configured")
 	}
@@ -215,17 +357,14 @@ func (h *UploadHandler) uploadVideo(c *fiber.Ctx, fileHeader *multipart.FileHead
 		log.Printf("upload: mkdir %s: %v", h.storageCfg.OriginalsDir, err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to create directory")
 	}
-
-	// Место в карантине — до сохранения (с авточисткой, если включена).
-	if err := h.transQueue.EnsureSpaceForUpload(fileHeader.Size); err != nil {
+	if err := h.transQueue.EnsureSpaceForUpload(src.size); err != nil {
 		if errors.Is(err, services.ErrInsufficientSpace) {
 			return response.Error(c, fiber.StatusInsufficientStorage, "Not enough disk space for upload")
 		}
 		log.Printf("upload: space check: %v", err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to check disk space")
 	}
-
-	dstPath, err := saveUploadExclusive(c, fileHeader, h.storageCfg.OriginalsDir, filename)
+	dstPath, release, err := publishTempExclusive(src.tmpPath, h.storageCfg.OriginalsDir, filename)
 	if err != nil {
 		if errors.Is(err, services.ErrDestinationExists) {
 			return response.Error(c, fiber.StatusConflict, "Too many files with this name, rename and retry")
@@ -233,6 +372,8 @@ func (h *UploadHandler) uploadVideo(c *fiber.Ctx, fileHeader *multipart.FileHead
 		log.Printf("upload: save file: %v", err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to save file")
 	}
+	defer release()
+	filename = filepath.Base(dstPath)
 
 	taskID, err := h.transQueue.Enqueue(dstPath, filename)
 	if err != nil {
@@ -242,11 +383,60 @@ func (h *UploadHandler) uploadVideo(c *fiber.Ctx, fileHeader *multipart.FileHead
 		}
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to queue file")
 	}
-
-	// Ключ ответа — тот же job_id плюс тип задания: клиент с job_type
-	// опрашивает нужный эндпоинт (/uploads/:id или /transcodes/:id),
-	// а fallback в UploadStatus остаётся для старых клиентов.
 	return c.Status(fiber.StatusAccepted).JSON(response.SuccessResponse{Data: fiber.Map{"job_id": taskID, "job_type": "transcode"}})
+}
+
+// publishTempExclusive атомарно переносит временный файл в каталог под
+// свободным именем без перезаписи: hardlink или O_EXCL-копия. Возвращает
+// путь и функцию снятия резерва сканера (вызывающий держит её до конца
+// обработки запроса).
+func publishTempExclusive(tmpPath, dir, filename string) (string, func(), error) {
+	ext := filepath.Ext(filename)
+	base := strings.TrimSuffix(filename, ext)
+	for i := 0; i < 1000; i++ {
+		candidate := filename
+		if i > 0 {
+			candidate = fmt.Sprintf("%s (%d)%s", base, i+1, ext)
+		}
+		full := filepath.Join(dir, candidate)
+		release := library.ReservePublishingPath(full)
+		if err := linkOrCopyExclusive(tmpPath, full); err != nil {
+			release()
+			if errors.Is(err, os.ErrExist) {
+				continue
+			}
+			return "", nil, err
+		}
+		return full, release, nil
+	}
+	return "", nil, fmt.Errorf("%w: %s", services.ErrDestinationExists, filename)
+}
+
+func linkOrCopyExclusive(tmpPath, dst string) error {
+	if err := os.Link(tmpPath, dst); err == nil {
+		return nil
+	} else if errors.Is(err, os.ErrExist) {
+		return err
+	}
+	src, err := os.Open(tmpPath)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0640)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, src); err != nil {
+		_ = out.Close()
+		_ = os.Remove(dst)
+		return err
+	}
+	if err := out.Close(); err != nil {
+		_ = os.Remove(dst)
+		return err
+	}
+	return nil
 }
 
 // saveUploadExclusive сохраняет загрузку под свободным именем:

@@ -46,6 +46,8 @@ export {
 	collectionStatsSchema,
 	createCollection,
 	deleteCollection,
+	fetchAllCollections,
+	fetchCollection,
 	fetchCollectionItems,
 	fetchCollectionItemsPage,
 	fetchCollectionStats,
@@ -112,6 +114,7 @@ export {
 } from "./api/transport";
 export * from "./api/trash";
 export * from "./api/upload";
+export * from "./api/uploadPoll";
 export * from "./core/audioQueue";
 export * from "./core/downloads";
 export * from "./core/format";

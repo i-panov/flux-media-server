@@ -5,7 +5,7 @@ summary: packages/shared: apiFetch, apiFetchText и ApiError, auth-контра�
 tags: [module, shared, typescript, contracts, transport]
 sources: [src-agents, src-fixes-2026-11-25]
 created: 2026-11-30
-updated: 2026-12-18
+updated: 2026-12-27
 ---
 
 # mod-shared — платформенно-нейтральный пакет
@@ -40,6 +40,14 @@ updated: 2026-12-18
 
 - [[src-agents](pages/src-agents.md)] — состав `src/`, ограничения зависимостей, версионирование, граница «логика vs платформа»
 - [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] — переезд контрактов tags/clip/mediaLoader/import/extract/catalog/admin
+
+## Ревью 2026-12-26 (исправлено 2026-12-27)
+
+Источник: `docs/review-2026-12-26.md`, `docs/STATE.md` §2.1.
+
+- `createTokenTransport` не удаляет токены по 401/400 refresh (чистка только после подтверждённого `onAuthFailure`), пишет пару в защищённом порядке; таймаут refresh -> `RefreshError(0)`.
+- Добавлены `fetchCollection`, `fetchAllCollections`, `fetchAllWorks`, `fetchAllFranchises` и общий `pollUploadStatus`.
+- Устаревшие `thumbnail_url`/`cover_url` убраны из `catalogMediaSchema`; WebVTT считает строки из пробелов разделителем cues.
 
 ## Related Concepts
 

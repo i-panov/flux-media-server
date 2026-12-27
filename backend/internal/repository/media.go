@@ -249,12 +249,18 @@ func (r *MediaStore) FindThumbnailCandidates(ctx context.Context, afterID uint, 
 // чтобы он не уехал в конец очереди навсегда. Порядок по ID: заливка
 // идёт до конца, а не крутится по кругу.
 func (r *MediaStore) FindVideosMissingDimensions(ctx context.Context, limit int) ([]models.Media, error) {
+	return r.FindVideosMissingDimensionsAfter(ctx, 0, limit)
+}
+
+// FindVideosMissingDimensionsAfter — порция видео без размеров с ID > afterID.
+// Курсор по id позволяет пройти дальше порции нечитаемых файлов.
+func (r *MediaStore) FindVideosMissingDimensionsAfter(ctx context.Context, afterID uint, limit int) ([]models.Media, error) {
 	if limit <= 0 {
 		limit = 50
 	}
 	var media []models.Media
 	err := r.db.WithContext(ctx).
-		Where("type = ? AND (width = 0 OR height = 0)", models.MediaTypeVideo).
+		Where("type = ? AND (width = 0 OR height = 0) AND id > ?", models.MediaTypeVideo, afterID).
 		Order("id ASC").
 		Limit(limit).
 		Find(&media).Error

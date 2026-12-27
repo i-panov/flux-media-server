@@ -60,7 +60,8 @@ func (h *WebHandler) serve(c *fiber.Ctx) error {
 	path := c.Path()
 	// Неизвестные API-адреса остаются JSON 404, а не index.html:
 	// иначе API-клиенты получали бы 200 с HTML-телом.
-	if path == "/api" || strings.HasPrefix(path, "/api/") {
+	apiPath := strings.ToLower(path)
+	if apiPath == "/api" || strings.HasPrefix(apiPath, "/api/") {
 		return response.Error(c, fiber.StatusNotFound, "Not found")
 	}
 	// Якорим путь корнем: Clean схлопывает "..".
@@ -69,7 +70,7 @@ func (h *WebHandler) serve(c *fiber.Ctx) error {
 	// Явная проверка границы: путь не должен выходить за пределы h.root.
 	if rel2, err := filepath.Rel(h.root, full); err != nil || rel2 == ".." || strings.HasPrefix(rel2, ".."+string(filepath.Separator)) {
 		c.Set("Cache-Control", webCacheNoStore)
-		return c.SendFile(filepath.Join(h.root, "index.html"))
+		return sendFilePath(c, filepath.Join(h.root, "index.html"))
 	}
 	// Только regular-файлы. os.Stat следует по симлинку: файл по симлинку
 	// внутри web_dist будет отдан как regular-файл. Каталоги и несуществующие
@@ -84,7 +85,7 @@ func (h *WebHandler) serve(c *fiber.Ctx) error {
 	}
 	// Нет файла — адрес SPA: всегда свежий index.html.
 	c.Set("Cache-Control", webCacheNoStore)
-	return c.SendFile(filepath.Join(h.root, "index.html"))
+	return sendFilePath(c, filepath.Join(h.root, "index.html"))
 }
 
 func (h *WebHandler) serveFile(c *fiber.Ctx, rel, full string) error {
@@ -119,9 +120,9 @@ func (h *WebHandler) serveFile(c *fiber.Ctx, rel, full string) error {
 		if contentType := mime.TypeByExtension(filepath.Ext(rel)); contentType != "" {
 			c.Set("Content-Type", contentType)
 		}
-		return c.SendFile(encoded)
+		return sendFilePath(c, encoded)
 	}
-	return c.SendFile(full)
+	return sendFilePath(c, full)
 }
 
 // precompressed выбирает готовый .br/.gz, созданный scripts/compress-dist.mjs.

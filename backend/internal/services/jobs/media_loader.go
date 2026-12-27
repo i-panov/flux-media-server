@@ -151,7 +151,7 @@ func NewMediaLoader(cfgURL, token, originals, audioPath string, maxBytes int64, 
 	// Редиректы только внутри хоста loader'а: чужой 302 (в т.ч. с HTTPS
 	// на HTTP-интранет) не должен уводить серверный GET наружу.
 	// Ответ с 3xx importFile трактует как ошибку (проверка StatusCode ниже).
-	download.CheckRedirect = func(req *http.Request, _ []*http.Request) error {
+	withinLoaderHost := func(req *http.Request, _ []*http.Request) error {
 		base, err := url.Parse(baseForRedirects + "/")
 		if err != nil || base.Host == "" {
 			return http.ErrUseLastResponse
@@ -161,13 +161,14 @@ func NewMediaLoader(cfgURL, token, originals, audioPath string, maxBytes int64, 
 		}
 		return nil
 	}
+	download.CheckRedirect = withinLoaderHost
 	m := &MediaLoader{
 		baseURL: strings.TrimRight(cfgURL, "/"),
 		token:   token,
 		// Uvicorn закрывает idle keep-alive соединения, поэтому для поллинга
 		// нужен отдельный transport с DisableKeepAlives.
 		// nosemgrep: flux-inline-http-client
-		client: &http.Client{Timeout: timeout, Transport: pollTransport},
+		client: &http.Client{Timeout: timeout, Transport: pollTransport, CheckRedirect: withinLoaderHost},
 		// Timeout не задаём: тело стримится; ResponseHeaderTimeout ограничивает
 		// ожидание заголовков, общий потолок — downloadTimeout через контекст
 		// в importFile, отмена — по context.
@@ -645,6 +646,9 @@ func (m *MediaLoader) monitorTranscode(ctx context.Context, job *MediaLoaderJob,
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		snap, ok := m.transcode.Get(taskID)
 		if ok {
 			switch snap.Status {
@@ -670,7 +674,9 @@ func (m *MediaLoader) monitorTranscode(ctx context.Context, job *MediaLoaderJob,
 				return err
 			}
 		}
-		time.Sleep(2 * time.Second)
+		if !sleepContext(ctx, 2*time.Second) {
+			return ctx.Err()
+		}
 	}
 	err := errors.New("transcode processing timeout")
 	m.fail(job, err)
@@ -708,7 +714,9 @@ func (m *MediaLoader) monitorUpload(ctx context.Context, job *MediaLoaderJob, up
 				return err
 			}
 		}
-		time.Sleep(2 * time.Second)
+		if !sleepContext(ctx, 2*time.Second) {
+			return ctx.Err()
+		}
 	}
 	err := errors.New("upload processing timeout")
 	m.fail(job, err)
@@ -988,6 +996,9 @@ func (m *MediaLoader) RunCollection(
 			delay := time.Duration(out.RetryAfter) * time.Second
 			if delay <= 0 {
 				delay = 5 * time.Second
+			}
+			if delay > time.Minute {
+				delay = time.Minute
 			}
 			if !sleepContext(ctx, delay) {
 				return ctx.Err()

@@ -3,6 +3,7 @@ package middleware
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -19,8 +20,9 @@ var randomRead = rand.Read
 func RequestID() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		id := c.Get(HeaderRequestID)
-		// Слишком длинный внешний ID не принимаем: он попадёт в лог и ответ.
-		if id == "" || len(id) > 128 {
+		// Слишком длинный или содержащий управляющие/ANSI-символы внешний
+		// ID не принимаем: он попадёт в лог и ответ.
+		if id == "" || len(id) > 128 || !validRequestID(id) {
 			var raw [16]byte
 			if _, err := randomRead(raw[:]); err != nil {
 				id = "unknown"
@@ -32,4 +34,16 @@ func RequestID() fiber.Handler {
 		c.Locals("request_id", id)
 		return c.Next()
 	}
+}
+
+func validRequestID(id string) bool {
+	for i := 0; i < len(id); i++ {
+		ch := id[i]
+		if (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+			(ch >= '0' && ch <= '9') || ch == '-' || ch == '_' || ch == '.' {
+			continue
+		}
+		return false
+	}
+	return strings.TrimSpace(id) != ""
 }

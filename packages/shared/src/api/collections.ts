@@ -63,6 +63,24 @@ export async function fetchCollections(): Promise<Collection[]> {
 	return (await fetchCollectionsPage()).items;
 }
 
+export async function fetchCollection(id: number): Promise<Collection> {
+	const body = await apiFetch<unknown>(`/collections/${id}`);
+	return collectionSchema.parse(body);
+}
+
+// Все страницы коллекций: нужны иерархии (дети/крошки) и пикерам, где
+// объект может находиться за пределами первых 50.
+export async function fetchAllCollections(): Promise<Collection[]> {
+	const all: Collection[] = [];
+	for (;;) {
+		const page = await fetchCollectionsPage(200, all.length);
+		all.push(...page.items);
+		if (page.items.length === 0 || all.length >= page.total) {
+			return all;
+		}
+	}
+}
+
 export async function fetchCollectionItemsPage(
 	collectionId: number,
 	limit?: number,

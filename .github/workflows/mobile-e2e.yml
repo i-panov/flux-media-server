@@ -270,6 +270,7 @@ jobs:
             SEED_COLLECTION_ID="$(python3 scripts/seed-e2e-collection.py)"
             echo "SEED_COLLECTION_ID=$SEED_COLLECTION_ID"
             for flow in .maestro/*.yaml; do
+              case "$flow" in .maestro/tv-*) continue ;; esac
               maestro test \
                 -e SERVER_URL=http://10.0.2.2:8080/api \
                 -e SEED_COLLECTION_ID="$SEED_COLLECTION_ID" \
@@ -580,6 +581,7 @@ jobs:
           SEED_COLLECTION_ID="$(python3 scripts/seed-e2e-collection.py)"
           echo "SEED_COLLECTION_ID=$SEED_COLLECTION_ID"
           for flow in .maestro/*.yaml; do
+            case "$flow" in .maestro/tv-*) continue ;; esac
             maestro test -p ios \
               -e SERVER_URL=http://localhost:8080/api \
               -e SEED_COLLECTION_ID="$SEED_COLLECTION_ID" \

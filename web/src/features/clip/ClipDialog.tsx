@@ -183,7 +183,7 @@ export function ClipDialog({
 					label={t("clip.name")}
 					value={title}
 					onChange={(event) => setTitle(event.currentTarget.value)}
-					placeholder={`${media.title} — фрагмент`}
+					placeholder={t("clip.namePlaceholder", { title: media.title })}
 				/>
 				{error !== null && <Alert color="red">{error}</Alert>}
 				{status !== undefined && (

@@ -14,6 +14,8 @@ import {
 	type Collection,
 	createCollection,
 	deleteCollection,
+	fetchAllCollections,
+	fetchCollection,
 	fetchCollectionItemsPage,
 	fetchCollectionStats,
 	fetchCollections,
@@ -38,6 +40,26 @@ function collectionsQueryOptions() {
 
 export function useCollections(enabled = true) {
 	return useQuery({ ...collectionsQueryOptions(), enabled });
+}
+
+export function useAllCollections(enabled = true) {
+	return useQuery({
+		queryKey: ["collections", "all"],
+		queryFn: () => fetchAllCollections(),
+		enabled,
+		retry: false,
+		refetchOnWindowFocus: false,
+	});
+}
+
+export function useCollection(collectionId: number, enabled = true) {
+	return useQuery({
+		queryKey: ["collections", collectionId],
+		queryFn: () => fetchCollection(collectionId),
+		enabled: enabled && collectionId > 0,
+		retry: false,
+		refetchOnWindowFocus: false,
+	});
 }
 
 // Постраничный список коллекций: useInfiniteQuery с getNextPageParam по total.

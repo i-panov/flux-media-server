@@ -26,7 +26,7 @@ func setupClipTestApp(t *testing.T) (*fiber.App, *repository.ClipStore, reposito
 
 	clips := repository.NewClipRepository(db)
 	mediaRepo := repository.NewMediaRepository(db)
-	service := services.NewClipService(clips, mediaRepo, t.TempDir(), nil, nil)
+	service := services.NewClipService(clips, mediaRepo, t.TempDir(), t.TempDir(), nil, nil)
 	t.Cleanup(service.Stop)
 	handler := NewClipHandler(clips, service)
 

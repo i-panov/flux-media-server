@@ -498,7 +498,16 @@ func (s *ScannerService) backfillDuration(ctx context.Context, media *models.Med
 // updateChangedFile обновляет запись изменившегося файла (quick hash
 // не совпал).
 func (s *ScannerService) updateChangedFile(ctx context.Context, path string, info os.FileInfo, existing *models.Media) {
-	// File exists — check if it changed using quick hash
+	// Размер и mtime не менялись — файл не читаем и не хэшируем. Это
+	// главная защита от непрерывного перечитывания библиотеки периодическим
+	// сканом; один раз после миграции (mtime=0) быстрое чтение всё же будет.
+	if existing.QuickHash != "" && existing.FileSize == info.Size() && existing.FileMtime == info.ModTime().UnixNano() {
+		s.backfillImagePHash(ctx, existing)
+		if existing.Duration == 0 && existing.Type != models.MediaTypeImage {
+			s.backfillDuration(ctx, existing)
+		}
+		return
+	}
 	qh, err := QuickHashFile(ctx, path)
 	if err != nil {
 		log.Printf("Error quick-hashing file %s: %v", path, err)
@@ -543,7 +552,12 @@ func (s *ScannerService) updateChangedFile(ctx context.Context, path string, inf
 	// прежним типом: неверный плеер, каталог и фильтры.
 	detectedType := determineMediaTypeByExt(path)
 	if detectedType != models.MediaTypeImage {
-		if probeData, probeErr := ffprobe.ProbeURL(ctx, path); probeErr == nil {
+		// Таймаут обязателен: updateChangedFile выполняется под fileMu,
+		// зависший ffprobe остановил бы весь скан и watcher.
+		probeCtx, probeCancel := context.WithTimeout(ctx, 10*time.Second)
+		probeData, probeErr := ffprobe.ProbeURL(probeCtx, path)
+		probeCancel()
+		if probeErr == nil {
 			detectedType = DetermineMediaTypeFromProbe(probeData)
 		}
 	}
@@ -555,6 +569,7 @@ func (s *ScannerService) updateChangedFile(ctx context.Context, path string, inf
 	title, year := metadata.ParseFilename(filepath.Base(path))
 	existing.Filename = filepath.Base(path)
 	existing.FileSize = info.Size()
+	existing.FileMtime = info.ModTime().UnixNano()
 	existing.FileHash = fullHash
 	existing.QuickHash = qh
 	if existing.Title == "" {
@@ -718,6 +733,7 @@ func (s *ScannerService) createNewMedia(ctx context.Context, path string, info o
 		Type:      detectedType,
 		FilePath:  path,
 		FileSize:  info.Size(),
+		FileMtime: info.ModTime().UnixNano(),
 		FileHash:  hash,
 		QuickHash: qh,
 	}

@@ -16,6 +16,7 @@ import {
 	useAddEpisode,
 	useAddFilm,
 	useAddFranchiseEntry,
+	useAllWorks,
 	useCreateSeason,
 	useDeleteFranchise,
 	useDeleteSeason,
@@ -31,7 +32,6 @@ import {
 	useUpdateFranchise,
 	useUpdateWork,
 	useWork,
-	useWorks,
 } from "../src/api/catalog";
 import { useSession } from "../src/auth/session";
 import { CatalogHeader } from "../src/catalog/CatalogHeader";
@@ -81,8 +81,8 @@ function CatalogAdminContent() {
 		kind === "franchise" ? id : 0,
 		kind === "franchise",
 	);
-	const works = useWorks("series");
-	const films = useWorks("film_series");
+	const works = useAllWorks("series");
+	const films = useAllWorks("film_series");
 	const updateWork = useUpdateWork();
 	const deleteWork = useDeleteWork();
 	const updateFranchise = useUpdateFranchise();

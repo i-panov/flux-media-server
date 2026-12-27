@@ -53,7 +53,10 @@ type Media struct {
 	// detection is done in the scanner via FindByPath/FindByHash.
 	FilePath string `gorm:"index" json:"-"`
 	FileSize int64  `json:"file_size"`
-	FileHash string `gorm:"index" json:"file_hash"`
+	// FileMtime — mtime файла в UnixNano на момент индексации: если размер и
+	// mtime не менялись, периодический скан не перечитывает файл.
+	FileMtime int64  `gorm:"column:file_mtime" json:"-"`
+	FileHash  string `gorm:"index" json:"file_hash"`
 	// PHash — perceptual hash мема (64 бита), считается с превью.
 	// 0 — хэш ещё не посчитан; в JSON не отдаётся.
 	PHash int64 `gorm:"column:phash" json:"-"`

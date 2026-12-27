@@ -12,8 +12,9 @@ import { FolderOpen } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+	useAllCollections,
+	useCollection,
 	useCollectionItemsInfinite,
-	useCollections,
 	useRemoveFromCollection,
 } from "../../api/collections";
 import { EmptyState } from "../../components/EmptyState";
@@ -139,7 +140,8 @@ export function CollectionDetailPage() {
 	const { id } = useParams({ from: "/collections/$id" });
 	const collectionId = Number(id);
 	const valid = Number.isInteger(collectionId) && collectionId > 0;
-	const collections = useCollections();
+	const collectionQuery = useCollection(collectionId, valid);
+	const allCollections = useAllCollections(valid);
 	const items = useCollectionItemsInfinite(collectionId, valid);
 	const remove = useRemoveFromCollection();
 	const notifyError = useCollectionError();
@@ -160,9 +162,8 @@ export function CollectionDetailPage() {
 		"collection-detail-loading",
 	);
 
-	const collection = (collections.data ?? []).find(
-		(item) => item.id === collectionId,
-	);
+	const collection = collectionQuery.data;
+	const collectionsData = allCollections.data ?? [];
 	const type: MediaType | null =
 		collection !== undefined && isMediaType(collection.type)
 			? collection.type
@@ -177,17 +178,17 @@ export function CollectionDetailPage() {
 		);
 	}
 
-	if (collections.isError) {
+	if (collectionQuery.isError) {
 		return (
 			<CollectionFallback
 				title={t("collections.loadError")}
 				backPath={backPath}
-				onRetry={() => void collections.refetch()}
+				onRetry={() => void collectionQuery.refetch()}
 			/>
 		);
 	}
 
-	if (collections.isPending) {
+	if (collectionQuery.isPending) {
 		return (
 			<Stack gap="md" ref={tvLoadingRef} tabIndex={tvMode ? -1 : undefined}>
 				<Skeleton height={32} width="40%" radius="sm" />
@@ -206,15 +207,13 @@ export function CollectionDetailPage() {
 	}
 
 	const mediaItems = items.data?.pages.flatMap((page) => page.items) ?? [];
-	const children = (collections.data ?? []).filter(
+	const children = collectionsData.filter(
 		(child) => child.parent_id === collectionId,
 	);
-	const moveExcluded = descendantIds(collections.data ?? [], collectionId);
+	const moveExcluded = descendantIds(collectionsData, collectionId);
 	const parent =
 		collection.parent_id !== null && collection.parent_id !== undefined
-			? (collections.data ?? []).find(
-					(item) => item.id === collection.parent_id,
-				)
+			? collectionsData.find((item) => item.id === collection.parent_id)
 			: undefined;
 
 	return (

@@ -555,13 +555,13 @@ func TestFFmpegArgs(t *testing.T) {
 	// дорожки, -n запрещает молчаливую перезапись.
 	copyArgs := ffmpegArgs("/v/clip.mkv", "/a/clip.m4a.part-3", extractTargetFor("aac"))
 	assert.Equal(t, []string{
-		"-i", "/v/clip.mkv", "-vn", "-n", "-f", "mp4",
+		"-protocol_whitelist", "file", "-i", "/v/clip.mkv", "-vn", "-n", "-f", "mp4",
 		"-map", "0:a:0", "-c:a", "copy", "/a/clip.m4a.part-3",
 	}, copyArgs)
 
 	flacArgs := ffmpegArgs("/v/clip.mkv", "/a/clip.flac.part-3", extractTargetFor("truehd"))
 	assert.Equal(t, []string{
-		"-i", "/v/clip.mkv", "-vn", "-n", "-f", "flac",
+		"-protocol_whitelist", "file", "-i", "/v/clip.mkv", "-vn", "-n", "-f", "flac",
 		"-map", "0:a:0", "-c:a", "flac", "/a/clip.flac.part-3",
 	}, flacArgs)
 }

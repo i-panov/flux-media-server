@@ -21,6 +21,8 @@ import {
 	playedAfterAdvance,
 } from "./playlistRuntime";
 
+const MAX_AUDIO_QUEUE_ITEMS = 500;
+
 export type SyncWindowOptions = {
 	preserveFuture?: boolean;
 	forceReload?: boolean;
@@ -58,20 +60,15 @@ export function useAudioPlaylistControls({
 	}, [playlist, runtime]);
 
 	const nativeSlotFor = useCallback(
-		(media: Media): number | null => {
+		(media: Media, queueIndex: number): number | null => {
 			const existing = runtime.windowRef.current;
+			// Слот ищем по индексу очереди, а не только по media.id: один
+			// трек может стоять в очереди несколько раз.
 			const byIndex = existing.findIndex(
 				(entry) =>
-					entry.queueIndex === runtime.queueRef.current.index &&
-					entry.media.id === media.id,
+					entry.queueIndex === queueIndex && entry.media.id === media.id,
 			);
-			if (byIndex >= 0) {
-				return byIndex;
-			}
-			const byMedia = existing.findIndex(
-				(entry) => entry.media.id === media.id,
-			);
-			return byMedia >= 0 ? byMedia : null;
+			return byIndex >= 0 ? byIndex : null;
 		},
 		[runtime],
 	);
@@ -83,7 +80,14 @@ export function useAudioPlaylistControls({
 			}
 			options.markUserAction();
 			runtime.clearHistory();
-			const next = startQueue(items, startIndex);
+			const capped =
+				items.length > MAX_AUDIO_QUEUE_ITEMS
+					? items.slice(0, MAX_AUDIO_QUEUE_ITEMS)
+					: items;
+			const next = startQueue(
+				capped,
+				Math.min(startIndex, Math.max(capped.length - 1, 0)),
+			);
 			runtime.setQueue(next);
 			runtime.setPlayed(new Set([next.index]));
 			runtime.setDesired(true);
@@ -99,7 +103,14 @@ export function useAudioPlaylistControls({
 			}
 			options.markUserAction();
 			runtime.clearHistory();
-			const next = startQueue(items, startIndex);
+			const capped =
+				items.length > MAX_AUDIO_QUEUE_ITEMS
+					? items.slice(0, MAX_AUDIO_QUEUE_ITEMS)
+					: items;
+			const next = startQueue(
+				capped,
+				Math.min(startIndex, Math.max(capped.length - 1, 0)),
+			);
 			runtime.setQueue(next);
 			runtime.setPlayed(new Set([next.index]));
 			runtime.setDesired(false);
@@ -110,6 +121,9 @@ export function useAudioPlaylistControls({
 
 	const enqueue = useCallback(
 		(media: Media) => {
+			if (runtime.queueRef.current.items.length >= MAX_AUDIO_QUEUE_ITEMS) {
+				return;
+			}
 			options.markUserAction();
 			const next = enqueueItems(runtime.queueRef.current, [media]);
 			runtime.setQueue(next);
@@ -126,7 +140,7 @@ export function useAudioPlaylistControls({
 			options.markUserAction();
 			const targetMedia = state.items[index];
 			const nativeSlot =
-				targetMedia === undefined ? null : nativeSlotFor(targetMedia);
+				targetMedia === undefined ? null : nativeSlotFor(targetMedia, index);
 			if (
 				nativeSlot !== null &&
 				playlist.trackCount === runtime.windowRef.current.length
@@ -174,7 +188,7 @@ export function useAudioPlaylistControls({
 		}
 		const targetMedia = state.items[target];
 		const nativeSlot =
-			targetMedia === undefined ? null : nativeSlotFor(targetMedia);
+			targetMedia === undefined ? null : nativeSlotFor(targetMedia, target);
 		if (
 			nativeSlot !== null &&
 			playlist.trackCount === runtime.windowRef.current.length
@@ -228,7 +242,7 @@ export function useAudioPlaylistControls({
 		options.markUserAction();
 		const targetMedia = state.items[target];
 		const nativeSlot =
-			targetMedia === undefined ? null : nativeSlotFor(targetMedia);
+			targetMedia === undefined ? null : nativeSlotFor(targetMedia, target);
 		if (
 			nativeSlot !== null &&
 			playlist.trackCount === runtime.windowRef.current.length

@@ -21,6 +21,7 @@ var (
 	ErrTagsForImage      = errors.New("images cannot have tags")
 	ErrTagNotFound       = errors.New("tag not found")
 	ErrTagGroupImmutable = errors.New("tag group cannot be changed")
+	ErrSystemTagDelete   = errors.New("system format tags cannot be deleted")
 )
 
 type TagStore struct {
@@ -48,7 +49,7 @@ func (r *TagStore) List(ctx context.Context, group string) ([]models.Tag, error)
 		}
 		query = query.Where("tag_group = ?", group)
 	}
-	err := query.Order("tag_group ASC, name ASC, id ASC").Find(&rows).Error
+	err := query.Order("tag_group ASC, name COLLATE NOCASE ASC, id ASC").Find(&rows).Error
 	return rows, err
 }
 
@@ -114,14 +115,16 @@ func (r *TagStore) Update(ctx context.Context, id uint, group, slug, name string
 }
 
 func (r *TagStore) Delete(ctx context.Context, id uint) error {
-	res := r.db.WithContext(ctx).Delete(&models.Tag{}, id)
-	if res.Error != nil {
-		return res.Error
+	var tag models.Tag
+	if err := r.db.WithContext(ctx).First(&tag, id).Error; err != nil {
+		return err
 	}
-	if res.RowsAffected == 0 {
-		return gorm.ErrRecordNotFound
+	// Системные теги формата пересоздаются при старте, а каскад удаления
+	// снял бы их со всех медиа и оставил фильтры пустыми.
+	if tag.Group == models.TagGroupFormat {
+		return ErrSystemTagDelete
 	}
-	return nil
+	return r.db.WithContext(ctx).Delete(&models.Tag{}, id).Error
 }
 
 func loadTagsByIDs(tx *gorm.DB, tagIDs []uint) ([]models.Tag, error) {

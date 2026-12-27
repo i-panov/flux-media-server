@@ -1,8 +1,8 @@
 import { Alert, Button, Group, Modal, Stack } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import {
+	useAllCollections,
 	useBulkMoveCollectionItems,
-	useCollections,
 } from "../../api/collections";
 import type { MediaType } from "../../core/media";
 import { TVButton, TVModalAutoFocus } from "../tv/tvFocus";
@@ -25,7 +25,7 @@ export function BulkMoveCollectionModal({
 	onMoved: (result: { moved: number[]; skipped: number[] }) => void;
 }) {
 	const { t } = useTranslation();
-	const collections = useCollections();
+	const collections = useAllCollections();
 	const move = useBulkMoveCollectionItems(sourceId);
 	const notifyError = useCollectionError();
 

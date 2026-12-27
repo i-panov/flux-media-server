@@ -10,6 +10,8 @@ import {
 	deleteFranchise,
 	deleteSeason,
 	deleteWork,
+	fetchAllFranchises,
+	fetchAllWorks,
 	fetchFranchise,
 	fetchFranchises,
 	fetchFranchisesPage,
@@ -57,6 +59,13 @@ export function useWorks(kind: WorkKind, tagIDs: number[] = []) {
 	});
 }
 
+export function useAllWorks(kind: WorkKind, tagIDs: number[] = []) {
+	return useQuery({
+		queryKey: ["works", kind, tagIDs.join(","), "all"],
+		queryFn: () => fetchAllWorks(kind, tagIDs),
+	});
+}
+
 export function useWorksInfinite(kind: WorkKind, tagIDs: number[] = []) {
 	return useInfiniteQuery({
 		queryKey: ["works", kind, tagIDs.join(","), "infinite"],
@@ -79,6 +88,13 @@ export function useFranchises(tagIDs: number[] = []) {
 	return useQuery({
 		queryKey: ["franchises", tagIDs.join(",")],
 		queryFn: () => fetchFranchises(tagIDs),
+	});
+}
+
+export function useAllFranchises(tagIDs: number[] = []) {
+	return useQuery({
+		queryKey: ["franchises", tagIDs.join(","), "all"],
+		queryFn: () => fetchAllFranchises(tagIDs),
 	});
 }
 

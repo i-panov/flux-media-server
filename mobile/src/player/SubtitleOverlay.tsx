@@ -12,16 +12,29 @@ import { useTheme } from "../theme/ThemeProvider";
 export function SubtitleOverlay({
 	mediaId,
 	player,
+	trackIndex: controlledTrackIndex,
+	onTrackIndexChange,
 }: {
 	mediaId: number;
 	player: ExpoVideoPlayer;
+	trackIndex?: number;
+	onTrackIndexChange?: (index: number) => void;
 }) {
 	useLanguage();
 	const { colors, radii, spacing } = useTheme();
 	const subs = useMediaSubs(mediaId);
 	const tracks = subs.data ?? [];
-	// -1 — субтитры выключены (по умолчанию, как у нативных контролов).
-	const [trackIndex, setTrackIndex] = useState(-1);
+	// -1 — субтитры выключены. Родитель может держать выбор, чтобы он
+	// переживал перемонтирование при переходе в полноэкранный Modal.
+	const [localTrackIndex, setLocalTrackIndex] = useState(-1);
+	const trackIndex = controlledTrackIndex ?? localTrackIndex;
+	const setTrackIndex = (next: number) => {
+		if (onTrackIndexChange === undefined) {
+			setLocalTrackIndex(next);
+		} else {
+			onTrackIndexChange(next);
+		}
+	};
 	const [loaded, setLoaded] = useState<{ url: string; cues: VttCue[] } | null>(
 		null,
 	);
@@ -67,7 +80,7 @@ export function SubtitleOverlay({
 	const activeText =
 		track === undefined ? null : activeSubtitleText(cues, time);
 	const cycle = () => {
-		setTrackIndex((prev) => (prev + 1 >= tracks.length ? -1 : prev + 1));
+		setTrackIndex(trackIndex + 1 >= tracks.length ? -1 : trackIndex + 1);
 	};
 	const label =
 		track === undefined
@@ -81,6 +94,7 @@ export function SubtitleOverlay({
 				accessibilityLabel={label}
 				accessibilityState={{ selected: track !== undefined }}
 				testID="video-subtitles-toggle"
+				hitSlop={8}
 				onPress={cycle}
 				style={[
 					styles.toggle,
@@ -109,7 +123,9 @@ const styles = StyleSheet.create({
 		position: "absolute",
 		top: 8,
 		right: 8,
-		minHeight: 32,
+		minHeight: 44,
+		minWidth: 44,
+		alignItems: "center",
 		justifyContent: "center",
 	},
 	toggleText: { fontSize: 12, fontWeight: "700" },

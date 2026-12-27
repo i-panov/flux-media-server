@@ -114,7 +114,14 @@ function DownloadRows({
 		} else if (indicator.status === "error") {
 			actions.retry(media);
 		} else {
-			actions.remove(media.id);
+			Alert.alert(t("downloads.deleteTitle"), t("downloads.deleteConfirm"), [
+				{ text: t("common.cancel"), style: "cancel" },
+				{
+					text: t("downloads.delete"),
+					style: "destructive",
+					onPress: () => actions.remove(media.id),
+				},
+			]);
 		}
 		onClose();
 	};

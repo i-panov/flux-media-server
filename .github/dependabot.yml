@@ -91,6 +91,13 @@ updates:
     groups:
       docker:
         patterns: ["*"]
+  # В /backend два файла: Dockerfile (экосистема docker выше) и
+  # docker-compose.yaml (redis и т.п.) — compose обновляется отдельно.
+  - package-ecosystem: docker-compose
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
   # В /web/e2e/real только compose.yaml (Dockerfile нет) — это экосистема
   # docker-compose; с `docker` Dependabot падает dependency_file_not_found.
   - package-ecosystem: docker-compose

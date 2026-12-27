@@ -508,7 +508,8 @@ auth:
 	require.NoError(t, os.WriteFile(configPath, []byte(yamlContent), 0644))
 	cfg, err := Load(configPath)
 	require.NoError(t, err)
-	require.Equal(t, "test-secret-that-is-at-least-32-chars", cfg.Auth.DevicePepper)
+	require.NotEqual(t, "test-secret-that-is-at-least-32-chars", cfg.Auth.DevicePepper)
+	require.Len(t, cfg.Auth.DevicePepper, 64)
 }
 
 func TestLoadDevicePepperExplicitAndEnv(t *testing.T) {
@@ -574,10 +575,11 @@ auth:
 		assert.Equal(t, "1234567890123456", cfg.Auth.DevicePepper)
 	})
 
-	t.Run("empty pepper defaults to jwt_secret", func(t *testing.T) {
+	t.Run("empty pepper derives from jwt_secret", func(t *testing.T) {
 		cfg, err := Load(write(t, ""))
 		require.NoError(t, err)
-		assert.Equal(t, "test-secret-that-is-at-least-32-chars", cfg.Auth.DevicePepper)
+		assert.NotEqual(t, "test-secret-that-is-at-least-32-chars", cfg.Auth.DevicePepper)
+		assert.Len(t, cfg.Auth.DevicePepper, 64)
 	})
 }
 

@@ -5,7 +5,7 @@ summary: Web-клиент на React 19 + Vite + Mantine + TanStack: features/ap
 tags: [module, web, react, vite, tanstack, pwa]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-24
+updated: 2026-12-27
 ---
 
 # mod-web — React-клиент
@@ -47,6 +47,16 @@ Web — основной и, по оценке README, production-ready клие
 - [[src-readme](pages/src-readme.md)] — статус клиента, перечень функций, ограничения
 - [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] — purge-модалка, SW, инвалидации
 - [[src-device-code-auth](pages/src-device-code-auth.md)] — `/login`, `/activate`, устройства
+
+## Ревью 2026-12-26 (исправлено 2026-12-27)
+
+Источник: `docs/review-2026-12-26.md`, `docs/STATE.md` §2.1.
+
+- Коллекции и каталог за пределами первых 50: страница коллекции читает `GET /collections/:id`, пикеры/селекторы используют все страницы (`useAllCollections`/`useAllWorks`/`useAllFranchises`).
+- Опрос загрузок использует shared `pollUploadStatus`; при исчерпании ретраев job не забывается и «Повторить» продолжает опрос; ошибка connectionLost переведена.
+- Прогресс: порог «просмотрено» 90% и resume через `buildProgressPayload`/`resumePosition`; досмотренное видео не открывается на последней секунде.
+- TV: стрелки на `/player` обрабатывает только spatial-корень (нет двойного seek/громкости).
+- Прочее: принудительный разлогин чистит очередь; QR-поллинг терпит транзиентные сбои; код активации удаляется из sessionStorage; `play()` AbortError/NotAllowedError не показывает ошибку; origin проверяется у ссылки скачивания; мини-плеер «Очистить очередь»; i18n клипа/групп тегов/оригиналов.
 
 ## Related Concepts
 

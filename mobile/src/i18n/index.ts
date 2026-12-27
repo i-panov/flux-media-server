@@ -102,6 +102,8 @@ export const ru = {
 	"admin.queue.statusDone": "Готово",
 	"admin.queue.statusError": "Ошибка",
 	"catalog.inheritedTags": "Жанры сериала",
+	"tags.loadError": "Не удалось загрузить теги",
+	"catalog.removeFromCatalogError": "Не удалось убрать из каталога",
 	"catalog.removeFromCatalog": "Убрать из каталога",
 	"catalog.removeFromCatalogConfirm":
 		"Медиа останется в библиотеке, но пропадёт из сериала или франшизы.",
@@ -325,6 +327,8 @@ export const ru = {
 	"audio.player.queueCurrent": "Сейчас",
 	"audio.player.queueCount": "{{count}} в очереди",
 	"audio.player.clearQueue": "Очистить очередь",
+	"audio.player.clearQueueConfirm":
+		"Очередь, история перемешивания и подписи будут сброшены. Продолжить?",
 	"audio.player.remove": "Удалить из очереди",
 	"audio.player.moveUp": "Выше",
 	"audio.player.moveDown": "Ниже",
@@ -530,6 +534,8 @@ export const en: Record<keyof typeof ru, string> = {
 	"admin.queue.statusDone": "Done",
 	"admin.queue.statusError": "Error",
 	"catalog.inheritedTags": "Series genres",
+	"tags.loadError": "Failed to load tags",
+	"catalog.removeFromCatalogError": "Failed to remove from catalog",
 	"catalog.removeFromCatalog": "Remove from catalog",
 	"catalog.removeFromCatalogConfirm":
 		"The media stays in the library but disappears from the series or franchise.",
@@ -755,6 +761,8 @@ export const en: Record<keyof typeof ru, string> = {
 	"audio.player.queueCurrent": "Now",
 	"audio.player.queueCount": "{{count}} in queue",
 	"audio.player.clearQueue": "Clear queue",
+	"audio.player.clearQueueConfirm":
+		"Queue, shuffle history, and signed links will be reset. Continue?",
 	"audio.player.remove": "Remove from queue",
 	"audio.player.moveUp": "Move up",
 	"audio.player.moveDown": "Move down",

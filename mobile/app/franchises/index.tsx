@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
-import { useFranchises } from "../../src/api/catalog";
+import { useAllFranchises } from "../../src/api/catalog";
 import { CatalogCard } from "../../src/catalog/CatalogCard";
 import { CatalogHeader } from "../../src/catalog/CatalogHeader";
 import { CreateCatalogButton } from "../../src/catalog/CreateCatalogButton";
@@ -22,7 +22,7 @@ export default function FranchisesScreen() {
 function FranchisesContent() {
 	useLanguage();
 	const { colors, spacing } = useTheme();
-	const franchises = useFranchises();
+	const franchises = useAllFranchises();
 	return (
 		<Screen scroll>
 			<CatalogHeader

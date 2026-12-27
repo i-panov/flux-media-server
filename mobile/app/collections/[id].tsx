@@ -10,8 +10,9 @@ import {
 } from "react-native";
 import {
 	isCollectionMissing,
+	useAllCollections,
+	useCollection,
 	useCollectionItemsInfinite,
-	useCollections,
 } from "../../src/api/collections";
 import type { CollectionDialog } from "../../src/collections/dialog";
 import { collectionTypeLabel } from "../../src/collections/labels";
@@ -74,7 +75,8 @@ function CollectionContent({ collectionId }: { collectionId: number | null }) {
 	useLanguage();
 	const { colors, spacing } = useTheme();
 	const valid = collectionId !== null;
-	const collections = useCollections();
+	const collectionQuery = useCollection(collectionId);
+	const allCollections = useAllCollections(valid);
 	const items = useCollectionItemsInfinite(collectionId ?? 0, valid);
 	const media = useMemo(
 		() => items.data?.pages.flatMap((page) => page.items) ?? [],
@@ -87,11 +89,8 @@ function CollectionContent({ collectionId }: { collectionId: number | null }) {
 	const selection = useCollectionSelection(availableIds);
 	const [dialog, setDialog] = useState<CollectionDialog>(null);
 
-	const all = collections.data ?? [];
-	const collection =
-		collectionId === null
-			? undefined
-			: all.find((entry) => entry.id === collectionId);
+	const all = allCollections.data ?? [];
+	const collection = collectionQuery.data;
 	const actions = useCollectionItemActions({
 		collectionId: collection?.id ?? null,
 		media,
@@ -108,17 +107,17 @@ function CollectionContent({ collectionId }: { collectionId: number | null }) {
 		);
 	}
 
-	if (collections.isError && collections.data === undefined) {
+	if (collectionQuery.isError && collectionQuery.data === undefined) {
 		return (
 			<CollectionScreenState
 				kind="loadError"
 				onBack={() => closeCollection(undefined)}
-				onRetry={() => void collections.refetch()}
+				onRetry={() => void collectionQuery.refetch()}
 			/>
 		);
 	}
 
-	if (collections.isPending) {
+	if (collectionQuery.isPending) {
 		return (
 			<CollectionScreenState
 				kind="loading"
@@ -219,9 +218,14 @@ function CollectionContent({ collectionId }: { collectionId: number | null }) {
 				}
 				refreshControl={
 					<RefreshControl
-						refreshing={collections.isRefetching || items.isRefetching}
+						refreshing={
+							collectionQuery.isRefetching ||
+							allCollections.isRefetching ||
+							items.isRefetching
+						}
 						onRefresh={() => {
-							void collections.refetch();
+							void collectionQuery.refetch();
+							void allCollections.refetch();
 							void items.refetch();
 						}}
 						tintColor={colors.accent}

@@ -9,9 +9,10 @@ import {
 	collectionSchema,
 	createCollection,
 	deleteCollection,
+	fetchAllCollections,
+	fetchCollection,
 	fetchCollectionItemsPage,
 	fetchCollectionStats,
-	fetchCollections,
 	fetchCollectionsPage,
 	type MediaType,
 	moveCollection,
@@ -20,7 +21,6 @@ import {
 } from "@flux/shared";
 import {
 	type QueryClient,
-	queryOptions,
 	useInfiniteQuery,
 	useMutation,
 	useQuery,
@@ -35,17 +35,24 @@ export const collectionsQueryKey = ["collections"] as const;
 /** Типы коллекций, в которые mobile умеет добавлять медиа. */
 export type AddableCollectionType = "video" | "audio";
 
-function collectionsQueryOptions() {
-	return queryOptions({
-		queryKey: collectionsQueryKey,
-		queryFn: () => fetchCollections(),
+export function useAllCollections(enabled = true) {
+	return useQuery({
+		queryKey: [...collectionsQueryKey, "all"],
+		queryFn: () => fetchAllCollections(),
+		enabled,
 		retry: false,
 		refetchOnWindowFocus: false,
 	});
 }
 
-export function useCollections() {
-	return useQuery(collectionsQueryOptions());
+export function useCollection(collectionId: number | null) {
+	return useQuery({
+		queryKey: collectionQueryKey(collectionId ?? 0),
+		queryFn: () => fetchCollection(collectionId ?? 0),
+		enabled: collectionId !== null && collectionId > 0,
+		retry: false,
+		refetchOnWindowFocus: false,
+	});
 }
 
 // Постраничная версия для пикеров: фильтр по типу применяется к уже

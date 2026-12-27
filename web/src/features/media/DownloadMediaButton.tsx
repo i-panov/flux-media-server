@@ -50,8 +50,14 @@ export function DownloadMediaButton({
 			if (source === undefined) {
 				throw new Error("stream sign returned no url");
 			}
+			// URL подписанного стрима должен быть относительным или того же
+			// origin: чужой href не должен открываться по клику.
+			const target = new URL(source.url, window.location.origin);
+			if (target.origin !== window.location.origin) {
+				throw new Error("stream url origin mismatch");
+			}
 			const anchor = document.createElement("a");
-			anchor.href = source.url;
+			anchor.href = `${target.pathname}${target.search}`;
 			anchor.download = downloadFilename(media);
 			anchor.rel = "noopener";
 			anchor.style.display = "none";

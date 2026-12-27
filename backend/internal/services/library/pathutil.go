@@ -19,8 +19,8 @@ var ErrInvalidDirname = errors.New("content directory path is empty")
 
 // SanitizeFilename validates a user-supplied filename and returns its base
 // name. It rejects names containing path separators, traversal sequences
-// and control characters (включая \n\r\t: на диске они легальны, но
-// ломают логи/отображение и расползаются по shell-инвокациям).
+// and control characters (включая \n\r\t; двоеточие на диске легально
+// и не запрещается — его чистят вызывающие, где формат имени важен).
 func SanitizeFilename(name string) (string, error) {
 	if name == "" {
 		return "", ErrInvalidFilename

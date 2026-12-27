@@ -1,7 +1,7 @@
 import {
 	MAX_UPLOAD_BYTES,
+	pollUploadStatus,
 	UPLOAD_POLL_INTERVAL_MS,
-	type UploadJob,
 } from "@flux/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import pLimit from "p-limit";
@@ -67,12 +67,7 @@ interface PipelineContext {
 	addToTarget: (mediaId: number) => Promise<string>;
 	rememberJob: (job: NonNullable<QueueItem["job"]>) => void;
 	forgetJob: () => void;
-}
-
-function sleep(ms: number): Promise<void> {
-	return new Promise((resolve) => {
-		setTimeout(resolve, ms);
-	});
+	connectionLostError?: string;
 }
 
 // POST под лимитером, затем независимый поллинг серверной обработки.
@@ -122,78 +117,62 @@ export async function pollJob(
 	ctx: PipelineContext,
 	job: NonNullable<QueueItem["job"]>,
 ): Promise<void> {
-	let networkRetries = 0;
-	while (true) {
-		let status: UploadJob;
-		try {
-			status = await fetchUploadJob(job.kind, job.id);
-		} catch {
-			if (!ctx.isCurrent()) {
-				return;
-			}
-			networkRetries += 1;
-			if (networkRetries > MAX_POLL_NETWORK_RETRIES) {
-				ctx.forgetJob();
-				ctx.update({ status: "error", progress: null, error: "" });
-				return;
-			}
-			await sleep(
-				Math.min(
-					POLL_INTERVAL_MS * 2 ** (networkRetries - 1),
-					MAX_POLL_BACKOFF_MS,
-				),
-			);
-			if (!ctx.isCurrent()) {
-				// Отменили во время backoff: выходим без update — UI уже
-				// переведён в cancelled отменяющим действием.
-				return;
-			}
-			continue;
-		}
-		if (!ctx.isCurrent()) {
-			return;
-		}
-		networkRetries = 0;
-		const progress =
-			typeof status.progress === "number" ? status.progress : null;
-		if (status.status === "done") {
-			const mediaId = status.media?.id ?? null;
-			const collectionError =
-				mediaId === null ? "" : await ctx.addToCollection(mediaId);
-			const targetError =
-				mediaId === null ? "" : await ctx.addToTarget(mediaId);
-			ctx.forgetJob();
+	const result = await pollUploadStatus(
+		() => fetchUploadJob(job.kind, job.id),
+		{
+			intervalMs: POLL_INTERVAL_MS,
+			maxRetries: MAX_POLL_NETWORK_RETRIES,
+			maxBackoffMs: MAX_POLL_BACKOFF_MS,
+			shouldStop: () => !ctx.isCurrent(),
+			isTerminal: (status) =>
+				status.status === "done" ||
+				status.status === "duplicate" ||
+				status.status === "error" ||
+				status.status === "cancelled",
+		},
+	);
+	if (result.kind !== "value") {
+		if (result.kind === "exhausted") {
+			// Задание на сервере живо — не забываем job_id, чтобы
+			// «Повторить» продолжил опрос, а не загружал файл заново.
 			ctx.update({
-				status: "done",
-				progress: 100,
-				collectionError: [collectionError, targetError]
-					.filter(Boolean)
-					.join(" "),
-			});
-			ctx.invalidateList(ctx.item.type);
-			return;
-		}
-		if (status.status === "duplicate") {
-			ctx.forgetJob();
-			ctx.update({
-				status: "duplicate",
+				status: "error",
 				progress: null,
-				duplicate: status.duplicate ?? null,
+				error: ctx.connectionLostError ?? "",
 			});
-			return;
 		}
-		if (status.status === "error" || status.status === "cancelled") {
-			ctx.forgetJob();
-			ctx.update({
-				status: status.status === "cancelled" ? "cancelled" : "error",
-				progress: null,
-				error: status.error ?? "",
-			});
-			return;
-		}
-		ctx.update({ status: "processing", progress });
-		await sleep(POLL_INTERVAL_MS);
+		return;
 	}
+	const status = result.value;
+	if (status.status === "done") {
+		const mediaId = status.media?.id ?? null;
+		const collectionError =
+			mediaId === null ? "" : await ctx.addToCollection(mediaId);
+		const targetError = mediaId === null ? "" : await ctx.addToTarget(mediaId);
+		ctx.forgetJob();
+		ctx.update({
+			status: "done",
+			progress: 100,
+			collectionError: [collectionError, targetError].filter(Boolean).join(" "),
+		});
+		ctx.invalidateList(ctx.item.type);
+		return;
+	}
+	if (status.status === "duplicate") {
+		ctx.forgetJob();
+		ctx.update({
+			status: "duplicate",
+			progress: null,
+			duplicate: status.duplicate ?? null,
+		});
+		return;
+	}
+	ctx.forgetJob();
+	ctx.update({
+		status: status.status === "cancelled" ? "cancelled" : "error",
+		progress: null,
+		error: status.error ?? "",
+	});
 }
 
 // Очередь загрузок: каждый файл независим, ответы устаревших попыток
@@ -318,6 +297,7 @@ export function useUploadQueue(
 		addToTarget,
 		rememberJob: (job) => jobs.current.set(item.key, job),
 		forgetJob: () => jobs.current.delete(item.key),
+		connectionLostError: t("upload.connectionLost"),
 	});
 
 	const processItem = async (item: QueueItem, force: boolean) => {

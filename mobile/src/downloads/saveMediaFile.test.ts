@@ -94,7 +94,7 @@ describe("saveMediaFile", () => {
 			expect.objectContaining({ mimeType: "video/*" }),
 		);
 		expect(mocks.deleteAsync).toHaveBeenCalledWith(
-			expect.stringContaining("flux-save/"),
+			expect.stringContaining("flux-save"),
 			{ idempotent: true },
 		);
 		expect(mocks.alert).not.toHaveBeenCalled();

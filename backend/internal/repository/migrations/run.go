@@ -69,6 +69,11 @@ func Run(db *gorm.DB, contentRoots []string) error {
 		if err := markBaselineApplied(ctx, sqlDB); err != nil {
 			return err
 		}
+		// Применяем миграции новее baseline (v18+): существующие установки
+		// раньше оставались на v17 навсегда.
+		if _, err := provider.Up(ctx); err != nil {
+			return fmt.Errorf("migrations: apply new versions: %w", err)
+		}
 		return nil
 	}
 	if _, err := provider.Up(ctx); err != nil {
@@ -111,6 +116,7 @@ func gooseGoMigrations(db *gorm.DB, contentRoots []string) []*goose.Migration {
 		goose.NewGoMigration(14, gormBody(v14(contentRoots)), nil),
 		goose.NewGoMigration(15, gormBody(v15), nil),
 		goose.NewGoMigration(16, gormBody(v16), nil),
+		goose.NewGoMigration(18, gormBody(v18), nil),
 	}
 }
 

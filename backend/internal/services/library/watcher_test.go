@@ -226,6 +226,7 @@ func TestWatcherWatchesNewSubdirectory(t *testing.T) {
 		scanCalled: make(chan []library.FSEvent, 10),
 	}
 	mockScanner.On("HandleFSEvents", mock.Anything, mock.Anything).Return()
+	mockScanner.On("ScanPath", mock.Anything, mock.Anything).Return(nil)
 
 	watcher := library.NewWatcherService(mockScanner)
 	tempDir := t.TempDir()

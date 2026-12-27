@@ -207,7 +207,7 @@ test("аудиоплеер: очередь, мини-плеер и текст", 
 	await page.getByRole("button", { name: "К аудио" }).click();
 	await expect(page).toHaveURL(AUDIO_LIST_PATTERN);
 	await expect(
-		page.getByRole("button", { name: "Закрыть плеер" }),
+		page.getByRole("button", { name: "Очистить очередь" }),
 	).toBeVisible();
 });
 

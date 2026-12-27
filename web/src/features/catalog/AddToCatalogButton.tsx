@@ -21,9 +21,9 @@ import { useTranslation } from "react-i18next";
 import {
 	useAddEpisode,
 	useAddFilm,
+	useAllWorks,
 	useMediaCatalogContext,
 	useWork,
-	useWorks,
 	type WorkKind,
 } from "../../api/catalog";
 import type { Media } from "../../core/media";
@@ -79,7 +79,7 @@ function WorkPicker({
 	onSelect: (id: number) => void;
 }) {
 	const { t } = useTranslation();
-	const works = useWorks(kind);
+	const works = useAllWorks(kind);
 	const [search, setSearch] = useState("");
 	const query = useDebouncedValue(search.trim(), 300)[0];
 	const rows = useMemo(() => {

@@ -74,7 +74,7 @@ auth:
 
 scanner:
   enabled: true
-  interval: 30
+  interval: 900  # секунд (15 мин); изменения ловит watcher, полный скан — страховка
   watch_enabled: true  # auto-scan libraries on file system changes
 
 rate_limiter:

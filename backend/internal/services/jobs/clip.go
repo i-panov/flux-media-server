@@ -14,6 +14,7 @@ import (
 
 	"flux/internal/models"
 	"flux/internal/repository"
+	"flux/internal/services/library"
 	"flux/internal/services/svcutils"
 )
 
@@ -23,6 +24,7 @@ type ClipService struct {
 	clips     *repository.ClipStore
 	media     repository.MediaRepository
 	originals string
+	audioPath string
 	transcode transcodeEnqueuer
 	upload    uploadEnqueuer
 
@@ -50,10 +52,10 @@ var (
 
 const maxConcurrentClips = 1
 
-func NewClipService(clips *repository.ClipStore, media repository.MediaRepository, originals string, transcode transcodeEnqueuer, upload uploadEnqueuer) *ClipService {
+func NewClipService(clips *repository.ClipStore, media repository.MediaRepository, originals, audioPath string, transcode transcodeEnqueuer, upload uploadEnqueuer) *ClipService {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &ClipService{
-		clips: clips, media: media, originals: originals,
+		clips: clips, media: media, originals: originals, audioPath: audioPath,
 		transcode: transcode, upload: upload,
 		slots:   make(chan struct{}, maxConcurrentClips),
 		running: make(map[uint]context.CancelFunc),
@@ -274,11 +276,38 @@ func (s *ClipService) run(ctx context.Context, task *models.ClipTask, source *mo
 	_ = s.clips.Update(ctx, task.ID, map[string]any{"progress": 60})
 
 	finalName := safeClipFilename(task.Title, ext)
-	finalPath := uniqueLoaderPath(s.originals, finalName)
-	if err := os.Rename(outPath, finalPath); err != nil {
-		_ = os.Remove(outPath)
-		s.fail(task, err)
-		return
+	var finalPath string
+	var releasePath func()
+	if source.Type == models.MediaTypeAudio {
+		// Аудио публикуем сразу в библиотеку: upload-очередь файл не
+		// переносит, а StreamerService не отдаёт файлы из карантина.
+		if strings.TrimSpace(s.audioPath) == "" {
+			_ = os.Remove(outPath)
+			s.fail(task, fmt.Errorf("audio path is not configured"))
+			return
+		}
+		if err := os.MkdirAll(s.audioPath, 0o750); err != nil {
+			_ = os.Remove(outPath)
+			s.fail(task, err)
+			return
+		}
+		published, release, err := publishLoaderFile(outPath, s.audioPath, finalName)
+		if err != nil {
+			_ = os.Remove(outPath)
+			s.fail(task, err)
+			return
+		}
+		finalPath = published
+		releasePath = release
+		defer releasePath()
+		defer os.Remove(outPath)
+	} else {
+		finalPath = uniqueLoaderPath(s.originals, finalName)
+		if err := os.Rename(outPath, finalPath); err != nil {
+			_ = os.Remove(outPath)
+			s.fail(task, err)
+			return
+		}
 	}
 
 	var mediaID uint
@@ -296,6 +325,9 @@ func (s *ClipService) run(ctx context.Context, task *models.ClipTask, source *mo
 			return
 		}
 		mediaID = s.waitTranscode(ctx, jobID)
+		if ctx.Err() != nil {
+			_ = s.transcode.Cancel(jobID)
+		}
 	} else {
 		jobID, err := s.upload.Enqueue(UploadJobInput{
 			FilePath: finalPath, Filename: filepath.Base(finalPath),
@@ -313,6 +345,9 @@ func (s *ClipService) run(ctx context.Context, task *models.ClipTask, source *mo
 			return
 		}
 		mediaID = s.waitUpload(ctx, jobID)
+		if ctx.Err() != nil {
+			_ = s.upload.Cancel(jobID)
+		}
 	}
 	if mediaID == 0 {
 		if ctx.Err() != nil {
@@ -342,7 +377,8 @@ func (s *ClipService) run(ctx context.Context, task *models.ClipTask, source *mo
 
 func (s *ClipService) ffmpegArgs(source *models.Media, task *models.ClipTask, out string) []string {
 	duration := task.EndSeconds - task.StartSeconds
-	args := []string{"-y", "-ss", fmt.Sprintf("%.3f", task.StartSeconds), "-i", source.FilePath,
+	args := []string{"-y", "-protocol_whitelist", "file",
+		"-ss", fmt.Sprintf("%.3f", task.StartSeconds), "-i", source.FilePath,
 		"-t", fmt.Sprintf("%.3f", duration)}
 	if source.Type == models.MediaTypeAudio {
 		if strings.EqualFold(filepath.Ext(source.FilePath), ".mp3") {
@@ -396,9 +432,15 @@ func (s *ClipService) waitUpload(ctx context.Context, id uint64) uint {
 }
 
 func (s *ClipService) fail(task *models.ClipTask, err error) {
+	// Подробности (пути файлов, stderr ffmpeg) остаются в логе; клиенту
+	// отдаём стабильный текст, как в upload-очереди.
 	log.Printf("clip %d: %v", task.ID, err)
+	message := "Failed to create clip"
+	if errors.Is(err, svcutils.ErrBackgroundPanic) {
+		message = svcutils.ErrBackgroundPanic.Error()
+	}
 	_ = s.clips.Update(context.Background(), task.ID, map[string]any{
-		"status": models.ClipError, "error": err.Error(),
+		"status": models.ClipError, "error": message,
 	})
 }
 
@@ -407,8 +449,23 @@ func safeClipFilename(title, ext string) string {
 	if title == "" {
 		title = "clip"
 	}
-	replacer := strings.NewReplacer("/", "-", "\\", "-", ":", "-", "\x00", "")
-	title = replacer.Replace(title)
+	// Убираем управляющие символы и разделители пути до подстановки в имя
+	// файла: иначе они попадают в логи и Content-Disposition.
+	title = strings.Map(func(r rune) rune {
+		switch {
+		case r == '/' || r == '\\' || r == ':':
+			return '-'
+		case r == 0 || r == '\n' || r == '\r' || r == '\t' || r < 0x20 || r == 0x7f:
+			return -1
+		default:
+			return r
+		}
+	}, title)
+	if cleaned, err := library.SanitizeFilename(title); err == nil {
+		title = cleaned
+	} else {
+		title = "clip"
+	}
 	// Обрезаем по рунам: байтовый срез мог разрезать UTF-8 и оставить
 	// битое имя в файловой системе и JSON.
 	if runes := []rune(title); len(runes) > 120 {

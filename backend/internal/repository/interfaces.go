@@ -83,6 +83,7 @@ type MediaRepository interface {
 	// созданных до появления колонок width/height, файлы не менялись,
 	// поэтому обычный скан их больше не трогает.
 	FindVideosMissingDimensions(ctx context.Context, limit int) ([]models.Media, error)
+	FindVideosMissingDimensionsAfter(ctx context.Context, afterID uint, limit int) ([]models.Media, error)
 	// FindMissingThumbnails — живые видео/картинки без URL превью.
 	FindMissingThumbnails(ctx context.Context, limit int) ([]models.Media, error)
 	// FindThumbnailCandidates — все видео/картинки после ID для проверки
@@ -316,6 +317,7 @@ type RefreshTokenRepository interface {
 	CreateSession(ctx context.Context, userID uint, rawToken string, expiresAt time.Time, meta SessionMeta) error
 	ListByUserID(ctx context.Context, userID uint) ([]models.RefreshToken, error)
 	RotateToken(ctx context.Context, oldRawToken string, userID uint, newRawToken string, expiresAt time.Time) (*models.RefreshToken, error)
+	RotateTokenOnce(ctx context.Context, oldRawToken string, userID uint, newRawToken string, issuedAt, expiresAt time.Time) (*models.RefreshToken, bool, error)
 	FindByToken(ctx context.Context, rawToken string) (*models.RefreshToken, error)
 	DeleteByToken(ctx context.Context, rawToken string) error
 	DeleteByID(ctx context.Context, id, userID uint) error

@@ -125,23 +125,27 @@ describe("createTokenTransport.refresh", () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
-	it.each([400, 401])("мёртвый refresh %d чистит пару", async (status) => {
-		const store = memoryStore({
-			[ACCESS_TOKEN_KEY]: "old-access",
-			[REFRESH_TOKEN_KEY]: "old-refresh",
-		});
-		vi.stubGlobal(
-			"fetch",
-			vi.fn().mockResolvedValue(jsonResponse({ error: "revoked" }, status)),
-		);
-		const transport = createTokenTransport(store);
+	it.each([400, 401])(
+		"refresh %d не удаляет пару до подтверждённого onAuthFailure",
+		async (status) => {
+			const store = memoryStore({
+				[ACCESS_TOKEN_KEY]: "old-access",
+				[REFRESH_TOKEN_KEY]: "old-refresh",
+			});
+			vi.stubGlobal(
+				"fetch",
+				vi.fn().mockResolvedValue(jsonResponse({ error: "revoked" }, status)),
+			);
+			const transport = createTokenTransport(store);
 
-		await expect(transport.refresh("https://example.com/api")).rejects.toThrow(
-			`Token refresh failed: ${status}`,
-		);
-		await expect(store.get(ACCESS_TOKEN_KEY)).resolves.toBeNull();
-		await expect(store.get(REFRESH_TOKEN_KEY)).resolves.toBeNull();
-	});
+			await expect(
+				transport.refresh("https://example.com/api"),
+			).rejects.toThrow(`Token refresh failed: ${status}`);
+			// 401 мог быть ложным (сбой БД); удаление — в onAuthFailure.
+			await expect(store.get(ACCESS_TOKEN_KEY)).resolves.toBe("old-access");
+			await expect(store.get(REFRESH_TOKEN_KEY)).resolves.toBe("old-refresh");
+		},
+	);
 
 	it.each([500, 502])(
 		"временный сбой refresh %d сохраняет пару",

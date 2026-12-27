@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"log"
 	"sort"
 	"sync"
 	"time"
@@ -63,7 +64,14 @@ func (r *queueRuntime) startPeriodic(interval time.Duration, fn func()) {
 		for {
 			select {
 			case <-ticker.C:
-				fn()
+				func() {
+					defer func() {
+						if rec := recover(); rec != nil {
+							log.Printf("periodic job panic: %v", rec)
+						}
+					}()
+					fn()
+				}()
 			case <-r.ctx.Done():
 				return
 			}

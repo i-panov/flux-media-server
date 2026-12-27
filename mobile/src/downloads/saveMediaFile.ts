@@ -59,6 +59,11 @@ export async function saveMediaFile(media: Media): Promise<boolean> {
 		await apiFetch<unknown>("/auth/me");
 		const source = await authSource(streamPath(media.id));
 		stagingCounter += 1;
+		// Чистим прошлые staging-копии перед новым экспортом, а не сразу
+		// после share sheet: получатель может читать файл ещё некоторое время.
+		await FileSystem.deleteAsync(`${cache}flux-save`, {
+			idempotent: true,
+		}).catch(() => undefined);
 		staging = `${cache}flux-save/${Date.now()}-${stagingCounter}/`;
 		await FileSystem.makeDirectoryAsync(staging, { intermediates: true });
 		const target = `${staging}${safeName(media)}`;
@@ -76,11 +81,6 @@ export async function saveMediaFile(media: Media): Promise<boolean> {
 		Alert.alert(errorTitle, t("media.saveError"));
 		return false;
 	} finally {
-		if (staging !== null) {
-			await FileSystem.deleteAsync(staging, { idempotent: true }).catch(
-				() => undefined,
-			);
-		}
 		inFlight.delete(media.id);
 	}
 }

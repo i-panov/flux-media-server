@@ -1,7 +1,9 @@
 package auth
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
@@ -25,6 +27,7 @@ const MaxOTPAttempts = 5
 type OTPEntry struct {
 	Code      string
 	ExpiresAt time.Time
+	IssuedAt  time.Time
 	Attempts  int
 }
 
@@ -107,19 +110,24 @@ func (s *OTPStore) Generate(addr string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	// Счётчик неудач живёт на email, а не на конкретном коде:
-	// перевыпуск кода не должен сбрасывать защиту от перебора.
-	if s.failures[addr] >= MaxOTPAttempts {
-		if until, ok := s.failureExpiry[addr]; ok && time.Now().Before(until) {
-			return "", ErrOTPTooManyAttempts
-		}
-		delete(s.failures, addr)
-		delete(s.failureExpiry, addr)
-	}
-	// Allow overwriting existing entry for the same address. Проверка
-	// переполнения ДО генерации кода: не тратим crypto/rand впустую.
+	// Перевыпуск кода снимает блокировку перебора: жёсткий запрет на
+	// Generate позволял зная только email навсегда лишить пользователя входа.
+	// От перебора защищают Verify (лимит попыток на код) и лимитер по IP.
+	delete(s.failures, addr)
+	delete(s.failureExpiry, addr)
+	// Allow overwriting existing entry for the same address. При переполнении
+	// вытесняем самую старую запись, а не отказываем всем новым адресам.
 	if _, exists := s.entries[addr]; !exists && len(s.entries) >= s.maxEntries {
-		return "", ErrOTPStoreFull
+		var oldestKey string
+		var oldest time.Time
+		for key, entry := range s.entries {
+			if oldestKey == "" || entry.IssuedAt.Before(oldest) {
+				oldestKey, oldest = key, entry.IssuedAt
+			}
+		}
+		if oldestKey != "" {
+			delete(s.entries, oldestKey)
+		}
 	}
 
 	code, err := email.GenerateCode(s.codeLength)
@@ -127,9 +135,11 @@ func (s *OTPStore) Generate(addr string) (string, error) {
 		return "", err
 	}
 
+	now := time.Now()
 	s.entries[addr] = &OTPEntry{
 		Code:      code,
-		ExpiresAt: time.Now().Add(s.ttl),
+		ExpiresAt: now.Add(s.ttl),
+		IssuedAt:  now,
 	}
 
 	return code, nil
@@ -141,6 +151,17 @@ func (s *OTPStore) Remove(addr string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.entries, addr)
+}
+
+// RemoveCode удаляет запись, только если в ней всё ещё этот код:
+// при параллельных запросах упавшая отправка не должна удалять чужой
+// свежий код.
+func (s *OTPStore) RemoveCode(addr, code string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if entry, ok := s.entries[addr]; ok && entry.Code == code {
+		delete(s.entries, addr)
+	}
 }
 
 func (s *OTPStore) Verify(email, code string) bool {
@@ -255,6 +276,33 @@ func (s *JWTManager) generateToken(userID uint, email, tokenType string, expiry 
 
 func (s *JWTManager) GenerateTokenPair(userID uint, email string) (*TokenPair, error) {
 	return s.GenerateTokenPairForSession(userID, email, "")
+}
+
+// GenerateAccessTokenForSession выпускает новый access-токен с sid сессии.
+func (s *JWTManager) GenerateAccessTokenForSession(userID uint, email, sessionID string) (string, error) {
+	return s.generateToken(userID, email, TokenTypeAccess, s.expiry, sessionID)
+}
+
+// GenerateRotatedRefreshToken детерминированно выводит refresh-токен замены
+// из старого токена: в окне перекрытия повторный refresh обязан вернуть ту
+// же пару, а не создать вторую запись сессии. Сырой токен в БД не хранится.
+func (s *JWTManager) GenerateRotatedRefreshToken(userID uint, email, sessionID, oldRawToken string, issuedAt, expiresAt time.Time) (string, error) {
+	mac := hmac.New(sha256.New, s.secret)
+	_, _ = mac.Write([]byte("refresh-rotation|" + oldRawToken))
+	jti := hex.EncodeToString(mac.Sum(nil))
+	claims := Claims{
+		UserID:    userID,
+		Email:     email,
+		Type:      TokenTypeRefresh,
+		SessionID: sessionID,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        jti,
+			ExpiresAt: jwt.NewNumericDate(expiresAt),
+			IssuedAt:  jwt.NewNumericDate(issuedAt),
+		},
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	return token.SignedString(s.secret)
 }
 
 // GenerateTokenPairForSession привязывает пару токенов к сессии устройства:

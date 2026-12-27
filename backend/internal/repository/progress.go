@@ -48,7 +48,7 @@ func (r *ProgressStore) FindByUser(ctx context.Context, userID uint, mediaType m
 		query = query.Offset(offset)
 	}
 	// Stable pagination order — most recently watched first.
-	query = query.Order("updated_at DESC")
+	query = query.Order("updated_at DESC, id DESC")
 	err := query.Find(&progress).Error
 	if err != nil {
 		return progress, total, err

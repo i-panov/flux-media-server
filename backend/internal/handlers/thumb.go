@@ -62,10 +62,7 @@ func (h *ThumbHandler) Get(c *fiber.Ctx) error {
 	c.Set("Content-Type", contentType)
 	c.Set("Cache-Control", fmt.Sprintf("private, max-age=%d", coverCacheMaxAge))
 
-	if err := c.SendFile(thumbPath); err != nil {
-		return response.Error(c, fiber.StatusNotFound, "Thumbnail not available")
-	}
-	return nil
+	return sendFile(c, thumbPath, "Thumbnail not available")
 }
 
 // GetCover returns the embedded cover art for a media item.
@@ -102,10 +99,7 @@ func (h *ThumbHandler) GetCover(c *fiber.Ctx) error {
 	// добавляет ?v=updated_at — ему это не мешает.
 	c.Set("Cache-Control", "no-cache")
 
-	if err := c.SendFile(coverPath); err != nil {
-		return response.Error(c, fiber.StatusNotFound, "Cover not available")
-	}
-	return nil
+	return sendFile(c, coverPath, "Cover not available")
 }
 
 var allowedCoverExtensions = map[string]bool{

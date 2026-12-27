@@ -245,7 +245,7 @@ func TestClipServiceSurvivesPanicInTask(t *testing.T) {
 	// upload.Enqueue панирует: без recover падал весь процесс, а задача
 	// оставалась в processing навсегда.
 	service := NewClipService(repository.NewClipRepository(db), repository.NewMediaRepository(db),
-		t.TempDir(), nil, newPanickingQueue())
+		t.TempDir(), t.TempDir(), nil, newPanickingQueue())
 	task, err := service.Start(context.Background(), source.ID, 0, 0.5, "фрагмент")
 	require.NoError(t, err)
 

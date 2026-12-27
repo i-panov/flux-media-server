@@ -56,7 +56,8 @@ func TestTagStoreMediaWorkFranchise(t *testing.T) {
 	var count int64
 	require.NoError(t, db.Model(&models.MediaTag{}).Where("media_id = ?", media.ID).Count(&count).Error)
 	require.Zero(t, count)
-	require.NoError(t, tags.Delete(ctx, format.ID))
+	require.ErrorIs(t, tags.Delete(ctx, format.ID), ErrSystemTagDelete)
+	require.NoError(t, tags.Delete(ctx, drama.ID))
 	require.NoError(t, db.Model(&models.WorkTag{}).Count(&count).Error)
 }
 

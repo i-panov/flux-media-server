@@ -138,18 +138,24 @@ func (r *FavoriteStore) Delete(ctx context.Context, userID, mediaID uint) error 
 	result := r.db.WithContext(ctx).
 		Where("user_id = ? AND media_id = ?", userID, mediaID).
 		Delete(&models.Favorite{})
+	if result.Error != nil {
+		return result.Error
+	}
 	if result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
 	}
-	return result.Error
+	return nil
 }
 
 func (r *FavoriteStore) DeleteArtist(ctx context.Context, userID, artistID uint) error {
 	result := r.db.WithContext(ctx).
 		Where("user_id = ? AND artist_id = ?", userID, artistID).
 		Delete(&models.Favorite{})
+	if result.Error != nil {
+		return result.Error
+	}
 	if result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
 	}
-	return result.Error
+	return nil
 }

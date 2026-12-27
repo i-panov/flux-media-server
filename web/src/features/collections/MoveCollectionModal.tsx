@@ -1,7 +1,7 @@
 import { Alert, Button, Group, Modal, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useCollections, useMoveCollection } from "../../api/collections";
+import { useAllCollections, useMoveCollection } from "../../api/collections";
 import type { MediaType } from "../../core/media";
 import { TVButton, TVModalAutoFocus } from "../tv/tvFocus";
 import { CollectionPickList } from "./CollectionPickList";
@@ -27,7 +27,7 @@ export function MoveCollectionModal({
 	onClose: () => void;
 }) {
 	const { t } = useTranslation();
-	const collections = useCollections();
+	const collections = useAllCollections();
 	const move = useMoveCollection();
 	const notifyError = useCollectionError();
 	const [createOpened, setCreateOpened] = useState(false);

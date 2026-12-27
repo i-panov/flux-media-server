@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { AppSheet } from "../components/AppSheet";
 import { EmptyState } from "../components/EmptyState";
 import { t, useLanguage } from "../i18n";
@@ -65,9 +65,19 @@ export function AudioQueueSheet({ visible, onClose }: AudioQueueSheetProps) {
 	const { queue, index } = useAudioState();
 	const { select, move, removeAt, clear } = useAudioActions();
 
+	const clearLabel = t("audio.player.clearQueue");
 	const clearAll = () => {
-		clear();
-		onClose();
+		Alert.alert(clearLabel, t("audio.player.clearQueueConfirm"), [
+			{ text: t("common.cancel"), style: "cancel" },
+			{
+				text: clearLabel,
+				style: "destructive",
+				onPress: () => {
+					clear();
+					onClose();
+				},
+			},
+		]);
 	};
 
 	return (
@@ -81,7 +91,7 @@ export function AudioQueueSheet({ visible, onClose }: AudioQueueSheetProps) {
 			headerAction={
 				<QueueAction
 					icon="trash-outline"
-					label={t("audio.player.clearQueue")}
+					label={clearLabel}
 					testID="audio-queue-clear"
 					onPress={clearAll}
 					disabled={queue.length === 0}

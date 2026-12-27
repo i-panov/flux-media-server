@@ -329,7 +329,7 @@
 	"admin.originals.download": "Download",
 	"admin.originals.delete": "Delete",
 	"admin.originals.deleteTitle": "Delete the original?",
-	"admin.originals.deleteConfirm": "The file will be permanently removed from quarantine.",
+	"admin.originals.deleteConfirm": "The file \"{{name}}\" will be permanently removed from quarantine.",
 	"admin.originals.status.untracked": "Untracked",
 	"admin.originals.status.orphaned": "Orphaned",
 	"admin.users.title": "Users",
@@ -606,5 +606,8 @@
 	"theme.mode.light": "Theme: light",
 	"theme.mode.dark": "Theme: dark",
 	"common.downloaded": "Done",
-	"player.nowPlaying": "Now playing"
+	"player.nowPlaying": "Now playing",
+	"upload.connectionLost": "Connection lost. Press Retry to keep waiting.",
+	"player.clearQueue": "Clear queue",
+	"clip.namePlaceholder": "{{title}} — clip"
 }

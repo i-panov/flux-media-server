@@ -44,7 +44,8 @@ export function AudioTimeline({
 		if (duration <= 0 || timelineWidth <= 0) {
 			return;
 		}
-		onSeekTo((event.nativeEvent.locationX / timelineWidth) * duration);
+		const x = Math.max(0, Math.min(event.nativeEvent.locationX, timelineWidth));
+		onSeekTo((x / timelineWidth) * duration);
 	};
 
 	const handleLayout = (event: LayoutChangeEvent) => {
@@ -82,6 +83,10 @@ export function AudioTimeline({
 				]}
 				onAccessibilityAction={handleAction}
 				onLayout={handleLayout}
+				onStartShouldSetResponder={() => true}
+				onMoveShouldSetResponder={() => true}
+				onResponderGrant={handlePress}
+				onResponderMove={handlePress}
 				onPress={handlePress}
 				testID="audio-player-timeline"
 				hitSlop={8}

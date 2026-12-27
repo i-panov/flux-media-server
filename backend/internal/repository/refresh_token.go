@@ -101,6 +101,58 @@ func (r *RefreshTokenStore) RotateToken(ctx context.Context, oldRawToken string,
 	return rt, nil
 }
 
+// RotateTokenOnce — идемпотентная ротация: если старый токен уже был
+// заменён (RotatedTo заполнен) и ещё жив в окне перекрытия, возвращается
+// существующая запись замены (alreadyRotated=true) без создания новой.
+func (r *RefreshTokenStore) RotateTokenOnce(ctx context.Context, oldRawToken string, userID uint, newRawToken string, issuedAt, expiresAt time.Time) (*models.RefreshToken, bool, error) {
+	oldHash := HashRefreshToken(oldRawToken)
+	var result *models.RefreshToken
+	already := false
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		now := time.Now()
+		var old models.RefreshToken
+		if err := tx.Where("token = ? AND user_id = ? AND expires_at > ?", oldHash, userID, now).First(&old).Error; err != nil {
+			return err
+		}
+		if old.RotatedTo != "" {
+			var replacement models.RefreshToken
+			if err := tx.Where("token = ? AND user_id = ?", old.RotatedTo, userID).First(&replacement).Error; err != nil {
+				return err
+			}
+			result = &replacement
+			already = true
+			return nil
+		}
+		rt := &models.RefreshToken{
+			UserID:     userID,
+			Token:      HashRefreshToken(newRawToken),
+			ExpiresAt:  expiresAt,
+			CreatedAt:  issuedAt,
+			DeviceID:   old.DeviceID,
+			DeviceName: old.DeviceName,
+			Platform:   old.Platform,
+			LastUsedAt: &now,
+		}
+		if err := tx.Create(rt).Error; err != nil {
+			return err
+		}
+		overlapUntil := now.Add(refreshRotationOverlap)
+		updates := map[string]any{"rotated_to": rt.Token}
+		if old.ExpiresAt.After(overlapUntil) {
+			updates["expires_at"] = overlapUntil
+		}
+		if err := tx.Model(&models.RefreshToken{}).Where("id = ?", old.ID).Updates(updates).Error; err != nil {
+			return err
+		}
+		result = rt
+		return nil
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	return result, already, nil
+}
+
 func (r *RefreshTokenStore) FindByToken(ctx context.Context, rawToken string) (*models.RefreshToken, error) {
 	var rt models.RefreshToken
 	err := r.db.WithContext(ctx).Where("token = ?", HashRefreshToken(rawToken)).First(&rt).Error

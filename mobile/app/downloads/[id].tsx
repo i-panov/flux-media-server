@@ -41,15 +41,12 @@ export default function OfflineVideoScreen() {
 		});
 	}, [path, retry]);
 	/* eslint-enable react-hooks/set-state-in-effect */
-	const player = useVideoPlayer(path ?? "", (value) => {
+	const player = useVideoPlayer(path, (value) => {
 		value.loop = false;
 		value.play();
 	});
 
-	if (
-		!hydrated ||
-		((!Number.isFinite(mediaId) || path === null) && !fileMissing)
-	) {
+	if (!hydrated) {
 		return (
 			<View style={[styles.center, { backgroundColor: colors.background }]}>
 				<ActivityIndicator color={colors.accent} />

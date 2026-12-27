@@ -35,7 +35,8 @@ func (h *TagHandler) mapError(c *fiber.Ctx, err error) error {
 	case errors.Is(err, repository.ErrTagGroupInvalid),
 		errors.Is(err, repository.ErrTagSlugRequired),
 		errors.Is(err, repository.ErrTagNameRequired),
-		errors.Is(err, repository.ErrTagGroupImmutable):
+		errors.Is(err, repository.ErrTagGroupImmutable),
+		errors.Is(err, repository.ErrSystemTagDelete):
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	case errors.Is(err, repository.ErrTagSlugTaken):
 		return response.Error(c, fiber.StatusConflict, err.Error())

@@ -76,14 +76,19 @@ export function useAudioQueueState(): PersistedAudioQueue {
 		if (!hydrated) {
 			return;
 		}
-		const empty = queueState.items.length === 0;
-		const snapshot = { queue: queueState, played, shuffle, repeat };
-		const write = empty
-			? () => clearAudioQueue()
-			: () => saveAudioQueue(snapshot);
-		persistChain.current = persistChain.current.then(write).catch(() => {
-			// Ошибки хранилища уже подавлены в audioQueueStorage.
-		});
+		// Дебаунс: смена трека не должна сериализовать и писать мегабайты
+		// очереди на каждом клике; финальное состояние допишется через 400 мс.
+		const timer = setTimeout(() => {
+			const empty = queueState.items.length === 0;
+			const snapshot = { queue: queueState, played, shuffle, repeat };
+			const write = empty
+				? () => clearAudioQueue()
+				: () => saveAudioQueue(snapshot);
+			persistChain.current = persistChain.current.then(write).catch(() => {
+				// Ошибки хранилища уже подавлены в audioQueueStorage.
+			});
+		}, 400);
+		return () => clearTimeout(timer);
 	}, [hydrated, played, queueState, repeat, shuffle]);
 
 	return {

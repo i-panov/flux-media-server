@@ -2,8 +2,10 @@ package jobs
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -22,7 +24,7 @@ func TestClipServiceValidation(t *testing.T) {
 
 	service := NewClipService(
 		repository.NewClipRepository(db), repository.NewMediaRepository(db),
-		filepath.Join(t.TempDir(), "originals"), nil, nil,
+		filepath.Join(t.TempDir(), "originals"), filepath.Join(t.TempDir(), "audio"), nil, nil,
 	)
 	_, err = service.Start(context.Background(), media.ID, -1, 5, "")
 	require.Error(t, err)
@@ -71,7 +73,7 @@ func TestClipCancelIgnoresFinishedTask(t *testing.T) {
 	require.NoError(t, db.Create(&task).Error)
 	service := NewClipService(
 		repository.NewClipRepository(db), repository.NewMediaRepository(db),
-		filepath.Join(t.TempDir(), "originals"), nil, nil,
+		filepath.Join(t.TempDir(), "originals"), filepath.Join(t.TempDir(), "audio"), nil, nil,
 	)
 	require.False(t, service.Cancel(task.ID))
 	stored, err := repository.NewClipRepository(db).Get(context.Background(), task.ID)
@@ -91,7 +93,7 @@ func TestClipCancelActiveTask(t *testing.T) {
 	require.NoError(t, db.Create(&task).Error)
 	service := NewClipService(
 		repository.NewClipRepository(db), repository.NewMediaRepository(db),
-		filepath.Join(t.TempDir(), "originals"), nil, nil,
+		filepath.Join(t.TempDir(), "originals"), filepath.Join(t.TempDir(), "audio"), nil, nil,
 	)
 	require.True(t, service.Cancel(task.ID))
 	stored, err := repository.NewClipRepository(db).Get(context.Background(), task.ID)
@@ -100,4 +102,67 @@ func TestClipCancelActiveTask(t *testing.T) {
 	require.Equal(t, "cancelled", stored.Error)
 	// Повторная отмена идемпотентна: задача уже отменена.
 	require.True(t, service.Cancel(task.ID))
+}
+
+type clipUploadStub struct {
+	mediaRepo repository.MediaRepository
+	mediaID   uint
+	path      string
+}
+
+func (s *clipUploadStub) Enqueue(in UploadJobInput) (uint64, error) {
+	s.path = in.FilePath
+	media := &models.Media{
+		Title: in.Filename, Filename: in.Filename, Type: models.MediaTypeAudio,
+		FilePath: in.FilePath, FileSize: 1, FileHash: "clip-hash", QuickHash: "clip-q",
+	}
+	if err := s.mediaRepo.Create(context.Background(), media); err != nil {
+		return 0, err
+	}
+	s.mediaID = media.ID
+	return 1, nil
+}
+
+func (s *clipUploadStub) Status(id uint64) (UploadJobStatus, bool) {
+	if id != 1 || s.mediaID == 0 {
+		return UploadJobStatus{}, false
+	}
+	return UploadJobStatus{Status: UploadJobDone, MediaID: s.mediaID}, true
+}
+
+func (s *clipUploadStub) Cancel(uint64) error { return nil }
+
+func TestClipAudioPublishesIntoAudioLibrary(t *testing.T) {
+	db, err := repository.InitDB(":memory:")
+	require.NoError(t, err)
+	require.NoError(t, repository.AutoMigrate(db))
+	sourceFile := makeTestAudio(t, t.TempDir())
+	source := models.Media{
+		Title: "Источник", Type: models.MediaTypeAudio,
+		FilePath: sourceFile, Duration: 1,
+	}
+	require.NoError(t, db.Create(&source).Error)
+	audioDir := filepath.Join(t.TempDir(), "audio")
+	stub := &clipUploadStub{mediaRepo: repository.NewMediaRepository(db)}
+	service := NewClipService(
+		repository.NewClipRepository(db), repository.NewMediaRepository(db),
+		filepath.Join(t.TempDir(), "originals"), audioDir, nil, stub,
+	)
+	task, err := service.Start(context.Background(), source.ID, 0, 0.5, "Клип\nс табом\t")
+	require.NoError(t, err)
+	clips := repository.NewClipRepository(db)
+	require.Eventually(t, func() bool {
+		stored, err := clips.Get(context.Background(), task.ID)
+		return err == nil && stored.Status == models.ClipDone
+	}, 15*time.Second, 50*time.Millisecond)
+	defer service.Stop()
+
+	require.NotEmpty(t, stub.path)
+	require.Equal(t, audioDir, filepath.Dir(stub.path), "аудиоклип должен публиковаться в audio_path, а не в карантин")
+	_, err = os.Stat(stub.path)
+	require.NoError(t, err)
+	require.NotContains(t, filepath.Base(stub.path), "\n")
+	media, err := repository.NewMediaRepository(db).FindByID(context.Background(), stub.mediaID)
+	require.NoError(t, err)
+	require.Equal(t, stub.path, media.FilePath)
 }

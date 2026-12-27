@@ -205,7 +205,12 @@ export function ActivatePage() {
 											loading={approve.isPending}
 											onClick={() =>
 												approve.mutate(codeDigits, {
-													onSuccess: () => setDone(true),
+													onSuccess: () => {
+														window.sessionStorage.removeItem(
+															"flux.activate.code",
+														);
+														setDone(true);
+													},
 													onError: (error) =>
 														setApproveError(errorMessage(error)),
 												})

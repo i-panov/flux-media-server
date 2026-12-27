@@ -131,6 +131,9 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 	// Дефолты новых секций: тесты обходят config.Load, где живут
 	// основные дефолты, поэтому здесь те же значения (дублирование
 	// осознанное — в одном месте их не собрать без рефакторинга Load).
+	if cfg.Auth.RefreshExpiry <= 0 {
+		cfg.Auth.RefreshExpiry = 720
+	}
 	if cfg.Storage.OriginalsDir == "" {
 		cfg.Storage.OriginalsDir = "./data/originals"
 	}
@@ -149,6 +152,10 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		return nil, fmt.Errorf("init database: %w", err)
 	}
 
+	if err := repository.BackupBeforeMigrations(db, cfg.Database.Path); err != nil {
+		return nil, fmt.Errorf("backup database: %w", err)
+	}
+
 	if err := repository.RunMigrationsWithRoots(db, []string{
 		cfg.Media.VideoPath,
 		cfg.Media.AudioPath,
@@ -159,8 +166,11 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		return nil, fmt.Errorf("run migrations: %w", err)
 	}
 
-	if err := repository.AutoMigrate(db); err != nil {
-		return nil, fmt.Errorf("migrate database: %w", err)
+	// Схему ведут goose-миграции (плюс baseline v17). GORM AutoMigrate в
+	// production не запускаем: при расхождении моделей он мог пересоздать
+	// таблицу через DROP TABLE с каскадным удалением дочерних строк.
+	if err := repository.FinalizeSchema(db); err != nil {
+		return nil, fmt.Errorf("finalize schema: %w", err)
 	}
 
 	sqlDB, err := db.DB()
@@ -259,6 +269,9 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		"media.audio_path":      cfg.Media.AudioPath,
 		"storage.originals_dir": cfg.Storage.OriginalsDir,
 		"storage.temp_dir":      cfg.Storage.TempDir,
+	}
+	if cfg.Media.ThumbnailPath != "" {
+		contentDirs["media.thumbnail_path"] = cfg.Media.ThumbnailPath
 	}
 	// image_path необязателен в конфиге (config.Load подставляет дефолт),
 	// но тесты и встраиваемые конфиги могут его не задавать.
@@ -386,7 +399,7 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 	tagRepo := repository.NewTagRepository(db)
 	tagHandler := handlers.NewTagHandler(tagRepo)
 	clipRepo := repository.NewClipRepository(db)
-	clipSvc := services.NewClipService(clipRepo, mediaRepo, cfg.Storage.OriginalsDir, transcodeQueue, uploadQueue)
+	clipSvc := services.NewClipService(clipRepo, mediaRepo, cfg.Storage.OriginalsDir, cfg.Media.AudioPath, transcodeQueue, uploadQueue)
 	if err := clipSvc.RecoverStale(context.Background()); err != nil {
 		log.Printf("clips: recover stale tasks: %v", err)
 	}
@@ -408,12 +421,16 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 	// Fiber app
 	fiberApp := fiber.New(fiber.Config{
 		ReadTimeout: 10 * time.Second,
-		// WriteTimeout: 0 — fasthttp ставит write-deadline на весь ответ
-		// один раз, поэтому лимит 10 мин обрывал бы стримы/скачивания
-		// больших файлов. Защита от slowloris остаётся на ReadTimeout и
-		// IdleTimeout.
-		WriteTimeout: 0,
+		// Конечный WriteTimeout: 10 мин обрывали большие стримы, но
+		// бесконечно висящий медленный читатель занимает соединение из
+		// общего пула. 60 минут покрывает даже большие файлы.
+		WriteTimeout: 60 * time.Minute,
 		IdleTimeout:  60 * time.Second,
+		// Потоковый разбор тела: upload не буферизует файл целиком в памяти
+		// (multipart.NewReader пишет сразу во временный файл). Формы
+		// обложек разбираются лениво самим fasthttp.
+		StreamRequestBody:            true,
+		DisablePreParseMultipartForm: true,
 		// Запасной глобальный лимит тела: реальные per-route лимиты задаёт
 		// HeaderReceived (см. выше), это значение — только fallback.
 		BodyLimit: int(min(cfg.Server.MaxUploadSize, globalBodyLimit)),
@@ -467,7 +484,7 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		importH: importHandler, maintenance: maintenanceHandler, trash: trashHandler,
 		lyrics: lyricsHandler, artist: artistHandler, download: downloadHandler,
 	}
-	if err := registerRoutes(fiberApp, cfg, h, limiters, jwtService, userRepo); err != nil {
+	if err := registerRoutes(fiberApp, cfg, h, limiters, jwtService, userRepo, refreshTokenRepo); err != nil {
 		return nil, err
 	}
 

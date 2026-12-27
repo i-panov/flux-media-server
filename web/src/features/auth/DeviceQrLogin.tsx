@@ -48,11 +48,13 @@ export function DeviceQrLogin() {
 		if (data === null || status !== "waiting") return;
 		let cancelled = false;
 		let timer: ReturnType<typeof setTimeout> | undefined;
+		let failures = 0;
 		const tick = async () => {
 			try {
 				const result = await pollDeviceCode(data.device_code);
 				if (cancelled) return;
 				if (result.status === "ok") {
+					failures = 0;
 					adoptSessionUser(result.user);
 					if (redirectTo !== undefined) {
 						try {
@@ -71,12 +73,21 @@ export function DeviceQrLogin() {
 					return;
 				}
 				if (result.status === "pending") {
+					failures = 0;
 					timer = setTimeout(() => void tick(), data.interval * 1000);
 					return;
 				}
 				setStatus(result.status === "expired" ? "expired" : "error");
 			} catch {
-				if (!cancelled) setStatus("error");
+				if (cancelled) return;
+				failures += 1;
+				if (failures >= 5) {
+					setStatus("error");
+					return;
+				}
+				// Транзиентный обрыв/429/5xx опроса не должен обрывать QR-вход:
+				// пробуем на следующем тике, а не создаём новый код.
+				timer = setTimeout(() => void tick(), data.interval * 1000);
 			}
 		};
 		timer = setTimeout(() => void tick(), data.interval * 1000);

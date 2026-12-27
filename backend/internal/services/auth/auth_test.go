@@ -73,9 +73,11 @@ func TestOTPStoreFull(t *testing.T) {
 	_, err = store.Generate("user2@example.com")
 	assert.NoError(t, err)
 
-	// Third unique address should fail
+	// При переполнении вытесняется самая старая запись, чтобы новые
+	// пользователи не оставались заблокированными.
 	_, err = store.Generate("user3@example.com")
-	assert.ErrorIs(t, err, ErrOTPStoreFull)
+	assert.NoError(t, err)
+	assert.False(t, store.Verify("user1@example.com", "000000"))
 }
 
 func TestOTPStoreOverwriteSameAddress(t *testing.T) {

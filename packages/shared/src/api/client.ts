@@ -98,6 +98,21 @@ function scheduleRefresh(): Promise<void> {
 		// не должна отменять refresh для всех ожидающих.
 		refreshInflight = config.transport
 			.refresh(config.baseUrl, controller.signal)
+			.catch((error: unknown) => {
+				// Таймаут refresh через AbortController не должен утекать как
+				// AbortError: для вызывающего кода это RefreshError(0), иначе
+				// mobile принимает его за сетевую ошибку и ретраит ~95 секунд.
+				if (error instanceof RefreshError) {
+					throw error;
+				}
+				if (
+					controller.signal.aborted ||
+					(error instanceof Error && error.name === "AbortError")
+				) {
+					throw new RefreshError(0, "Token refresh timed out");
+				}
+				throw error;
+			})
 			.finally(() => {
 				clearTimeout(timer);
 				if (refreshInflightEpoch === epoch) {

@@ -114,7 +114,7 @@ describe("exportDownload", () => {
 			mimeType: "video/mp4",
 			dialogTitle: DIALOG,
 		});
-		expect(mocks.deleteAsync).toHaveBeenCalledTimes(2);
+		expect(mocks.deleteAsync).toHaveBeenCalledTimes(1);
 		for (const [path] of mocks.deleteAsync.mock.calls) {
 			expect(path).toBe(STAGE_DIR);
 		}

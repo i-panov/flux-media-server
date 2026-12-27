@@ -5,7 +5,7 @@ summary: Go-сервис на Fiber + GORM + SQLite: composition root, слои 
 tags: [module, backend, go, fiber, gorm, sqlite]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-18
+updated: 2026-12-27
 ---
 
 # mod-backend — Go API, очереди и хранилище
@@ -14,7 +14,7 @@ updated: 2026-12-18
 
 Backend — слой, владеющий данными и отдающий API обоим клиентам. Стек: Go 1.27, Fiber, GORM, SQLite через CGO-драйвер `mattn/go-sqlite3`.[^1] Модуль называется `flux`, а не `flux-media-server` — это важно для импортов внутри репозитория.[^2]
 
-Точка сборки — пакет `backend/internal/app`: `app.go` (DI и `New`), `routes.go` (маршруты), `middleware.go` (цепочка middleware), `limiters.go` (бюджеты), `background.go` (watcher, сканы, чистка токенов), `lifecycle.go` (`Listen`, `Shutdown`).[^3] Слои разделены по ответственности: `handlers/` принимает `*fiber.Ctx` и формирует ответы через `response.Error()`/`response.OK()`, `repository/` — доступ к данным; интерфейсы обоих слоёв вынесены в отдельные `interfaces.go`.[^4] Пакет `services/` разбит на подпакеты (2026-12-12): `services/auth` (OTP и JWT), `services/library` (сканер, watcher, streamer, превью, метаданные файлов, проверки путей и диска), `services/jobs` (очереди upload/transcode/extract на общем каркасе `queue.go`, нарезка клипов, media-loader, импорт) и `services/svcutils` (общий recover фоновых задач). Корневой `services` — фасад с алиасами для существующих импортов; новый код импортирует конкретный подпакет. Модели — GORM-структуры в `models/`. Миграции — на `github.com/pressly/goose/v3` в пакете `repository/migrations/` (Verified 2026-12-14 по `migrations/run.go`): Go-версии `v01`…`v16` сохранены с номерами и идемпотентностью, SQL-baseline v17 через `embed` создаёт текущую схему с нуля, существующие установки (есть таблица `media`) получают v17 как применённую без выполнения SQL. Формат таблицы `schema_migrations` (`version`, `applied_at`) сохранён кастомным `goose.Store`, актуальная версия — `migrations.LatestVersion = 17`; `db.go` — bootstrap, `AutoMigrate`, триггеры и сиды.[^5]
+Точка сборки — пакет `backend/internal/app`: `app.go` (DI и `New`), `routes.go` (маршруты), `middleware.go` (цепочка middleware), `limiters.go` (бюджеты), `background.go` (watcher, сканы, чистка токенов), `lifecycle.go` (`Listen`, `Shutdown`).[^3] Слои разделены по ответственности: `handlers/` принимает `*fiber.Ctx` и формирует ответы через `response.Error()`/`response.OK()`, `repository/` — доступ к данным; интерфейсы обоих слоёв вынесены в отдельные `interfaces.go`.[^4] Пакет `services/` разбит на подпакеты (2026-12-12): `services/auth` (OTP и JWT), `services/library` (сканер, watcher, streamer, превью, метаданные файлов, проверки путей и диска), `services/jobs` (очереди upload/transcode/extract на общем каркасе `queue.go`, нарезка клипов, media-loader, импорт) и `services/svcutils` (общий recover фоновых задач). Корневой `services` — фасад с алиасами для существующих импортов; новый код импортирует конкретный подпакет. Модели — GORM-структуры в `models/`. Миграции — на `github.com/pressly/goose/v3` в пакете `repository/migrations/` (Verified 2026-12-14 по `migrations/run.go`): Go-версии `v01`…`v16` сохранены с номерами и идемпотентностью, SQL-baseline v17 через `embed` создаёт текущую схему с нуля, существующие установки (есть таблица `media`) получают v17 как применённую без выполнения SQL. Формат таблицы `schema_migrations` (`version`, `applied_at`) сохранён кастомным `goose.Store`, актуальная версия — `migrations.LatestVersion = 18`; `db.go` — bootstrap, `AutoMigrate` (только тесты), `FinalizeSchema` (индексы/сиды/триггеры в production), триггеры и сиды. С 2026-12-27 production не запускает GORM AutoMigrate: перед миграциями снимается автобэкап SQLite (`VACUUM INTO`, 3 копии), схему ведут goose-миграции; существующие БД получают версии новее v17 (источник: docs/review-2026-12-26.md, backend/internal/app/app.go, repository/backup.go, migrations/run.go).[^5]
 
 Фоновая работа вынесена в очереди upload/transcode/extract. Они стартуют не сразу, а после создания каталогов и валидации `contentDirs`; при остановке `Shutdown` дожидается скана, backfill dimensions, импорта, media-loader, проходов обслуживания и чистки auth-токенов.[^6] Настройки инстанса хранятся в key/value-таблице `settings`: persisted-значение вроде `storage.auto_cleanup_originals` перекрывает YAML, а конфиг остаётся fallback'ом.[^7]
 
@@ -49,6 +49,16 @@ Backend — слой, владеющий данными и отдающий API 
 - [[src-agents](pages/src-agents.md)] — слои, очереди, миграции, настройки, паттерны
 - [[src-readme](pages/src-readme.md)] — требования, запуск, Docker, конфигурация, память при загрузке
 - [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] — целостность библиотеки, shutdown, DoS-лимиты
+
+## Ревью 2026-12-26 (исправлено 2026-12-27)
+
+Источник: `docs/review-2026-12-26.md`, `docs/STATE.md` §2.1.
+
+- Аудиоклипы публикуются в `audio_path` (не в карантин), `OriginalDelete` защищает файл с записью Media.
+- Периодический скан пропускает файлы с прежними size+mtime (`media.file_mtime`), дефолтный интервал 900 с, новый каталог сканируется watcher'ом.
+- SendFile экранирует путь (`EscapedPath`) во всех точках; upload — потоковый multipart с проверкой `media_type` по расширению.
+- AuthMiddleware проверяет живой `sid` (TTL-кэш 10 с), Refresh различает 401/500 и идемпотентно ротирует токен в окне перекрытия; OTP-lockout снимается перевыпуском, pepper выводится из jwt_secret.
+- ffmpeg ограничен `-protocol_whitelist file`, ошибки Direct не ретраятся, краш после Create распознаётся как свой media_id; lyrics/теги/коллекции/сортировки закрыты по P3.
 
 ## Related Concepts
 

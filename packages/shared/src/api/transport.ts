@@ -89,17 +89,9 @@ export function createTokenTransport(
 				signal,
 			});
 			if (!response.ok) {
-				// 401/400 — refresh-токен мёртв: пара больше не нужна,
-				// иначе каждый старт снова пытается им обновиться.
-				// Удаляем только ту пару, которую отправляли: параллельный
-				// логин мог уже записать новую.
-				if (response.status === 401 || response.status === 400) {
-					const stored = await store.get(REFRESH_TOKEN_KEY);
-					if (epoch() === startedIn && stored === refreshToken) {
-						await store.del(ACCESS_TOKEN_KEY);
-						await store.del(REFRESH_TOKEN_KEY);
-					}
-				}
+				// Не удаляем пару здесь: 401 на refresh мог быть ложным
+				// (например, сбой БД на сервере). Чистка — только после
+				// подтверждённого onAuthFailure в client.ts.
 				throw new RefreshError(
 					response.status,
 					`Token refresh failed: ${response.status}`,
@@ -139,8 +131,18 @@ export function createTokenTransport(
 			if (stored !== refreshToken) {
 				throw new RefreshError(0, "Refresh token changed during refresh");
 			}
-			await store.set(ACCESS_TOKEN_KEY, token);
-			await store.set(REFRESH_TOKEN_KEY, nextRefresh);
+			// Пишем refresh первым: при сбое между записями не останется
+			// новый access со старым refresh. При ошибке чистим пару.
+			try {
+				await store.set(REFRESH_TOKEN_KEY, nextRefresh);
+				await store.set(ACCESS_TOKEN_KEY, token);
+			} catch (error) {
+				await Promise.allSettled([
+					store.del(ACCESS_TOKEN_KEY),
+					store.del(REFRESH_TOKEN_KEY),
+				]);
+				throw error;
+			}
 		},
 	};
 }

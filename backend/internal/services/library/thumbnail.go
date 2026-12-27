@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/exec"
@@ -164,6 +165,7 @@ func (s *ThumbnailService) generateVideoThumbnail(ctx context.Context, mediaID u
 	cmdCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(cmdCtx, "ffmpeg",
+		"-protocol_whitelist", "file",
 		"-ss", ss,
 		"-i", filePath,
 		"-vframes", "1",
@@ -216,6 +218,7 @@ func (s *ThumbnailService) generateImageThumbnail(ctx context.Context, mediaID u
 		imageThumbMaxSide, imageThumbMaxSide,
 	)
 	cmd := exec.CommandContext(cmdCtx, "ffmpeg",
+		"-protocol_whitelist", "file",
 		"-i", filePath,
 		"-vf", scale,
 		"-frames:v", "1",
@@ -272,6 +275,7 @@ func (s *ThumbnailService) extractEmbeddedArt(ctx context.Context, mediaID uint,
 	cmdCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(cmdCtx, "ffmpeg",
+		"-protocol_whitelist", "file",
 		"-i", filePath,
 		"-an", "-vcodec", "copy",
 		"-y", tmpPath,
@@ -330,7 +334,7 @@ func detectImageFormat(path string) string {
 	defer f.Close()
 
 	head := make([]byte, 12)
-	n, _ := f.Read(head)
+	n, _ := io.ReadFull(f, head)
 	if ext := ImageExtBySignature(head[:n]); ext != "" {
 		return ext
 	}
@@ -350,10 +354,33 @@ func (s *ThumbnailService) GenerateCoverFromFrame(ctx context.Context, mediaID u
 		return ""
 	}
 	final := s.CoverPathForExt(mediaID, ".jpg")
-	// #nosec G703 -- путь строится из числового mediaID, не из пользовательской строки.
-	if err := os.WriteFile(final, data, 0o600); err != nil {
-		log.Printf("thumb: write cover from frame %d: %v", mediaID, err)
+	tmp, err := os.CreateTemp(s.thumbnailsDir, fmt.Sprintf("%d-coverframe-*.jpg", mediaID))
+	if err != nil {
+		log.Printf("thumb: temp cover from frame %d: %v", mediaID, err)
 		return ""
+	}
+	tmpName := tmp.Name()
+	if err := tmp.Chmod(0o644); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+		return ""
+	}
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+		return ""
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpName)
+		return ""
+	}
+	if err := os.Rename(tmpName, final); err != nil {
+		_ = os.Remove(tmpName)
+		log.Printf("thumb: commit cover from frame %d: %v", mediaID, err)
+		return ""
+	}
+	for _, ext := range []string{".png", ".webp", ".gif"} {
+		_ = os.Remove(s.CoverPathForExt(mediaID, ext))
 	}
 	return final
 }

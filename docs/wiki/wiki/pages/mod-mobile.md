@@ -5,14 +5,14 @@ summary: Mobile на Expo + expo-router: маршруты app/, SecureStore-се
 tags: [module, mobile, expo, react-native, secure-store]
 sources: [src-agents, src-readme, src-fixes-2026-11-25, src-device-code-auth]
 created: 2026-11-30
-updated: 2026-12-24
+updated: 2026-12-27
 ---
 
 # mod-mobile — Expo-клиент
 
 ## Description
 
-Mobile — Expo-приложение на expo-router с паритетом основных функций web: OTP-вход, видео (поиск и сортировка, детали, плеер, resume, скорость, fullscreen, PiP), аудио (поиск и сортировка, очередь, shuffle/repeat, фон и lock screen, lyrics, артисты), библиотека (continue watching, избранное, коллекции с bulk, корзина), загрузка и метаданные, offline-скачивание и экспорт, тема и локали ru/en.[^1] Текущий релиз — 0.1.63 (versionCode 81).[^2]
+Mobile — Expo-приложение на expo-router с паритетом основных функций web: OTP-вход, видео (поиск и сортировка, детали, плеер, resume, скорость, fullscreen, PiP), аудио (поиск и сортировка, очередь, shuffle/repeat, фон и lock screen, lyrics, артисты), библиотека (continue watching, избранное, коллекции с bulk, корзина), загрузка и метаданные, offline-скачивание и экспорт, тема и локали ru/en.[^1] Текущий релиз — 0.1.64 (versionCode 82).[^2]
 
 Маршруты описаны в `app/`: табы `(tabs)/{video,audio,memes,settings}`, плюс `index`, `login`, `server`, `video/[id]`, `audio/[id]`, `player`, `artists/{index,[id]}`, `collections/[id]`, `upload`, `trash`, `downloads`, `activate`, `devices`, `media/[id]/edit`.[^3] Доменная логика разложена по `src/`: `auth/` (сессия, logout, `SessionResetProvider`, `AuthGate`), `api/` (shared `CoreFetcher` + query-хуки), `media/` (`authSource`/`imageSource`, `useAuthImageSource`), `player/` (`AudioProvider`, `AudioBar`, `VideoPlayer`, очередь, прогресс, offline-source), `downloads/` (`DownloadProvider`, индекс, лимит кеша, экспорт), `collections/`, `artists/`, `upload/`, `lyrics/`, `theme/`, `i18n/`, `components/`.[^4]
 
@@ -59,6 +59,18 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 - [[src-agents](pages/src-agents.md)] — команды, структура `app/` и `src/`, инварианты сессии
 - [[src-readme](pages/src-readme.md)] — перечень функций, ограничения, сборка бандла
 - [[src-fixes-2026-11-25](pages/src-fixes-2026-11-25.md)] — субтитры, теги, сессия, мемы
+
+## Ревью 2026-12-26 (исправлено 2026-12-27)
+
+Источник: `docs/review-2026-12-26.md`, `docs/STATE.md` §2.1.
+
+- Сессия: транспорт shared не удаляет токены до подтверждённого `onAuthFailure`; mobile чистит SecureStore в обработчике, таймаут refresh даёт `RefreshError(0)`.
+- Опрос загрузок вынесен в shared `pollUploadStatus` (ретраи/бэкофф); при исчерпании job сохраняется, «Повторить» продолжает опрос без перезаливки.
+- Коллекции/каталог: страница коллекции читает `GET /collections/:id`, иерархия и пикеры — все страницы (`fetchAllCollections`/`fetchAllWorks`/`fetchAllFranchises`).
+- Видеоплеер: собственный полноэкранный Modal с `PlayerControls` и субтитрами (выбор дорожки не сбрасывается), системный fullscreen отключён; таймлайны видео/аудио поддерживают протяжку, кнопка CC 44 pt.
+- Аудио: очередь ограничена 500 треками, снимок пишется с дебаунсом 400 мс; выбор дубликата — по `queueIndex`; очистка очереди и удаление скачанного — с подтверждением.
+- Offline/экспорт: экран отсутствующей загрузки показывает кнопки вместо вечного спиннера; индекс не теряется при параллельном вытеснении; staging для share sheet не удаляется сразу.
+- Прочее: приватные диапазоны URL, `TagsSheet` с ошибкой/retry, i18n `upload.connectionLost`.
 
 ## Related Concepts
 

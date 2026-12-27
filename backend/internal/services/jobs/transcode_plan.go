@@ -250,7 +250,7 @@ func audioCodecArgs(codecs []string) []string {
 // текстовые субтитры — в mov_text. `-n`: перезапись — только через
 // проверку уникальности и commit после успеха.
 func FFmpegConvertArgs(src, dst string, plan NormalizePlan, crf int, preset string, maxHeight int) []string {
-	args := []string{"-i", src, "-n"}
+	args := []string{"-protocol_whitelist", "file", "-i", src, "-n"}
 	args = append(args, ffmpegStreamMaps(plan)...)
 	args = append(args, "-c:v", "libx264", "-preset", preset, "-crf", strconv.Itoa(crf))
 	// Форсируем 8-bit 4:2:0: иначе libx264 сохранит 10-bit исходника
@@ -267,7 +267,7 @@ func FFmpegConvertArgs(src, dst string, plan NormalizePlan, crf int, preset stri
 // FFmpegAudioFixArgs — видео копией, аудио выборочно в AAC. Для файлов,
 // чьё видео уже в порядке: на порядки дешевле полного транскода.
 func FFmpegAudioFixArgs(src, dst string, plan NormalizePlan) []string {
-	args := []string{"-i", src, "-n"}
+	args := []string{"-protocol_whitelist", "file", "-i", src, "-n"}
 	args = append(args, ffmpegStreamMaps(plan)...)
 	args = append(args, "-c:v", "copy")
 	args = append(args, audioCodecArgs(plan.AudioCodecs)...)
@@ -278,7 +278,7 @@ func FFmpegAudioFixArgs(src, dst string, plan NormalizePlan) []string {
 // FFmpegRemuxArgs — смена контейнера без перекодирования. Вызывается
 // только для полностью совместимых файлов (проверяет классификатор).
 func FFmpegRemuxArgs(src, dst string, plan NormalizePlan) []string {
-	args := []string{"-i", src, "-n"}
+	args := []string{"-protocol_whitelist", "file", "-i", src, "-n"}
 	args = append(args, ffmpegStreamMaps(plan)...)
 	args = append(args, "-c", "copy", "-c:s", "mov_text", "-movflags", "+faststart")
 	return append(args, dst)
@@ -292,6 +292,7 @@ func FFmpegRemuxArgs(src, dst string, plan NormalizePlan) []string {
 // перегенерируем, ретрай не должен спотыкаться о прошлую попытку).
 func FFmpegSubExtractArgs(src string, sub SubTrack, output string) []string {
 	return []string{
+		"-protocol_whitelist", "file",
 		"-i", src,
 		"-map", fmt.Sprintf("0:%d", sub.Index),
 		"-c:s", "webvtt",

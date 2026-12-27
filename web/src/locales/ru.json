@@ -329,7 +329,7 @@
 	"admin.originals.download": "Скачать",
 	"admin.originals.delete": "Удалить",
 	"admin.originals.deleteTitle": "Удалить оригинал?",
-	"admin.originals.deleteConfirm": "Файл будет удалён из карантина без возможности восстановления.",
+	"admin.originals.deleteConfirm": "Файл «{{name}}» будет удалён из карантина без возможности восстановления.",
 	"admin.originals.status.untracked": "Без задания",
 	"admin.originals.status.orphaned": "Без копии",
 	"admin.users.title": "Пользователи",
@@ -606,5 +606,8 @@
 	"theme.mode.light": "Тема: светлая",
 	"theme.mode.dark": "Тема: тёмная",
 	"common.downloaded": "Готово",
-	"player.nowPlaying": "Сейчас играет"
+	"player.nowPlaying": "Сейчас играет",
+	"upload.connectionLost": "Соединение потеряно. Нажмите «Повторить», чтобы продолжить ожидание.",
+	"player.clearQueue": "Очистить очередь",
+	"clip.namePlaceholder": "{{title}} — фрагмент"
 }

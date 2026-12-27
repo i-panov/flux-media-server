@@ -1,3 +1,4 @@
+import { buildProgressPayload, resumePosition } from "@flux/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	useDeleteProgress,
@@ -7,9 +8,6 @@ import {
 
 // Позиция уходит на сервер не чаще раза в столько секунд воспроизведения.
 const SAVE_EVERY_SECONDS = 10;
-// Ближе этого к концу считаем просмотр завершённым.
-const COMPLETED_TAIL_SECONDS = 5;
-
 // Общий прогресс для видео и аудио: HTMLMediaElement, поэтому тип элемента
 // задаёт вызывающий (HTMLVideoElement / HTMLAudioElement).
 //
@@ -91,12 +89,7 @@ export function useMediaProgress<E extends HTMLMediaElement>(
 				return;
 			}
 			savedPosition.current = pos;
-			send.current({
-				mediaId: id,
-				position: pos,
-				duration: dur,
-				completed: dur > 0 && pos >= dur - COMPLETED_TAIL_SECONDS,
-			});
+			send.current(buildProgressPayload(id, pos, dur));
 		},
 		[persist],
 	);
@@ -182,14 +175,21 @@ export function useMediaProgress<E extends HTMLMediaElement>(
 		if (el === null) {
 			return;
 		}
-		const position = data?.position ?? 0;
-		const duration = Number.isFinite(el.duration) ? el.duration : 0;
-		if (position <= 0 || (duration > 0 && position > duration)) {
-			return;
-		}
 		if (el.currentTime > restoreDriftSeconds) {
 			return;
 		}
+		const duration = Number.isFinite(el.duration) ? el.duration : 0;
+		// Единый с mobile порог завершения (90%): досмотр с 95% минуты
+		// больше не возвращает на последнюю секунду и не висит в «Продолжить».
+		const target = resumePosition(data, {
+			duration,
+			currentPosition: 0,
+			hasStarted: false,
+		});
+		if (target === null) {
+			return;
+		}
+		const position = target;
 		el.currentTime = position;
 		lastPosition.current = position;
 		if (duration > 0) {

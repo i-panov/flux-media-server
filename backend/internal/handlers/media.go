@@ -394,7 +394,7 @@ func (h *MediaHandler) serveStream(c *fiber.Ctx, id uint) error {
 	// SendFile сам возвращает 404 (fiber.Error) для отсутствующего файла.
 	// Отдельный os.Stat не нужен — он давал бы лишний системный вызов,
 	// а fasthttp всё равно проверяет файл при отправке.
-	if err := c.SendFile((&url.URL{Path: resolvedPath}).EscapedPath()); err != nil {
+	if err := sendFilePath(c, resolvedPath); err != nil {
 		var fiberErr *fiber.Error
 		if errors.As(err, &fiberErr) && fiberErr.Code == fiber.StatusNotFound {
 			// Не возвращаем текст ошибки SendFile — он содержит путь ФС.

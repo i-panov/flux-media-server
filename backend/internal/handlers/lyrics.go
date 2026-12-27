@@ -87,6 +87,10 @@ func (h *LyricsHandler) UpsertLyrics(c *fiber.Ctx) error {
 	// translation/sync_data when only lyrics_text is being saved.
 	// Clear opts out: empty fields then erase the stored values.
 	existing, findErr := h.lyricsRepo.FindByMediaID(ctx, mediaID)
+	if findErr != nil && !errors.Is(findErr, gorm.ErrRecordNotFound) {
+		log.Printf("FindLyrics: %v", findErr)
+		return response.Error(c, fiber.StatusInternalServerError, "Failed to load lyrics")
+	}
 	if findErr == nil && existing != nil {
 		// Preserve the ID so OnConflict updates the existing row.
 		lyrics.ID = existing.ID

@@ -421,6 +421,12 @@ export function resolveTVRemoteAction(
 		if (event.target.closest(SLIDER_SELECTOR) !== null) {
 			return null;
 		}
+		// На странице аудиоплеера стрелки уже обрабатывает spatial-корень
+		// (seek/volume/навигация). Глобальный обработчик здесь дублировал бы
+		// каждую стрелку пульта, поэтому отдаём их странице.
+		if (event.target.closest('[data-tv-page-root="true"]') !== null) {
+			return null;
+		}
 	}
 	switch (event.key) {
 		case "ArrowLeft":

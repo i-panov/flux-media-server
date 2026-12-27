@@ -191,8 +191,6 @@ func randomUserCode() (string, error) {
 	}
 }
 
-// normalizeUserCode принимает код с пробелами/дефисами и цифровую
-// клавиатуру: "482 913" -> "482913".
 func hashPrefix(hash string) string {
 	if len(hash) > 8 {
 		return hash[:8]
@@ -200,6 +198,8 @@ func hashPrefix(hash string) string {
 	return hash
 }
 
+// normalizeUserCode принимает код с пробелами/дефисами и цифровую
+// клавиатуру: "482 913" -> "482913".
 func normalizeUserCode(value string) string {
 	var digits strings.Builder
 	for _, r := range value {
@@ -263,11 +263,11 @@ func normalizeDeviceID(raw string) (string, error) {
 func normalizeDeviceLabel(name, platform string) (string, string) {
 	name = strings.TrimSpace(name)
 	platform = strings.ToLower(strings.TrimSpace(platform))
-	if len(name) > 120 {
-		name = name[:120]
+	if runes := []rune(name); len(runes) > 120 {
+		name = string(runes[:120])
 	}
-	if len(platform) > 32 {
-		platform = platform[:32]
+	if runes := []rune(platform); len(runes) > 32 {
+		platform = string(runes[:32])
 	}
 	if name == "" {
 		switch platform {
@@ -783,7 +783,7 @@ func (h *AuthHandler) RequestCode(c *fiber.Ctx) error {
 		if err := h.smtpClient.SendCodeContext(c.UserContext(), req.Email, code, expiryMinutes); err != nil {
 			// Письмо не ушло — удаляем сгенерированный код из стора, чтобы
 			// не оставлять рабочий OTP без уведомления пользователя.
-			h.otpStore.Remove(req.Email)
+			h.otpStore.RemoveCode(req.Email, code)
 			return response.Error(c, fiber.StatusInternalServerError, "Failed to send code")
 		}
 	}
@@ -811,6 +811,12 @@ func (h *AuthHandler) VerifyCode(c *fiber.Ctx) error {
 	if req.Code == "" {
 		return response.Error(c, fiber.StatusBadRequest, "Code is required")
 	}
+	// Валидируем device_id до расходования одноразового OTP: иначе
+	// опечатка клиента сжигала код и заставляла запрашивать новый.
+	deviceID, err := normalizeDeviceID(req.DeviceID)
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "Invalid device_id")
+	}
 
 	if !h.otpStore.Verify(req.Email, req.Code) {
 		return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired code")
@@ -833,10 +839,6 @@ func (h *AuthHandler) VerifyCode(c *fiber.Ctx) error {
 	}
 
 	name, platform := h.deviceLabelForRequest(c, req.DeviceName, req.Platform)
-	deviceID, err := normalizeDeviceID(req.DeviceID)
-	if err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "Invalid device_id")
-	}
 	payload, err := h.issueSession(c, user, deviceID, name, platform)
 	if err != nil {
 		log.Printf("Failed to create session: %v", err)
@@ -1008,28 +1010,54 @@ func (h *AuthHandler) Refresh(c *fiber.Ctx) error {
 
 	user, err := h.userRepo.FindByID(ctx, claims.UserID)
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired refresh token")
+		}
+		log.Printf("Refresh: find user %d: %v", claims.UserID, err)
+		return response.Error(c, fiber.StatusInternalServerError, "Failed to load session")
+	}
+
+	// Запись refresh-токена нужна и для sid, и чтобы отличить неизвестный
+	// токен (401) от временного сбоя БД (500, клиент не должен разлогиниться).
+	record, err := h.refreshTokenDB.FindByToken(ctx, refreshToken)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			log.Printf("refresh token rejected: user=%d (unknown or expired)", user.ID)
+			return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired refresh token")
+		}
+		log.Printf("Refresh: find token: %v", err)
+		return response.Error(c, fiber.StatusInternalServerError, "Failed to load session")
+	}
+	if !record.ExpiresAt.After(time.Now()) {
 		return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired refresh token")
 	}
 
 	// Новая пара сохраняет sid (device_id) сессии: signed stream URL
 	// отзываются вместе с logout/revoke устройства.
 	sessionID := claims.SessionID
-	if record, findErr := h.refreshTokenDB.FindByToken(ctx, refreshToken); findErr == nil && record.DeviceID != "" {
+	if record.DeviceID != "" {
 		sessionID = record.DeviceID
 	}
-	tokens, err := h.jwtService.GenerateTokenPairForSession(user.ID, user.Email, sessionID)
+	accessToken, err := h.jwtService.GenerateAccessTokenForSession(user.ID, user.Email, sessionID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to generate tokens")
 	}
 
-	// Rotate atomically: старый токен живёт ещё refreshRotationOverlap,
-	// чтобы потерянный ответ (убитое приложение, обрыв) не выбивал из
-	// аккаунта. RotateToken возвращает сохранённый новый токен; в ответ
-	// отдаём только что сгенерированный из GenerateTokenPair.
+	// Ротация идемпотентна: повторный refresh старым токеном в окне
+	// перекрытия возвращает ту же пару замены, а не создаёт скрытую ветку.
 	refreshExpiry := time.Duration(h.config.Auth.RefreshExpiry) * time.Hour
-	if _, err := h.refreshTokenDB.RotateToken(ctx, refreshToken, user.ID, tokens.RefreshToken, time.Now().Add(refreshExpiry)); err != nil {
-		// A missing row means the token was already rotated (replay) or
-		// revoked — treat it as an auth failure, not a server error.
+	issuedAt := time.Now().UTC().Truncate(time.Second)
+	expiresAt := issuedAt.Add(refreshExpiry)
+	candidateRefresh, err := h.jwtService.GenerateRotatedRefreshToken(
+		user.ID, user.Email, sessionID, refreshToken, issuedAt, expiresAt,
+	)
+	if err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, "Failed to generate tokens")
+	}
+	replacement, alreadyRotated, err := h.refreshTokenDB.RotateTokenOnce(
+		ctx, refreshToken, user.ID, candidateRefresh, issuedAt, expiresAt,
+	)
+	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			// Токен неизвестен: истекло окно перекрытия после ротации,
 			// сессия отозвана или токен подделан. Семью сессий НЕ отзываем:
@@ -1042,11 +1070,25 @@ func (h *AuthHandler) Refresh(c *fiber.Ctx) error {
 		log.Printf("Failed to rotate refresh token: %v", err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to rotate session")
 	}
+	refreshOut := candidateRefresh
+	if alreadyRotated {
+		// Восстанавливаем ту же строку замены детерминированно из старого
+		// токена и времени её создания — сырой токен в БД не хранится.
+		refreshOut, err = h.jwtService.GenerateRotatedRefreshToken(
+			user.ID, user.Email, sessionID, refreshToken,
+			replacement.CreatedAt.UTC().Truncate(time.Second),
+			replacement.ExpiresAt.UTC().Truncate(time.Second),
+		)
+		if err != nil || repository.HashRefreshToken(refreshOut) != replacement.Token {
+			log.Printf("Refresh: reconstruct rotated token for user %d failed", user.ID)
+			return response.Error(c, fiber.StatusInternalServerError, "Failed to rotate session")
+		}
+	}
 
-	h.setSessionCookies(c, tokens.AccessToken, tokens.RefreshToken)
+	h.setSessionCookies(c, accessToken, refreshOut)
 
 	return response.OK(c, fiber.Map{
-		"token":         tokens.AccessToken,
-		"refresh_token": tokens.RefreshToken,
+		"token":         accessToken,
+		"refresh_token": refreshOut,
 	})
 }

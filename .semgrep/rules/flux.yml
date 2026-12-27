@@ -4,7 +4,7 @@ rules:
     message: >
       Dynamic code evaluation is an XSS/prototype-pollution vector.
       Avoid eval/new Function/document.write/innerHTML in app code.
-    severity: WARNING
+    severity: ERROR
     patterns:
       - pattern-either:
           - pattern: eval($X)
@@ -19,7 +19,7 @@ rules:
       Inline http.Client without explicit timeout/transport policy. Prefer a
       shared client if one exists; annotate allowlisted exceptions with
       // nosemgrep: flux-inline-http-client.
-    severity: WARNING
+    severity: ERROR
     patterns:
       - pattern-either:
           - pattern: http.Client{}
