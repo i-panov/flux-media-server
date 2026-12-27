@@ -70,7 +70,8 @@ func TestListEndpointsArePaginated(t *testing.T) {
 		}, nil))
 		media := models.Media{Title: "Фильм", Type: models.MediaTypeVideo, FilePath: "/lib/" + string(rune('a'+i)) + ".mkv"}
 		require.NoError(t, mediaRepo.Create(ctx, &media))
-		require.NoError(t, itemRepo.Add(ctx, &models.CollectionItem{CollectionID: 1, MediaID: media.ID, Position: i}))
+		_, err := itemRepo.AddItemAtomic(ctx, 1, media.ID)
+		require.NoError(t, err)
 	}
 
 	app := fiber.New()

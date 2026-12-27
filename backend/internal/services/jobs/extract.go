@@ -294,7 +294,7 @@ func (q *ExtractService) Enqueue(sourceID uint) (uint, error) {
 // Get возвращает копию статуса задания. ok=false — задания нет.
 // Сначала карта, затем БД: завершённые (но ещё не выметенные) строки
 // переживают даже вытеснение из памяти.
-func (q *ExtractService) Get(id uint) (status, errMsg string, mediaID uint, ok bool) {
+func (q *ExtractService) GetResult(id uint) (status, errMsg string, mediaID uint, ok bool, err error) {
 	q.mu.Lock()
 	job, found := q.jobs[id]
 	var st, em string
@@ -304,13 +304,21 @@ func (q *ExtractService) Get(id uint) (status, errMsg string, mediaID uint, ok b
 	}
 	q.mu.Unlock()
 	if found {
-		return st, em, mid, true
+		return st, em, mid, true, nil
 	}
-	row, err := q.tasks.Get(context.Background(), id)
-	if err != nil {
-		return "", "", 0, false
+	row, dbErr := q.tasks.Get(context.Background(), id)
+	if dbErr != nil {
+		if errors.Is(dbErr, gorm.ErrRecordNotFound) {
+			return "", "", 0, false, nil
+		}
+		return "", "", 0, false, dbErr
 	}
-	return row.Status, row.Error, row.MediaID, true
+	return row.Status, row.Error, row.MediaID, true, nil
+}
+
+func (q *ExtractService) Get(id uint) (status, errMsg string, mediaID uint, ok bool) {
+	st, em, mid, found, _ := q.GetResult(id)
+	return st, em, mid, found
 }
 
 // Cancel отменяет задание, если оно ещё не завершено: убивает запущенный

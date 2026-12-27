@@ -265,6 +265,7 @@ async function requestWithRefresh<T>(
 const healthSchema = z.object({
 	status: z.string(),
 	version: z.string(),
+	max_upload_size: z.number().optional(),
 });
 
 export type HealthResponse = z.infer<typeof healthSchema>;

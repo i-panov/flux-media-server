@@ -1,7 +1,9 @@
 import {
+	formatFileSize,
 	MAX_UPLOAD_BYTES,
 	pollUploadStatus,
 	UPLOAD_POLL_INTERVAL_MS,
+	useHealthQuery,
 } from "@flux/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import pLimit from "p-limit";
@@ -187,6 +189,8 @@ export function useUploadQueue(
 ) {
 	const queryClient = useQueryClient();
 	const { t } = useTranslation();
+	const health = useHealthQuery();
+	const maxUploadBytes = health.data?.max_upload_size ?? MAX_UPLOAD_BYTES;
 	const [items, setItems] = useState<QueueItem[]>([]);
 	const counter = useRef(0);
 	const tokens = useRef(new Map<string, number>());
@@ -310,12 +314,12 @@ export function useUploadQueue(
 		}
 		// Проверка на входе, а не только в addFiles: retry/force тоже не
 		// должны заливать заведомо непроходной файл.
-		if (item.file.size > MAX_UPLOAD_BYTES) {
+		if (item.file.size > maxUploadBytes) {
 			updateItem(item.key, {
 				status: "error",
 				progress: null,
 				error: t("upload.tooLarge", {
-					size: Math.round(MAX_UPLOAD_BYTES / 1024 ** 3),
+					limit: formatFileSize(maxUploadBytes),
 				}),
 			});
 			return;

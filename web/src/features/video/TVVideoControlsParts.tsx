@@ -132,6 +132,8 @@ export function BottomControls({
 	duration,
 	setSeekPreview,
 	onFullscreen,
+	subtitleLabel,
+	onCycleSubtitles,
 }: {
 	snapshot: VideoSnapshot;
 	run: RunVideoAction;
@@ -139,6 +141,8 @@ export function BottomControls({
 	duration: number;
 	setSeekPreview: (value: number | null) => void;
 	onFullscreen: () => void;
+	subtitleLabel: string;
+	onCycleSubtitles: () => void;
 }) {
 	const { t } = useTranslation();
 	const { targetRef: muteRef } = useTVFocusable<HTMLButtonElement>(
@@ -147,6 +151,10 @@ export function BottomControls({
 	);
 	const { targetRef: fullscreenRef } = useTVFocusable<HTMLButtonElement>(
 		"video-osd-fullscreen",
+		clickNode,
+	);
+	const { targetRef: subsRef } = useTVFocusable<HTMLButtonElement>(
+		"video-osd-subs",
 		clickNode,
 	);
 	// Слайдеры сами обрабатывают ←/→; ↑/↓ уходят в spatial.
@@ -272,6 +280,20 @@ export function BottomControls({
 							}}
 						/>
 					</div>
+					<ActionIcon
+						variant="subtle"
+						color="gray"
+						c="white"
+						size="lg"
+						radius="xl"
+						ref={subsRef}
+						aria-label={t("video.osd.subtitles")}
+						onClick={onCycleSubtitles}
+					>
+						<Text size="xs" fw={700} c="white">
+							{subtitleLabel}
+						</Text>
+					</ActionIcon>
 					{snapshot.fullscreenAvailable && (
 						<ActionIcon
 							variant="subtle"

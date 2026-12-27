@@ -596,7 +596,7 @@
 	"catalog.inheritedTags": "Жанры сериала",
 	"trash.purgeTitle": "Удалить навсегда?",
 	"trash.purgeConfirm": "«{{title}}» будет стёрт без возможности восстановления.",
-	"upload.tooLarge": "Клиент не отправляет файлы больше {{size}} ГБ.",
+	"upload.tooLarge": "Файл больше {{limit}}.",
 	"artists.title": "Исполнители",
 	"artists.empty": "Пока нет исполнителей",
 	"video.speed": "Скорость",
@@ -609,5 +609,7 @@
 	"player.nowPlaying": "Сейчас играет",
 	"upload.connectionLost": "Соединение потеряно. Нажмите «Повторить», чтобы продолжить ожидание.",
 	"player.clearQueue": "Очистить очередь",
-	"clip.namePlaceholder": "{{title}} — фрагмент"
+	"clip.namePlaceholder": "{{title}} — фрагмент",
+	"video.subsTrackError": "Не удалось загрузить дорожку субтитров. Видео продолжает воспроизводиться.",
+	"video.osd.subtitles": "Субтитры"
 }

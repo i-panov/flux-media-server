@@ -63,6 +63,7 @@ function SourceVideoLink({ mediaID }: { mediaID: number | null | undefined }) {
 	}
 	return (
 		<Pressable
+			accessibilityRole="button"
 			testID="audio-source-video"
 			onPress={() => router.push(`/video/${mediaID}`)}
 		>

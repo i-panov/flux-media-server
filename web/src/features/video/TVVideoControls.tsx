@@ -303,6 +303,29 @@ export function TVVideoControls({
 		undefined,
 		{ secondary: true },
 	);
+	const [subtitleLabel, setSubtitleLabel] = useState("CC");
+	const cycleSubtitles = () => {
+		const video = videoRef.current;
+		if (video === null) {
+			return;
+		}
+		const tracks = video.textTracks;
+		if (tracks.length === 0) {
+			return;
+		}
+		let current = -1;
+		for (let i = 0; i < tracks.length; i += 1) {
+			if (tracks[i].mode === "showing") {
+				current = i;
+			}
+		}
+		const next = current + 1 >= tracks.length ? -1 : current + 1;
+		for (let i = 0; i < tracks.length; i += 1) {
+			tracks[i].mode = i === next ? "showing" : "disabled";
+		}
+		setSubtitleLabel(next < 0 ? "CC" : `CC ${next + 1}`);
+		show();
+	};
 
 	const run = (action: (video: HTMLVideoElement) => void) => {
 		const video = videoRef.current;
@@ -354,6 +377,8 @@ export function TVVideoControls({
 				duration={duration}
 				setSeekPreview={setSeekPreview}
 				onFullscreen={onFullscreen}
+				subtitleLabel={subtitleLabel}
+				onCycleSubtitles={cycleSubtitles}
 			/>
 		</section>
 	);

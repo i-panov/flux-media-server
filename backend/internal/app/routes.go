@@ -215,6 +215,7 @@ func registerRoutes(fiberApp *fiber.App, cfg *config.Config, h *routeHandlers, l
 	works.Post("", requireAdmin, h.catalog.CreateWork)
 	works.Get("/:id/tags", lim.read, h.tag.WorkTags)
 	works.Put("/:id/tags", requireAdmin, h.tag.SetWorkTags)
+	works.Get("/:id/items", lim.read, h.catalog.ListWorkItems)
 	works.Get("/:id", lim.read, h.catalog.GetWork)
 	works.Put("/:id", requireAdmin, h.catalog.UpdateWork)
 	works.Delete("/:id", requireAdmin, h.catalog.DeleteWork)

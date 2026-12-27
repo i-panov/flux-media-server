@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -159,7 +160,8 @@ func (h *UploadHandler) Upload(c *fiber.Ctx) error {
 		log.Printf("upload: save file: %v", saveErr)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to save file")
 	}
-	defer release()
+	var releaseOnce sync.Once
+	releasePath := func() { releaseOnce.Do(release) }
 	dstPath = savedPath
 	filename = filepath.Base(dstPath)
 
@@ -168,8 +170,13 @@ func (h *UploadHandler) Upload(c *fiber.Ctx) error {
 		Filename:  filename,
 		MediaType: mediaType,
 		Force:     src.force,
+		// Резерв пути снимается только после появления записи Media в
+		// воркере (или терминального завершения задания), иначе сканер
+		// мог проиндексировать файл раньше upload-очереди.
+		Release: releasePath,
 	})
 	if err != nil {
+		releasePath()
 		log.Printf("upload: enqueue: %v", err)
 		if rmErr := os.Remove(dstPath); rmErr != nil {
 			log.Printf("upload: remove orphaned file %s: %v", dstPath, rmErr)
@@ -496,7 +503,18 @@ func (h *UploadHandler) UploadStatus(c *fiber.Ctx) error {
 
 	status, ok := h.queue.Status(uint64(id))
 	if !ok {
-		if st, ok := h.transQueue.Get(uint64(id)); ok {
+		if getter, has := h.transQueue.(interface {
+			GetResult(uint64) (services.TranscodeJobStatus, bool, error)
+		}); has {
+			st, found, err := getter.GetResult(uint64(id))
+			if err != nil {
+				log.Printf("UploadStatus: transcode get: %v", err)
+				return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch job")
+			}
+			if found {
+				return response.OK(c, transcodeStatusResponse(c, h.mediaRepo, id, st))
+			}
+		} else if st, ok := h.transQueue.Get(uint64(id)); ok {
 			return response.OK(c, transcodeStatusResponse(c, h.mediaRepo, id, st))
 		}
 		return response.Error(c, fiber.StatusNotFound, "Upload job not found")

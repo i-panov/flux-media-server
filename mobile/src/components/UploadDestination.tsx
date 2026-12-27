@@ -184,6 +184,7 @@ function TargetFields({
 		<>
 			{isWorkKind && (
 				<Pressable
+					accessibilityRole="button"
 					testID="upload-destination-work"
 					onPress={() => onOpen("work")}
 					style={[
@@ -199,6 +200,7 @@ function TargetFields({
 			)}
 			{value.kind === "series" && value.workID !== null && (
 				<Pressable
+					accessibilityRole="button"
 					testID="upload-destination-season"
 					onPress={() => onOpen("season")}
 					style={[
@@ -214,6 +216,7 @@ function TargetFields({
 			)}
 			{value.kind === "franchise" && (
 				<Pressable
+					accessibilityRole="button"
 					testID="upload-destination-franchise"
 					onPress={() => onOpen("franchise")}
 					style={[
@@ -253,6 +256,7 @@ function KindChips({
 				const active = value === kind;
 				return (
 					<Pressable
+						accessibilityRole="button"
 						key={kind}
 						testID={`upload-destination-${kind}`}
 						onPress={() => onChange(kind)}
@@ -302,7 +306,11 @@ function DestinationPicker({
 		>
 			<View style={[styles.row, styles.between]}>
 				<Text style={{ color: colors.text, fontWeight: "600" }}>{title}</Text>
-				<Pressable onPress={onClose} testID="upload-picker-close">
+				<Pressable
+					accessibilityRole="button"
+					onPress={onClose}
+					testID="upload-picker-close"
+				>
 					<Ionicons name="close" size={18} color={colors.textMuted} />
 				</Pressable>
 			</View>
@@ -329,6 +337,7 @@ function DestinationPicker({
 				}
 				renderItem={({ item: row }) => (
 					<Pressable
+						accessibilityRole="button"
 						testID={`upload-pick-${row.id}`}
 						onPress={() => onPick(row.id)}
 						style={styles.row}

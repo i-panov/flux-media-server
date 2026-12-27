@@ -275,6 +275,7 @@ export function useUploadQueue(options?: {
 			if (item === undefined || semaphore === null) {
 				return;
 			}
+
 			// После исчерпания ретраев опроса job сохранён: «Повторить»
 			// продолжает ожидание того же задания, не переливая файл.
 			const resumeJob = force ? null : item.job;

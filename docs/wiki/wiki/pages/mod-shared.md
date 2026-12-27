@@ -49,6 +49,8 @@ updated: 2026-12-27
 - Добавлены `fetchCollection`, `fetchAllCollections`, `fetchAllWorks`, `fetchAllFranchises` и общий `pollUploadStatus`.
 - Устаревшие `thumbnail_url`/`cover_url` убраны из `catalogMediaSchema`; WebVTT считает строки из пробелов разделителем cues.
 
+- Второй проход: pickPreviousIndex учитывает историю shuffle; health.max_upload_size.
+
 ## Related Concepts
 
 - [[dec-shared-first](pages/dec-shared-first.md)] — решение о едином источнике контрактов и его последствия

@@ -208,13 +208,20 @@ describe("audioQueue", () => {
 		).toBe(2);
 	});
 
-	it("pickPreviousIndex выбирает случайный другой при перемешивании", () => {
-		const previous = pickPreviousIndex(queue([1, 2, 3], 1), {
+	it("pickPreviousIndex при перемешивании идёт по истории, а без неё — случайный", () => {
+		expect(
+			pickPreviousIndex(queue([1, 2, 3], 2), {
+				shuffle: true,
+				repeat: "off",
+				history: [2, 0],
+			}),
+		).toBe(0);
+		const randomPrevious = pickPreviousIndex(queue([1, 2, 3], 1), {
 			shuffle: true,
 			repeat: "off",
 			random: () => 0.9,
 		});
-		expect(previous).toBe(2);
+		expect(randomPrevious).toBe(2);
 	});
 
 	it("shiftPlayedIndices сдвигает индексы после удаления", () => {

@@ -780,12 +780,14 @@ func (h *AuthHandler) RequestCode(c *fiber.Ctx) error {
 		if expiryMinutes < 1 {
 			expiryMinutes = 1
 		}
-		if err := h.smtpClient.SendCodeContext(c.UserContext(), req.Email, code, expiryMinutes); err != nil {
-			// Письмо не ушло — удаляем сгенерированный код из стора, чтобы
-			// не оставлять рабочий OTP без уведомления пользователя.
-			h.otpStore.RemoveCode(req.Email, code)
-			return response.Error(c, fiber.StatusInternalServerError, "Failed to send code")
-		}
+		// Отправка асинхронна: время ответа и код не должны раскрывать,
+		// входит ли адрес в allowlist (оракул по времени/500 недоступен SMTP).
+		go func(addr, otpCode string) {
+			if err := h.smtpClient.SendCodeContext(context.Background(), addr, otpCode, expiryMinutes); err != nil {
+				log.Printf("RequestCode: send to %s: %v", addr, err)
+				h.otpStore.RemoveCode(addr, otpCode)
+			}
+		}(req.Email, code)
 	}
 
 	return response.OK(c, resp)

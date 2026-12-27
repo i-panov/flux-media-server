@@ -65,6 +65,9 @@ type UploadJobInput struct {
 	FilePath  string
 	Filename  string
 	MediaType models.MediaType
+	// Release снимает резерв publishing-пути после появления записи Media
+	// (или терминального завершения задания). Необязателен.
+	Release func()
 	// Force — пропустить проверку похожих картинок (пользователь
 	// подтвердил, что это не дубль). Точный хэш всё равно проверяется.
 	Force bool
@@ -82,6 +85,7 @@ type UploadJob struct {
 	filename  string
 	mediaType models.MediaType
 	force     bool
+	release   func()
 	// fileHash — sha256 файла, заполняется после хэширования и
 	// персистится в строку (дедуп параллельных заливок одного контента).
 	fileHash string
@@ -337,6 +341,7 @@ func (q *UploadQueue) Enqueue(in UploadJobInput) (uint64, error) {
 		filename:  in.Filename,
 		mediaType: in.MediaType,
 		force:     in.Force,
+		release:   in.Release,
 		createdAt: row.CreatedAt,
 	}
 	if job.createdAt.IsZero() {
@@ -438,7 +443,11 @@ func (q *UploadQueue) Cancel(id uint64) error {
 	// Снапшот ресурсов под локом: воркер может параллельно писать
 	// job.MediaID в process — чтение полей job вне q.mu было бы гонкой.
 	res := snapshotJobLocked(job)
+	release := job.release
 	q.mu.Unlock()
+	if release != nil {
+		release()
+	}
 
 	if q.tasks != nil {
 		if err := q.tasks.Delete(context.Background(), id); err != nil {
@@ -487,6 +496,11 @@ func (q *UploadQueue) handlePanic(job *UploadJob, r any) {
 // Media → ffprobe-метаданные → превью/обложка → done. Ошибка любого
 // этапа переводит задание в error, файл и запись удаляются.
 func (q *UploadQueue) process(job *UploadJob) {
+	defer func() {
+		if job.release != nil {
+			job.release()
+		}
+	}()
 	q.mu.Lock()
 	if _, ok := q.jobs[job.ID]; !ok {
 		// Задания нет в карте (Cancel удалил его, пока оно ждало

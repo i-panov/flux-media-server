@@ -26,8 +26,8 @@ cd backend && docker compose up -d       # прод-путь, host :${HOST_PORT:
 ## 2.1. Ревью 2026-12-26 — исправления (2026-12-27)
 
 Закрыты P1 и все 12 P2 из `docs/review-2026-12-26.md`, плюс часть P3.
-Версии: backend **1.0.50**, shared **0.3.1**, web **0.1.61**, mobile
-**0.1.64** (versionCode 82).
+Версии: backend **1.0.51**, shared **0.3.2**, web **0.1.62**, mobile
+**0.1.65** (versionCode 83).
 
 - **P1 аудиоклипы:** публикуются в `media.audio_path` через
   `publishLoaderFile`, отмена отменяет дочернее задание, ошибки без путей,
@@ -85,13 +85,31 @@ cd backend && docker compose up -d       # прод-путь, host :${HOST_PORT:
   пробельные строки; инфра: Semgrep ERROR, pinned govulncheck, Dependabot
   backend compose, `fileURLToPath`, loopback media-loader, phone Maestro
   пропускает tv-*.
+- **Второй проход P3 (2026-12-27):** закрыты остальные находки ревью —
+  RequestCode отправляет SMTP асинхронно (единый ответ/время), `public_url`
+  задокументирован для HTTPS-прокси; work Get собирается одним запросом за
+  сезоны, скрывает медиа в корзине (включая франшизы), добавлен
+  `GET /works/:id/items` с пагинацией; валидация каталога (trim/лимиты/
+  http(s) URL), миграционные обёртки RunV* и старый runVersion удалены,
+  `dropIndexesOnColumn` пропускает системные индексы; `OriginalsStatus`
+  без N+1, очереди различают «не найдено»/сбой БД, error-пути `New`
+  останавливают очереди; upload держит publishing-резерв до записи Media;
+  health отдаёт `max_upload_size`, upload ретраит 413 после preflight
+  `/auth/me` (web/mobile), лимит берётся из health; shared WebVTT/схема,
+  pickPreviousIndex идёт по истории shuffle (web ведёт историю); web:
+  отдельная ошибка дорожки субтитров (без перемонтирования video), TV-OSD
+  кнопка субтитров, 413-retry, health-лимит; mobile: 79 Pressable получили
+  accessibilityRole="button", удалены 5 мёртвых i18n-ключей; инфра:
+  MEDIA_LOADER_REF закреплён на SHA, network-security-config сужен до
+  domain-config с user-CA для localhost/10.0.2.2/env-хоста.
 - **Не сделано / не проверено:** остальные P3 (TV-субтитры и отдельная
   обработка ошибки дорожки в web, drag-таймлайны на устройстве, 79
-  accessibilityRole в mobile, мёртвые ключи i18n, N+1 OriginalsStatus,
-  потоковые ошибки Get, часть UX-мелочей), проверки на устройстве/эмуляторе
-  (fullscreen/subtitles/touch/reduced-motion), Maestro, APK 0.1.64 не
+  UI-клиенты страницы произведения ещё читают вложенные items из
+  `GET /works/:id` (пагинированный `/works/:id/items` добавлен для
+  перехода), проверки на устройстве/эмуляторе (fullscreen/subtitles/touch/
+  reduced-motion, network-security-config), Maestro, APK 0.1.65 не
   пересобирался. Гейты: backend/internal, shared 196, web 260, mobile 408,
-  typecheck/lint/knip.
+  typecheck/lint/knip, Playwright player/tv-video/design 15 passed.
 
 
 

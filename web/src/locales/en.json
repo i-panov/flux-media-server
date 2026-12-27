@@ -596,7 +596,7 @@
 	"catalog.inheritedTags": "Series genres",
 	"trash.purgeTitle": "Delete permanently?",
 	"trash.purgeConfirm": "“{{title}}” will be erased and cannot be restored.",
-	"upload.tooLarge": "The client does not upload files larger than {{size}} GB.",
+	"upload.tooLarge": "File exceeds {{limit}}.",
 	"artists.title": "Artists",
 	"artists.empty": "No artists yet",
 	"video.speed": "Speed",
@@ -609,5 +609,7 @@
 	"player.nowPlaying": "Now playing",
 	"upload.connectionLost": "Connection lost. Press Retry to keep waiting.",
 	"player.clearQueue": "Clear queue",
-	"clip.namePlaceholder": "{{title}} — clip"
+	"clip.namePlaceholder": "{{title}} — clip",
+	"video.subsTrackError": "Could not load the subtitle track. Video keeps playing.",
+	"video.osd.subtitles": "Subtitles"
 }

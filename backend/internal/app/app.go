@@ -203,11 +203,15 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		cfg.Auth.MaxOTPEntries,
 	)
 
-	// На error-путях освобождаем созданные ресурсы: горутину OTPStore и
-	// подключение к БД. ok=true ставится перед успешным возвратом.
+	// На error-путях освобождаем созданные ресурсы: горутину OTPStore,
+	// очереди и подключение к БД. ok=true ставится перед успешным возвратом.
 	ok := false
+	var onErrorCleanups []func()
 	defer func() {
 		if !ok {
+			for i := len(onErrorCleanups) - 1; i >= 0; i-- {
+				onErrorCleanups[i]()
+			}
 			otpStore.Stop()
 			_ = sqlDB.Close()
 		}
@@ -308,6 +312,7 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		thumbSvc,
 		services.NewSystemFFmpegRunner(),
 	)
+	onErrorCleanups = append(onErrorCleanups, transcodeQueue.Stop)
 	if n, err := transcodeQueue.RequeueInterrupted(context.Background()); err != nil {
 		log.Printf("transcode: requeue interrupted: %v", err)
 	} else if n > 0 {
@@ -337,6 +342,7 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 	// обратно в очередь.
 	uploadQueue := services.NewUploadQueue(context.Background(), mediaRepo, repository.NewUploadTaskRepository(db), thumbSvc,
 		services.DefaultUploadQueueWorkers, services.DefaultUploadQueueLimit)
+	onErrorCleanups = append(onErrorCleanups, uploadQueue.Stop)
 
 	mediaLoader := services.NewMediaLoader(
 		cfg.MediaLoader.URL,
@@ -349,12 +355,14 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		transcodeQueue,
 		mediaRepo,
 	)
+	onErrorCleanups = append(onErrorCleanups, mediaLoader.Stop)
 	downloadHandler := handlers.NewDownloadHandler(mediaLoader)
 
 	// File watcher for automatic library monitoring.
 	var watcherService *services.WatcherService
 	if cfg.Scanner.WatchEnabled {
 		watcherService = services.NewWatcherService(scanner)
+		onErrorCleanups = append(onErrorCleanups, watcherService.Stop)
 	}
 
 	// Доверенные прокси парсим один раз: X-Forwarded-For принимаем
@@ -389,6 +397,7 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		services.DefaultExtractQueueWorkers,
 		services.DefaultExtractQueueLimit,
 	)
+	onErrorCleanups = append(onErrorCleanups, extractQueue.Stop)
 	extractHandler := handlers.NewExtractHandler(mediaRepo, extractQueue)
 
 	progressHandler := handlers.NewProgressHandler(progressRepo, mediaRepo)
@@ -400,12 +409,14 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 	tagHandler := handlers.NewTagHandler(tagRepo)
 	clipRepo := repository.NewClipRepository(db)
 	clipSvc := services.NewClipService(clipRepo, mediaRepo, cfg.Storage.OriginalsDir, cfg.Media.AudioPath, transcodeQueue, uploadQueue)
+	onErrorCleanups = append(onErrorCleanups, clipSvc.Stop)
 	if err := clipSvc.RecoverStale(context.Background()); err != nil {
 		log.Printf("clips: recover stale tasks: %v", err)
 	}
 	clipHandler := handlers.NewClipHandler(clipRepo, clipSvc)
 	importRepo := repository.NewImportRepository(db)
 	importSvc := services.NewImportService(mediaLoader, workRepo, importRepo)
+	onErrorCleanups = append(onErrorCleanups, importSvc.Stop)
 	if err := importSvc.RecoverStale(context.Background()); err != nil {
 		log.Printf("import: recover stale jobs: %v", err)
 	}
@@ -467,8 +478,9 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 	// для сверки свежести бэкенда из приложения (Настройки → О приложении).
 	fiberApp.Get("/api/health", func(c *fiber.Ctx) error {
 		return response.OK(c, fiber.Map{
-			"status":  "ok",
-			"version": version,
+			"status":          "ok",
+			"version":         version,
+			"max_upload_size": cfg.Server.MaxUploadSize,
 		})
 	})
 

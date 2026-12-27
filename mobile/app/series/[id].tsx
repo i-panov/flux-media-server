@@ -56,6 +56,7 @@ function SeriesDetailContent() {
 			{session.data?.is_admin === true && (
 				<View style={{ flexDirection: "row", gap: spacing.md }}>
 					<Pressable
+						accessibilityRole="button"
 						onPress={() =>
 							router.push(`/catalog-admin?kind=work&id=${numeric}`)
 						}
@@ -64,7 +65,11 @@ function SeriesDetailContent() {
 							{t("catalog.adminTitle")}
 						</Text>
 					</Pressable>
-					<Pressable onPress={() => setTagsOpen(true)} testID="work-tags">
+					<Pressable
+						accessibilityRole="button"
+						onPress={() => setTagsOpen(true)}
+						testID="work-tags"
+					>
 						<Text style={{ color: colors.accent, fontWeight: "600" }}>
 							{t("tags.title")}
 						</Text>

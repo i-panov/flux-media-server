@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useHealthQuery } from "@flux/shared";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -100,6 +101,8 @@ function UploadContent() {
 		useState<UploadDestinationValue>(EMPTY_DESTINATION);
 	const assignment = useCatalogAssignment(destination);
 	const queue = useUploadQueue({ onCompleted: assignment.assign });
+	const health = useHealthQuery();
+	const maxUploadBytes = health.data?.max_upload_size ?? MAX_UPLOAD_BYTES;
 	const [picking, setPicking] = useState(false);
 	const [pickerError, setPickerError] = useState<string | null>(null);
 
@@ -146,13 +149,13 @@ function UploadContent() {
 		setPicking(true);
 		setPickerError(null);
 		try {
-			const picked = await pickUploadSources(uploadType);
+			const picked = await pickUploadSources(uploadType, maxUploadBytes);
 			const oversized = picked.oversized[0];
 			if (oversized !== undefined) {
 				setPickerError(
 					t("upload.fileTooLarge", {
 						name: oversized.name,
-						limit: formatFileSize(MAX_UPLOAD_BYTES),
+						limit: formatFileSize(maxUploadBytes),
 					}),
 				);
 			} else if (picked.skipped > 0) {
