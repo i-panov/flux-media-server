@@ -355,6 +355,26 @@ func (r *WorkStore) ItemsPage(ctx context.Context, workID uint, seasonID *uint, 
 	return kept, total, nil
 }
 
+// GetMetadata загружает work без эпизодов и Media (сезоны + теги):
+// публичная страница получает элементы постранично из ItemsPage.
+func (r *WorkStore) GetMetadata(ctx context.Context, id uint) (*models.Work, error) {
+	var work models.Work
+	db := r.db.WithContext(ctx)
+	if err := db.First(&work, id).Error; err != nil {
+		return nil, err
+	}
+	if err := db.Where("work_id = ?", id).
+		Order("position ASC, id ASC").Find(&work.Seasons).Error; err != nil {
+		return nil, err
+	}
+	tags, err := loadWorkTags(db, work.ID)
+	if err != nil {
+		return nil, err
+	}
+	work.Tags = tags
+	return &work, nil
+}
+
 // GetSeason возвращает сезон с эпизодами и Media — для ответа после update.
 func (r *WorkStore) GetSeason(ctx context.Context, id uint) (*models.Season, error) {
 	var season models.Season

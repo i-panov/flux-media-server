@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"flux/internal/metadata"
+	"flux/internal/middleware"
 	"flux/internal/models"
 	"flux/internal/repository"
 	"flux/internal/response"
@@ -88,7 +89,12 @@ func (h *CatalogHandler) GetWork(c *fiber.Ctx) error {
 	if err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid work ID")
 	}
-	work, err := h.works.Get(c.UserContext(), id)
+	var work *models.Work
+	if isAdmin, known := middleware.GetIsAdmin(c); !known || isAdmin {
+		work, err = h.works.Get(c.UserContext(), id)
+	} else {
+		work, err = h.works.GetMetadata(c.UserContext(), id)
+	}
 	if err != nil {
 		return h.mapError(c, err)
 	}

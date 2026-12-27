@@ -89,7 +89,8 @@ cd backend && docker compose up -d       # прод-путь, host :${HOST_PORT:
   RequestCode отправляет SMTP асинхронно (единый ответ/время), `public_url`
   задокументирован для HTTPS-прокси; work Get собирается одним запросом за
   сезоны, скрывает медиа в корзине (включая франшизы), добавлен
-  `GET /works/:id/items` с пагинацией; валидация каталога (trim/лимиты/
+  `GET /works/:id/items` с пагинацией (web/mobile страница произведения
+  переведена на него); валидация каталога (trim/лимиты/
   http(s) URL), миграционные обёртки RunV* и старый runVersion удалены,
   `dropIndexesOnColumn` пропускает системные индексы; `OriginalsStatus`
   без N+1, очереди различают «не найдено»/сбой БД, error-пути `New`
@@ -104,11 +105,11 @@ cd backend && docker compose up -d       # прод-путь, host :${HOST_PORT:
   domain-config с user-CA для localhost/10.0.2.2/env-хоста.
 - **Не сделано / не проверено:** остальные P3 (TV-субтитры и отдельная
   обработка ошибки дорожки в web, drag-таймлайны на устройстве, 79
-  UI-клиенты страницы произведения ещё читают вложенные items из
-  `GET /works/:id` (пагинированный `/works/:id/items` добавлен для
-  перехода), проверки на устройстве/эмуляторе (fullscreen/subtitles/touch/
+  проверки на устройстве/эмуляторе (fullscreen/subtitles/touch/
   reduced-motion, network-security-config), Maestro, APK 0.1.65 не
-  пересобирался. Гейты: backend/internal, shared 196, web 260, mobile 408,
+  пересобирался. Публичная страница произведения получает эпизоды
+  постранично из `GET /works/:id/items` (админ — полный ответ с items для
+  редактора). Гейты: backend/internal, shared 196, web 260, mobile 408,
   typecheck/lint/knip, Playwright player/tv-video/design 15 passed.
 
 
