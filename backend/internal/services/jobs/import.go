@@ -211,8 +211,23 @@ func (s *ImportService) run(ctx context.Context, job *models.ImportJob, req Impo
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		lastStage := ""
+		lastProgress := -1.0
+		lastSaved := time.Time{}
+		progress := func(stage string, percent float64) {
+			now := time.Now()
+			if stage == lastStage && percent-lastProgress < 1 && now.Sub(lastSaved) < time.Second {
+				return
+			}
+			lastStage = stage
+			lastProgress = percent
+			lastSaved = now
+			_ = s.imports.Update(ctx, job.ID, map[string]any{
+				"stage": stage, "progress": percent,
+			})
+		}
 		mediaID, err := s.loader.ImportDownload(
-			ctx, item.DownloadURL, item.Filename, "video/mp4", req.URL,
+			ctx, item.DownloadURL, item.Filename, "video/mp4", req.URL, progress,
 		)
 		if err != nil {
 			failed++

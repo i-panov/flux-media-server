@@ -158,6 +158,8 @@ HTTP-движок буферизует тело загрузки в RAM. Одн�
 - `server.trusted_proxies` — CIDR/IP прокси для корректного XFF/rate limit.
 - `media_loader.url` / `FLUX_MEDIA_LOADER_URL` — адрес media-loader
   (в compose — `http://media-loader:8000`; пусто отключает функцию).
+  `media_loader.max_bytes` (по умолчанию `0`) — необязательный потолок размера
+  скачиваемого готового файла; не зависит от `server.max_upload_size`.
 
 ## Проверки
 

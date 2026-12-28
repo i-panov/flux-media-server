@@ -74,12 +74,16 @@ function JobCard({ job }: { job: MediaLoaderJob }) {
 					)}
 				</Group>
 				{job.status === "importing" || job.status === "processing" ? (
-					<Group gap="xs">
-						<Loader size="xs" />
-						<Text size="xs" c="dimmed">
-							{t(`upload.link.status.${job.status}`)}
-						</Text>
-					</Group>
+					typeof job.progress === "number" ? (
+						<Progress value={job.progress} animated={job.progress < 100} />
+					) : (
+						<Group gap="xs">
+							<Loader size="xs" />
+							<Text size="xs" c="dimmed">
+								{t(`upload.link.status.${job.status}`)}
+							</Text>
+						</Group>
+					)
 				) : (
 					<Progress
 						value={job.status === "done" ? 100 : (job.progress ?? 0)}

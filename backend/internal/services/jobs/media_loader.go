@@ -97,10 +97,13 @@ type MediaLoaderJob struct {
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 	mediaType   models.MediaType
+	// loaderRequestKey — ключ job'а в media_loader для проброса отмены.
+	loaderRequestKey string
 	// sourceURL — исходная ссылка, которую пользователь вставил. Пишется
 	// в media.source_url после создания записи.
-	sourceURL string
-	cancel    context.CancelFunc
+	sourceURL  string
+	onProgress func(stage string, percent float64)
+	cancel     context.CancelFunc
 }
 
 type MediaLoaderRequest struct {
@@ -122,6 +125,8 @@ type loaderResponse struct {
 	Filename    string `json:"filename"`
 	ContentType string `json:"content_type"`
 	Title       string `json:"title"`
+	Size        int64  `json:"size"`
+	RequestKey  string `json:"request_key"`
 	Error       string `json:"error"`
 	Detail      string `json:"detail"`
 }
@@ -311,6 +316,7 @@ func (m *MediaLoader) Cancel(id string) error {
 	// читать после Unlock — гонка (detectable -race).
 	uploadJobID := job.UploadJobID
 	mediaType := job.mediaType
+	loaderRequestKey := job.loaderRequestKey
 	job.Status = "cancelled"
 	job.Error = "cancelled"
 	job.UpdatedAt = time.Now()
@@ -318,12 +324,52 @@ func (m *MediaLoader) Cancel(id string) error {
 	if cancel != nil {
 		cancel()
 	}
+	if loaderRequestKey != "" {
+		m.cancelLoaderJob(loaderRequestKey)
+	}
 	if uploadJobID != 0 {
 		if mediaType.IsVideo() && m.transcode != nil {
 			_ = m.transcode.Cancel(uploadJobID)
 		} else {
 			_ = m.queue.Cancel(uploadJobID)
 		}
+	}
+	return nil
+}
+
+// cancelLoaderJob просит media_loader остановить worker и ffmpeg для job'а.
+func (m *MediaLoader) cancelLoaderJob(requestKey string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := m.postCancel(ctx, "/videos/"+url.PathEscape(requestKey)+"/cancel"); err != nil {
+		log.Printf("media loader cancel %s: %v", requestKey, err)
+	}
+}
+
+func (m *MediaLoader) cancelLoaderCollection(collectionKey string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := m.postCancel(ctx, "/collections/"+url.PathEscape(collectionKey)+"/cancel"); err != nil {
+		log.Printf("media loader cancel collection %s: %v", collectionKey, err)
+	}
+}
+
+func (m *MediaLoader) postCancel(ctx context.Context, path string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, m.baseURL+path, nil)
+	if err != nil {
+		return err
+	}
+	if m.token != "" {
+		req.Header.Set("Authorization", "Bearer "+m.token)
+	}
+	resp, err := m.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != http.StatusAccepted && resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s", resp.Status)
 	}
 	return nil
 }
@@ -337,23 +383,29 @@ func (m *MediaLoader) snapshot(job *MediaLoaderJob) MediaLoaderJob {
 }
 
 func (m *MediaLoader) set(job *MediaLoaderJob, status, stage string, progress float64) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if job.Status == "cancelled" {
-		return
-	}
-	job.Status = status
-	if stage != "" {
-		job.Stage = stage
-	}
 	if progress < 0 {
 		progress = 0
 	}
 	if progress > 100 {
 		progress = 100
 	}
+	m.mu.Lock()
+	if job.Status == "cancelled" {
+		m.mu.Unlock()
+		return
+	}
+	job.Status = status
+	if stage != "" {
+		job.Stage = stage
+	}
+	currentStage := job.Stage
+	callback := job.onProgress
 	job.Progress = progress
 	job.UpdatedAt = time.Now()
+	m.mu.Unlock()
+	if callback != nil {
+		callback(currentStage, progress)
+	}
 }
 
 func (m *MediaLoader) fail(job *MediaLoaderJob, err error) {
@@ -432,6 +484,11 @@ func (m *MediaLoader) run(ctx context.Context, job *MediaLoaderJob, req MediaLoa
 		networkRetries = 0
 		var out loaderResponse
 		_ = json.Unmarshal(data, &out)
+		if out.RequestKey != "" {
+			m.mu.Lock()
+			job.loaderRequestKey = out.RequestKey
+			m.mu.Unlock()
+		}
 		switch resp.StatusCode {
 		case http.StatusAccepted:
 			stage := out.Stage
@@ -474,6 +531,44 @@ func (m *MediaLoader) run(ctx context.Context, job *MediaLoaderJob, req MediaLoa
 			return
 		}
 	}
+}
+
+// copyWithProgress копирует поток, периодически отдавая процент по
+// Content-Length. При total <= 0 прогресс не вычисляется.
+func copyWithProgress(
+	dst io.Writer,
+	src io.Reader,
+	total int64,
+	onProgress func(float64),
+) (int64, error) {
+	buf := make([]byte, 256*1024)
+	var copied int64
+	last := time.Time{}
+	for {
+		n, readErr := src.Read(buf)
+		if n > 0 {
+			written, writeErr := dst.Write(buf[:n])
+			copied += int64(written)
+			if writeErr != nil {
+				return copied, writeErr
+			}
+			if written != n {
+				return copied, io.ErrShortWrite
+			}
+			if total > 0 && (time.Since(last) >= 500*time.Millisecond || copied >= total) {
+				percent := min(100, float64(copied)*100/float64(total))
+				onProgress(percent)
+				last = time.Now()
+			}
+		}
+		if readErr != nil {
+			if errors.Is(readErr, io.EOF) {
+				break
+			}
+			return copied, readErr
+		}
+	}
+	return copied, nil
 }
 
 // resolveLoaderDownloadURL проверяет download_url из ответа loader'а:
@@ -569,7 +664,23 @@ func (m *MediaLoader) importFile(ctx context.Context, job *MediaLoaderJob, out l
 	}
 	tmpPath := tmp.Name()
 	defer os.Remove(tmpPath)
-	written, copyErr := io.Copy(tmp, io.LimitReader(resp.Body, m.maxBytes+1))
+	m.set(job, "importing", "copying", 0)
+	reader := io.Reader(resp.Body)
+	if m.maxBytes > 0 {
+		reader = io.LimitReader(resp.Body, m.maxBytes+1)
+	}
+	total := resp.ContentLength
+	if total <= 0 {
+		total = out.Size
+	}
+	written, copyErr := copyWithProgress(
+		tmp,
+		reader,
+		total,
+		func(percent float64) {
+			m.set(job, "importing", "copying", percent)
+		},
+	)
 	closeErr := tmp.Close()
 	if copyErr != nil {
 		return copyErr
@@ -577,8 +688,8 @@ func (m *MediaLoader) importFile(ctx context.Context, job *MediaLoaderJob, out l
 	if closeErr != nil {
 		return closeErr
 	}
-	if written > m.maxBytes {
-		return fmt.Errorf("downloaded file exceeds max upload size")
+	if m.maxBytes > 0 && written > m.maxBytes {
+		return fmt.Errorf("downloaded file exceeds max size")
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -644,13 +755,18 @@ func (m *MediaLoader) monitorTranscode(ctx context.Context, job *MediaLoaderJob,
 	deadline := time.Now().Add(12 * time.Hour)
 	for time.Now().Before(deadline) {
 		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if err := ctx.Err(); err != nil {
+			if m.transcode != nil {
+				_ = m.transcode.Cancel(taskID)
+			}
 			return err
 		}
 		snap, ok := m.transcode.Get(taskID)
 		if ok {
+			stage := "normalizing"
+			if snap.Progress > 0 {
+				stage = "transcoding"
+			}
+			m.set(job, "importing", stage, float64(snap.Progress))
 			switch snap.Status {
 			case TranscodeTaskDone:
 				// Ссылку пишем до публикации done: клиент не должен
@@ -675,6 +791,9 @@ func (m *MediaLoader) monitorTranscode(ctx context.Context, job *MediaLoaderJob,
 			}
 		}
 		if !sleepContext(ctx, 2*time.Second) {
+			if m.transcode != nil {
+				_ = m.transcode.Cancel(taskID)
+			}
 			return ctx.Err()
 		}
 	}
@@ -687,6 +806,9 @@ func (m *MediaLoader) monitorUpload(ctx context.Context, job *MediaLoaderJob, up
 	deadline := time.Now().Add(6 * time.Hour)
 	for time.Now().Before(deadline) {
 		if err := ctx.Err(); err != nil {
+			if m.queue != nil {
+				_ = m.queue.Cancel(uploadID)
+			}
 			return err
 		}
 		snap, ok := m.queue.Status(uploadID)
@@ -715,6 +837,9 @@ func (m *MediaLoader) monitorUpload(ctx context.Context, job *MediaLoaderJob, up
 			}
 		}
 		if !sleepContext(ctx, 2*time.Second) {
+			if m.queue != nil {
+				_ = m.queue.Cancel(uploadID)
+			}
 			return ctx.Err()
 		}
 	}
@@ -927,6 +1052,41 @@ func (m *MediaLoader) RunCollection(
 	if err != nil {
 		return err
 	}
+	collectionKey := ""
+	defer func() {
+		if ctx.Err() != nil && collectionKey != "" {
+			m.cancelLoaderCollection(collectionKey)
+		}
+	}()
+	delivered := make(map[[2]int]bool)
+	deliver := func(
+		index int,
+		seasonPtr, episodePtr *int,
+		title, status, filename, downloadURL, errText string,
+	) error {
+		season := 1
+		if seasonPtr != nil && *seasonPtr > 0 {
+			season = *seasonPtr
+		}
+		number := index + 1
+		if episodePtr != nil && *episodePtr > 0 {
+			number = *episodePtr
+		}
+		key := [2]int{season, number}
+		if delivered[key] {
+			return nil
+		}
+		delivered[key] = true
+		return ready(CollectionEpisode{
+			Season:      season,
+			Episode:     number,
+			Title:       title,
+			Filename:    filename,
+			DownloadURL: downloadURL,
+			Status:      status,
+			Error:       errText,
+		})
+	}
 	networkRetries := 0
 	for {
 		if ctx.Err() != nil {
@@ -961,12 +1121,13 @@ func (m *MediaLoader) RunCollection(
 		}
 		networkRetries = 0
 		var out struct {
-			Status     string `json:"status"`
-			Stage      string `json:"stage"`
-			RetryAfter int    `json:"retry_after"`
-			Detail     string `json:"detail"`
-			Error      string `json:"error"`
-			Progress   struct {
+			Status        string `json:"status"`
+			Stage         string `json:"stage"`
+			CollectionKey string `json:"collection_key"`
+			RetryAfter    int    `json:"retry_after"`
+			Detail        string `json:"detail"`
+			Error         string `json:"error"`
+			Progress      struct {
 				Percent float64 `json:"percent"`
 				Stage   string  `json:"stage"`
 			} `json:"progress"`
@@ -983,8 +1144,24 @@ func (m *MediaLoader) RunCollection(
 		if err := json.Unmarshal(data, &out); err != nil {
 			return fmt.Errorf("media loader collection: invalid response: %w", err)
 		}
+		if out.CollectionKey != "" {
+			collectionKey = out.CollectionKey
+		}
 		switch resp.StatusCode {
 		case http.StatusAccepted:
+			// Готовые серии отдаём сразу, не дожидаясь всей коллекции.
+			for index, episode := range out.Episodes {
+				if episode.Status != "ready" || episode.DownloadURL == "" {
+					continue
+				}
+				if err := deliver(
+					index, episode.Season, episode.Episode,
+					episode.Title, episode.Status, episode.Filename,
+					episode.DownloadURL, episode.Error,
+				); err != nil {
+					return err
+				}
+			}
 			stage := out.Stage
 			if out.Progress.Stage != "" {
 				stage = out.Progress.Stage
@@ -1007,23 +1184,11 @@ func (m *MediaLoader) RunCollection(
 			// Отдаём каждую серию, включая неудачные: иначе импорт
 			// молча теряет частичный результат media-loader.
 			for index, episode := range out.Episodes {
-				season := 1
-				if episode.Season != nil && *episode.Season > 0 {
-					season = *episode.Season
-				}
-				number := index + 1
-				if episode.Episode != nil && *episode.Episode > 0 {
-					number = *episode.Episode
-				}
-				if err := ready(CollectionEpisode{
-					Season:      season,
-					Episode:     number,
-					Title:       episode.Title,
-					Filename:    episode.Filename,
-					DownloadURL: episode.DownloadURL,
-					Status:      episode.Status,
-					Error:       episode.Error,
-				}); err != nil {
+				if err := deliver(
+					index, episode.Season, episode.Episode,
+					episode.Title, episode.Status, episode.Filename,
+					episode.DownloadURL, episode.Error,
+				); err != nil {
 					return err
 				}
 			}
@@ -1043,11 +1208,20 @@ func (m *MediaLoader) RunCollection(
 
 // ImportDownload скачивает готовый файл коллекции, кладёт его в обработку
 // и ждёт создания media. Возвращает id созданной записи.
-func (m *MediaLoader) ImportDownload(ctx context.Context, downloadURL, filename, contentType, sourceURL string) (uint, error) {
+func (m *MediaLoader) ImportDownload(
+	ctx context.Context,
+	downloadURL, filename, contentType, sourceURL string,
+	progress ...func(stage string, percent float64),
+) (uint, error) {
+	var onProgress func(string, float64)
+	if len(progress) > 0 {
+		onProgress = progress[0]
+	}
 	job := &MediaLoaderJob{
-		ID:        "collection-" + strconv.FormatInt(time.Now().UnixNano(), 36),
-		Status:    "importing",
-		mediaType: models.MediaTypeVideo,
+		ID:         "collection-" + strconv.FormatInt(time.Now().UnixNano(), 36),
+		Status:     "importing",
+		mediaType:  models.MediaTypeVideo,
+		onProgress: onProgress,
 	}
 	out := loaderResponse{DownloadURL: downloadURL, Filename: filename, ContentType: contentType}
 	if err := m.importFile(ctx, job, out); err != nil {

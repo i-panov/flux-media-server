@@ -137,3 +137,6 @@ media_loader:
   url: ""
   token: ""
   timeout: 30
+  # Потолок размера скачиваемого из media-loader файла в байтах;
+  # 0 — без ограничения (независимо от server.max_upload_size).
+  max_bytes: 0

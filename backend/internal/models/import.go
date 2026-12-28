@@ -27,6 +27,7 @@ type ImportJob struct {
 	Format        string    `json:"format,omitempty"`
 	Status        string    `gorm:"index" json:"status"`
 	Stage         string    `json:"stage,omitempty"`
+	Progress      float64   `json:"progress,omitempty"`
 	Error         string    `json:"error,omitempty"`
 	WorkID        uint      `json:"work_id,omitempty"`
 	EpisodesTotal int       `json:"episodes_total"`

@@ -54,6 +54,73 @@ function ImportJobsList({
 	);
 }
 
+function ImportJobProgress({
+	job,
+	onCancel,
+}: {
+	job: ImportJob | undefined;
+	onCancel: () => void;
+}) {
+	const { colors, radii, spacing } = useTheme();
+	const status = job?.status;
+	const running =
+		status === "queued" || status === "downloading" || status === "importing";
+	return (
+		<View style={{ gap: 4 }}>
+			<Text style={{ color: colors.text }}>
+				{status === "done" || status === "partial"
+					? t("import.finished", {
+							done: job?.episodes_done ?? 0,
+							total: job?.episodes_total ?? 0,
+						})
+					: status === "error"
+						? t("import.failed")
+						: t("import.running")}
+				{job?.stage !== undefined && job.stage !== "" ? ` · ${job.stage}` : ""}
+			</Text>
+			{running && typeof job?.progress === "number" && (
+				<View
+					style={{
+						flexDirection: "row",
+						alignItems: "center",
+						gap: spacing.xs,
+					}}
+				>
+					<View
+						style={{
+							flex: 1,
+							height: 6,
+							backgroundColor: colors.surfaceMuted,
+							borderRadius: radii.pill,
+							overflow: "hidden",
+						}}
+					>
+						<View
+							style={{
+								width: `${Math.max(0, Math.min(100, job.progress))}%`,
+								height: "100%",
+								backgroundColor: colors.accent,
+							}}
+						/>
+					</View>
+					<Text style={{ color: colors.textMuted }}>
+						{Math.round(job.progress)}%
+					</Text>
+				</View>
+			)}
+			{running && (
+				<Pressable
+					accessibilityRole="button"
+					testID="import-cancel"
+					onPress={onCancel}
+				>
+					<Text style={{ color: colors.danger }}>{t("import.cancel")}</Text>
+				</Pressable>
+			)}
+		</View>
+	);
+}
+
 // Импорт сериала по ссылке: сначала проверяем структуру без скачивания,
 // затем выбираем серии и показываем прогресс задания.
 export function SeriesImportCard() {
@@ -115,10 +182,6 @@ export function SeriesImportCard() {
 			},
 		);
 	};
-
-	const status = job.data?.job.status;
-	const running =
-		status === "queued" || status === "downloading" || status === "importing";
 
 	return (
 		<View
@@ -223,27 +286,10 @@ export function SeriesImportCard() {
 				</View>
 			)}
 			{jobID !== null && (
-				<View style={{ gap: 4 }}>
-					<Text style={{ color: colors.text }}>
-						{status === "done" || status === "partial"
-							? t("import.finished", {
-									done: job.data?.job.episodes_done ?? 0,
-									total: job.data?.job.episodes_total ?? 0,
-								})
-							: status === "error"
-								? t("import.failed")
-								: t("import.running")}
-					</Text>
-					{running && (
-						<Pressable
-							accessibilityRole="button"
-							testID="import-cancel"
-							onPress={() => cancel.mutate(jobID)}
-						>
-							<Text style={{ color: colors.danger }}>{t("import.cancel")}</Text>
-						</Pressable>
-					)}
-				</View>
+				<ImportJobProgress
+					job={job.data?.job}
+					onCancel={() => cancel.mutate(jobID)}
+				/>
 			)}
 			{jobs.data !== undefined && jobs.data.length > 0 && (
 				<ImportJobsList jobs={jobs.data} onSelect={setJobID} />

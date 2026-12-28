@@ -349,7 +349,7 @@ func New(cfg *config.Config, version string, opts ...Option) (*App, error) {
 		cfg.MediaLoader.Token,
 		cfg.Storage.OriginalsDir,
 		cfg.Media.AudioPath,
-		cfg.Server.MaxUploadSize,
+		cfg.MediaLoader.MaxBytes,
 		time.Duration(cfg.MediaLoader.Timeout)*time.Second,
 		uploadQueue,
 		transcodeQueue,

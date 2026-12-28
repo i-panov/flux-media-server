@@ -67,19 +67,31 @@ function JobCard({
 				)}
 			</View>
 			{job.status === "importing" || job.status === "processing" ? (
-				<View style={[styles.statusRow, { gap: spacing.xs }]}>
-					<ActivityIndicator size="small" color={colors.accent} />
+				typeof job.progress === "number" ? (
 					<Text style={{ color: colors.textMuted }}>
 						{t(`upload.link.status.${job.status}`)}
+						{job.stage !== undefined && job.stage !== ""
+							? ` · ${job.stage}`
+							: ""}
 					</Text>
-				</View>
+				) : (
+					<View style={[styles.statusRow, { gap: spacing.xs }]}>
+						<ActivityIndicator size="small" color={colors.accent} />
+						<Text style={{ color: colors.textMuted }}>
+							{t(`upload.link.status.${job.status}`)}
+							{job.stage !== undefined && job.stage !== ""
+								? ` · ${job.stage}`
+								: ""}
+						</Text>
+					</View>
+				)
 			) : (
 				<Text style={{ color: colors.textMuted }}>
 					{t(`upload.link.status.${job.status}`)}
 					{job.stage !== undefined && job.stage !== "" ? ` · ${job.stage}` : ""}
 				</Text>
 			)}
-			{job.status === "downloading" && job.progress !== undefined && (
+			{active && typeof job.progress === "number" && (
 				<View style={[styles.progressRow, { gap: spacing.xs }]}>
 					<View
 						testID="upload-link-progress"

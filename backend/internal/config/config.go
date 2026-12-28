@@ -144,6 +144,9 @@ type MediaLoaderConfig struct {
 	URL     string `yaml:"url"`
 	Token   string `yaml:"token"`
 	Timeout int    `yaml:"timeout"` // seconds; 0 → 30
+	// MaxBytes — потолок размера готового файла, который Flux скачивает у
+	// media-loader; 0 — без потолка (обычные видео бывают больше 2 ГБ).
+	MaxBytes int64 `yaml:"max_bytes"`
 }
 
 // TranscodeConfig — параметры нормализации видео в домашний формат
@@ -330,6 +333,9 @@ func Load(path string) (*Config, error) {
 	}
 	if cfg.Server.MaxUploadSize <= 0 {
 		return nil, fmt.Errorf("server.max_upload_size must be > 0, got %d", cfg.Server.MaxUploadSize)
+	}
+	if cfg.MediaLoader.MaxBytes < 0 {
+		return nil, fmt.Errorf("media_loader.max_bytes must be >= 0, got %d", cfg.MediaLoader.MaxBytes)
 	}
 	cfg.Server.PublicURL = strings.TrimRight(strings.TrimSpace(cfg.Server.PublicURL), "/")
 	if cfg.Server.PublicURL != "" {

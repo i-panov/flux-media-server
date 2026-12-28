@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -387,6 +388,20 @@ func TestMediaLoaderVideoUsesTranscodeQueue(t *testing.T) {
 	savedID, savedURL := sources.saved()
 	require.Equal(t, uint(11), savedID)
 	require.Equal(t, "https://example.com/video", savedURL)
+}
+
+func TestCopyWithProgressReportsPercent(t *testing.T) {
+	payload := bytes.Repeat([]byte("a"), 300*1024)
+	var dst bytes.Buffer
+	var percents []float64
+	n, err := copyWithProgress(&dst, bytes.NewReader(payload), int64(len(payload)), func(p float64) {
+		percents = append(percents, p)
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(len(payload)), n)
+	require.Equal(t, payload, dst.Bytes())
+	require.NotEmpty(t, percents)
+	require.GreaterOrEqual(t, percents[len(percents)-1], 99.9)
 }
 
 func TestMediaLoaderSnapshotRace(t *testing.T) {

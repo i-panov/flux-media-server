@@ -4,6 +4,7 @@ import {
 	Card,
 	Checkbox,
 	Group,
+	Progress,
 	Stack,
 	Text,
 	TextInput,
@@ -54,7 +55,20 @@ function ImportProgress({ id }: { id: number }) {
 					total: job.episodes_total,
 					errors: job.episodes_error,
 				})}
+				{job.stage !== undefined && job.stage !== "" ? ` · ${job.stage}` : ""}
 			</Text>
+			{job.status === "downloading" && typeof job.progress === "number" && (
+				<Group gap="xs" wrap="nowrap">
+					<Progress
+						value={job.progress}
+						style={{ flex: 1 }}
+						animated={job.progress < 100}
+					/>
+					<Text size="xs" c="dimmed">
+						{Math.round(job.progress)}%
+					</Text>
+				</Group>
+			)}
 			{job.error !== undefined && job.error !== "" && (
 				<Text size="xs" c="red">
 					{job.error}

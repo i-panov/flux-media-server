@@ -31,6 +31,7 @@ export const importJobSchema = z.object({
 	title: z.string().default(""),
 	status: z.string(),
 	stage: z.string().optional(),
+	progress: z.number().optional(),
 	error: z.string().optional(),
 	work_id: z.number().optional(),
 	episodes_total: z.number().default(0),

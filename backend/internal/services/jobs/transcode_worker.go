@@ -246,14 +246,21 @@ func (q *TranscodeQueue) process(task *models.TranscodeTask) {
 		q.fail(task, err, "Failed to stat result", retryableResult)
 		return
 	}
-	resultHash, err := library.HashFileContext(jobCtx, resultPath)
-	if cancelled() {
-		handleCancel()
-		return
-	}
-	if err != nil {
-		q.fail(task, err, "Failed to hash result", retryableResult)
-		return
+	var resultHash string
+	if plan.Kind == NormalizeDirect {
+		// Direct — тот же файл после переноса: повторно читать и
+		// хэшировать гигабайты с диска незачем.
+		resultHash = hash
+	} else {
+		resultHash, err = library.HashFileContext(jobCtx, resultPath)
+		if cancelled() {
+			handleCancel()
+			return
+		}
+		if err != nil {
+			q.fail(task, err, "Failed to hash result", retryableResult)
+			return
+		}
 	}
 	resultQuick, err := library.QuickHashFile(jobCtx, resultPath)
 	if err != nil {
@@ -475,6 +482,11 @@ func (q *TranscodeQueue) execute(jobCtx context.Context, task *models.TranscodeT
 	case NormalizeRemux, NormalizeAudio, NormalizeFull:
 		stem := strings.TrimSuffix(filename, filepath.Ext(filename))
 		tmp = filepath.Join(q.cfg.TempDir, fmt.Sprintf("transcode-%d.mp4", task.ID))
+		// После жёсткой перезагрузки/падения мог остаться недописанный tmp:
+		// с ffmpeg -n он валит все ретраи с "File exists". Убираем заранее.
+		if err := os.Remove(tmp); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", tmp, nil, err
+		}
 		switch plan.Kind {
 		case NormalizeRemux:
 			if err := q.runner.RemuxCopy(jobCtx, task.SourcePath, tmp, plan); err != nil {
