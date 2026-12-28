@@ -10,12 +10,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// RunV1 — историческая миграция схемы. Оставлена отдельной,
-// чтобы новая v2 не перезапускала неидемпотентные шаги на уже обновлённой БД.
-func RunV1(db *gorm.DB) error {
-	return runVersion(db, 1, v1)
-}
-
 func v1(tx *gorm.DB) error {
 	// --- Phase 1: fix indexes and dedupe (from earlier migrations) ---
 

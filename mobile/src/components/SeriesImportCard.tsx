@@ -39,6 +39,7 @@ function ImportJobsList({
 			<Text style={{ color: colors.textMuted }}>{t("import.recent")}</Text>
 			{jobs.slice(0, 5).map((item) => (
 				<Pressable
+					accessibilityRole="button"
 					key={item.id}
 					testID={`import-job-${item.id}`}
 					onPress={() => onSelect(item.id)}
@@ -158,6 +159,7 @@ export function SeriesImportCard() {
 				]}
 			/>
 			<Pressable
+				accessibilityRole="button"
 				testID="import-probe"
 				disabled={url.trim() === "" || probeMutation.isPending}
 				onPress={check}
@@ -201,6 +203,7 @@ export function SeriesImportCard() {
 						}
 					/>
 					<Pressable
+						accessibilityRole="button"
 						testID="import-start"
 						disabled={selected.length === 0 || start.isPending}
 						onPress={startImport}
@@ -233,6 +236,7 @@ export function SeriesImportCard() {
 					</Text>
 					{running && (
 						<Pressable
+							accessibilityRole="button"
 							testID="import-cancel"
 							onPress={() => cancel.mutate(jobID)}
 						>
@@ -270,6 +274,7 @@ function EpisodeList({
 						const checked = selected.includes(key);
 						return (
 							<Pressable
+								accessibilityRole="button"
 								key={key}
 								testID={`import-episode-${key}`}
 								onPress={() => onToggle(key)}

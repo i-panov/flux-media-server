@@ -6,12 +6,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// RunV2 добавляет video_kind. Новые таблицы каталога создаёт
-// AutoMigrate; здесь только данные, которые AutoMigrate не заполняет.
-func RunV2(db *gorm.DB) error {
-	return runVersion(db, 2, v2)
-}
-
 func v2(tx *gorm.DB) error {
 	hasMedia, err := tableExists(tx, "media")
 	if err != nil {
@@ -35,12 +29,6 @@ func v2(tx *gorm.DB) error {
 	return nil
 }
 
-// RunV3 исправляет данные, которые могла оставить v2 на уже
-// существующей БД: аудио/картинки с video_kind, видео с мусорным kind.
-func RunV3(db *gorm.DB) error {
-	return runVersion(db, 3, v3)
-}
-
 func v3(tx *gorm.DB) error {
 	if ok, err := tableExists(tx, "media"); err != nil {
 		return fmt.Errorf("check media for v3: %w", err)
@@ -58,11 +46,6 @@ func v3(tx *gorm.DB) error {
 		}
 	}
 	return nil
-}
-
-// RunV4 — нормализация прогресса и субтитров.
-func RunV4(db *gorm.DB) error {
-	return runVersion(db, 4, v4)
 }
 
 func v4(tx *gorm.DB) error {

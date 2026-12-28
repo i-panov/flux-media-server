@@ -2,7 +2,6 @@ package jobs
 
 import (
 	"context"
-	"errors"
 	"log"
 	"sync"
 	"time"
@@ -345,9 +344,8 @@ func (s *ImportService) ensureWork(ctx context.Context, job *models.ImportJob, r
 	s.createMu.Lock()
 	defer s.createMu.Unlock()
 	if existing, found, err := s.works.FindSeriesByTitle(ctx, title); err != nil {
-		if !errors.Is(err, repository.ErrWorkTitleRequired) {
-			return 0, err
-		}
+		// Пустое/пробельное название — ошибка, а не повод создать дубль.
+		return 0, err
 	} else if found && existing != nil {
 		return existing.ID, nil
 	}

@@ -66,6 +66,7 @@ function TagChip({
 
 // Формат — ровно один (только у медиа), жанры — сколько угодно.
 // Значения читаются один раз при открытии, дальше правятся локально.
+// eslint-disable-next-line max-lines-per-function -- форма тегов с поиском, созданием и сохранением.
 function TagsForm({
 	entity,
 	id,
@@ -164,6 +165,7 @@ function TagsForm({
 						{(["genre", "format"] as const).map((value) =>
 							entity !== "media" && value === "format" ? null : (
 								<Pressable
+									accessibilityRole="button"
 									key={value}
 									onPress={() => setGroup(value)}
 									style={[
@@ -187,6 +189,7 @@ function TagsForm({
 						)}
 					</View>
 					<Pressable
+						accessibilityRole="button"
 						disabled={name.trim() === "" || create.isPending}
 						testID="tag-create"
 						onPress={() => {
@@ -239,6 +242,7 @@ function TagsForm({
 				)}
 			</View>
 			<Pressable
+				accessibilityRole="button"
 				testID="tags-save"
 				disabled={save.isPending}
 				onPress={() => {

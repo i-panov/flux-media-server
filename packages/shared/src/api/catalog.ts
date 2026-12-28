@@ -145,6 +145,25 @@ export async function fetchAllWorks(
 	}
 }
 
+export async function fetchWorkItemsPage(
+	workID: number,
+	seasonID?: number,
+	limit?: number,
+	offset?: number,
+): Promise<Paged<CatalogItem>> {
+	const params = new URLSearchParams();
+	if (seasonID !== undefined) params.set("season_id", String(seasonID));
+	if (limit !== undefined) params.set("limit", String(limit));
+	if (offset !== undefined) params.set("offset", String(offset));
+	const query = params.toString();
+	return parsePaged(
+		catalogItemSchema,
+		await apiFetch<unknown>(
+			`/works/${workID}/items${query ? `?${query}` : ""}`,
+		),
+	);
+}
+
 export async function fetchWork(id: number): Promise<CatalogWork> {
 	return catalogWorkSchema.parse(await apiFetch<unknown>(`/works/${id}`));
 }

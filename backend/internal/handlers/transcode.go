@@ -44,7 +44,20 @@ func (h *TranscodeHandler) TranscodeStatus(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid job ID")
 	}
 
-	st, ok := h.queue.Get(uint64(id))
+	var st services.TranscodeJobStatus
+	var ok bool
+	if getter, has := h.queue.(interface {
+		GetResult(uint64) (services.TranscodeJobStatus, bool, error)
+	}); has {
+		var err error
+		st, ok, err = getter.GetResult(uint64(id))
+		if err != nil {
+			log.Printf("TranscodeStatus: %v", err)
+			return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch job")
+		}
+	} else {
+		st, ok = h.queue.Get(uint64(id))
+	}
 	if !ok {
 		return response.Error(c, fiber.StatusNotFound, "Transcode job not found")
 	}

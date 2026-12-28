@@ -59,6 +59,7 @@ function FranchiseDetailContent() {
 			{session.data?.is_admin === true && (
 				<View style={{ flexDirection: "row", gap: spacing.md }}>
 					<Pressable
+						accessibilityRole="button"
 						onPress={() =>
 							router.push(`/catalog-admin?kind=franchise&id=${numeric}`)
 						}
@@ -67,7 +68,11 @@ function FranchiseDetailContent() {
 							{t("catalog.adminTitle")}
 						</Text>
 					</Pressable>
-					<Pressable onPress={() => setTagsOpen(true)} testID="franchise-tags">
+					<Pressable
+						accessibilityRole="button"
+						onPress={() => setTagsOpen(true)}
+						testID="franchise-tags"
+					>
 						<Text style={{ color: colors.accent, fontWeight: "600" }}>
 							{t("tags.title")}
 						</Text>

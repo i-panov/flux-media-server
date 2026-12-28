@@ -13,6 +13,34 @@ import (
 	"gorm.io/gorm"
 )
 
+// Тестовые обёртки над актуальными продовыми реализациями
+// (Patch/ApplyParentTx/AddItemAtomic): дублирующие методы из прода удалены
+// по ревью, тесты продолжают проверять те же инварианты.
+func (r *CollectionStore) SetParent(ctx context.Context, id uint, parentID *uint) error {
+	if parentID == nil {
+		_, err := r.Patch(ctx, id, CollectionPatch{MoveToRoot: true})
+		return err
+	}
+	_, err := r.Patch(ctx, id, CollectionPatch{ParentID: parentID})
+	return err
+}
+
+func (r *CollectionStore) FindChildren(ctx context.Context, id uint) ([]models.Collection, error) {
+	var cols []models.Collection
+	err := r.db.WithContext(ctx).Where("parent_id = ?", id).Find(&cols).Error
+	return cols, err
+}
+
+func (r *CollectionStore) IsDescendant(ctx context.Context, ancestorID, descendantID uint) (bool, error) {
+	return isDescendant(r.db.WithContext(ctx), ancestorID, descendantID)
+}
+
+func (r *CollectionItemStore) FindByCollection(ctx context.Context, collectionID uint) ([]models.CollectionItem, error) {
+	var items []models.CollectionItem
+	err := r.db.WithContext(ctx).Where("collection_id = ?", collectionID).Find(&items).Error
+	return items, err
+}
+
 // mkMedia создаёт строку медиа: FK collection_items.media_id иначе
 // не даст вставить элемент в тестах.
 func mkMedia(t *testing.T, db *gorm.DB, id uint) {
@@ -563,4 +591,13 @@ func TestCollectionStore_RestoreDoesNotResurrectIndependentlyDeletedChild(t *tes
 	require.NoError(t, err, "родитель восстановлен")
 	_, err = store.FindByID(ctx, child)
 	assert.Error(t, err, "отдельно удалённый ребёнок остался в корзине")
+}
+
+func (r *CollectionItemStore) Add(ctx context.Context, item *models.CollectionItem) error {
+	created, err := r.AddItemAtomic(ctx, item.CollectionID, item.MediaID)
+	if err != nil {
+		return err
+	}
+	item.ID, item.Position = created.ID, created.Position
+	return nil
 }

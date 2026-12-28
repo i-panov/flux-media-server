@@ -71,6 +71,7 @@ export function TagsPanel() {
 				/>
 				{(["genre", "format"] as const).map((value) => (
 					<Pressable
+						accessibilityRole="button"
 						key={value}
 						testID={`admin-tag-group-${value}`}
 						onPress={() => setGroup(value)}
@@ -91,6 +92,7 @@ export function TagsPanel() {
 				))}
 			</View>
 			<Pressable
+				accessibilityRole="button"
 				testID="admin-tag-create"
 				disabled={name.trim() === "" || create.isPending}
 				onPress={submit}

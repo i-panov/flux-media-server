@@ -58,6 +58,8 @@ Web — основной и, по оценке README, production-ready клие
 - TV: стрелки на `/player` обрабатывает только spatial-корень (нет двойного seek/громкости).
 - Прочее: принудительный разлогин чистит очередь; QR-поллинг терпит транзиентные сбои; код активации удаляется из sessionStorage; `play()` AbortError/NotAllowedError не показывает ошибку; origin проверяется у ссылки скачивания; мини-плеер «Очистить очередь»; i18n клипа/групп тегов/оригиналов.
 
+- Второй проход: отдельная ошибка дорожки субтитров без перемонтирования video, кнопка субтитров в TV-OSD; upload health-лимит и 413-retry; история shuffle в previous.
+
 ## Related Concepts
 
 - [[dec-web-no-offline](pages/dec-web-no-offline.md)] — почему web не поддерживает offline

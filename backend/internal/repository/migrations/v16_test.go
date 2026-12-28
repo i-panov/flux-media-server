@@ -44,7 +44,7 @@ func TestRunV16DropsPreviewColumnsKeepingData(t *testing.T) {
 		CoverURL:     "/api/media/1/cover",
 	}).Error)
 
-	require.NoError(t, RunV16(db))
+	require.NoError(t, runVersionForTest(db, 16, v16))
 
 	// Колонки убраны.
 	hasThumb, err := tableHasColumn(db, "media", "thumbnail_url")
@@ -66,15 +66,15 @@ func TestRunV16DropsPreviewColumnsKeepingData(t *testing.T) {
 		"DROP COLUMN не должен сносить посторонние индексы")
 
 	// Повторный запуск — no-op.
-	require.NoError(t, RunV16(db))
+	require.NoError(t, runVersionForTest(db, 16, v16))
 }
 
 func TestRunV16NoopOnFreshSchema(t *testing.T) {
 	db := newMigrationTestDB(t)
 
 	require.NoError(t, db.Exec(`CREATE TABLE media (id INTEGER PRIMARY KEY, title TEXT)`).Error)
-	require.NoError(t, RunV16(db))
-	require.NoError(t, RunV16(db), "повторный запуск — no-op")
+	require.NoError(t, runVersionForTest(db, 16, v16))
+	require.NoError(t, runVersionForTest(db, 16, v16), "повторный запуск — no-op")
 }
 
 func TestRunV16KeepsForeignKeyChildren(t *testing.T) {
@@ -88,7 +88,7 @@ func TestRunV16KeepsForeignKeyChildren(t *testing.T) {
 	require.NoError(t, db.Create(&legacyMedia{Title: "Фильм"}).Error)
 	require.NoError(t, db.Exec(`INSERT INTO favorites (id, media_id) VALUES (1, 1)`).Error)
 
-	require.NoError(t, RunV16(db))
+	require.NoError(t, runVersionForTest(db, 16, v16))
 
 	var count int64
 	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM favorites WHERE media_id = 1`).Scan(&count).Error)
@@ -99,7 +99,7 @@ func TestRunV16RecordsVersion(t *testing.T) {
 	db := newMigrationTestDB(t)
 	require.NoError(t, db.AutoMigrate(&legacyMedia{}))
 
-	require.NoError(t, RunV16(db))
+	require.NoError(t, runVersionForTest(db, 16, v16))
 
 	require.Contains(t, appliedVersions(t, db), uint(16))
 	_ = models.SchemaMigration{}

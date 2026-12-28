@@ -110,10 +110,12 @@ export function TagFilterBar({
 				onRequestClose={() => setMode(null)}
 			>
 				<Pressable
+					accessibilityRole="button"
 					style={[styles.backdrop, { backgroundColor: colors.overlay }]}
 					onPress={() => setMode(null)}
 				>
 					<Pressable
+						accessibilityRole="button"
 						style={[
 							styles.sheet,
 							{ backgroundColor: colors.surface, borderRadius: radii.lg },
@@ -193,6 +195,7 @@ export function TagFilterBar({
 						</ScrollView>
 						{mode === "genre" && (
 							<Pressable
+								accessibilityRole="button"
 								onPress={() => setMode(null)}
 								style={[
 									styles.done,

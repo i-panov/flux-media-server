@@ -63,6 +63,7 @@ export function CatalogRows({ hidden = false }: { hidden?: boolean }) {
 			)}
 			{error && (
 				<Pressable
+					accessibilityRole="button"
 					onPress={() => {
 						void series.refetch();
 						void films.refetch();

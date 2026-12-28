@@ -227,10 +227,11 @@ export function createUploadSource(input: {
 	};
 }
 
-export function isFileTooLarge(size: number | null | undefined): boolean {
-	return (
-		typeof size === "number" && Number.isFinite(size) && size > MAX_UPLOAD_BYTES
-	);
+export function isFileTooLarge(
+	size: number | null | undefined,
+	maxBytes = MAX_UPLOAD_BYTES,
+): boolean {
+	return typeof size === "number" && Number.isFinite(size) && size > maxBytes;
 }
 
 // Единицы латинские: подпись одинаково читается в ru/en и не требует
@@ -477,6 +478,15 @@ export function startUpload(
 				parseErrorBody(result.text),
 				source.mediaType,
 			);
+		}
+		if (result.status === 413 && allowRetry) {
+			// При истёкшем access-токене сервер применяет узкий лимит тела
+			// и отвечает 413 до хендлера: preflight обновит токен.
+			await apiFetch<unknown>("/auth/me");
+			if (aborted) {
+				throw new UploadAbortedError();
+			}
+			return attempt(false);
 		}
 		if (result.status === 401 && allowRetry) {
 			// Лёгкий preflight /auth/me: apiFetch сам обновит пару токенов;

@@ -65,13 +65,6 @@ func (r *CollectionStore) Create(ctx context.Context, collection *models.Collect
 	return r.db.WithContext(ctx).Create(collection).Error
 }
 
-// FindChildren возвращает непосредственных детей коллекции.
-func (r *CollectionStore) FindChildren(ctx context.Context, id uint) ([]models.Collection, error) {
-	var cols []models.Collection
-	err := r.db.WithContext(ctx).Where("parent_id = ?", id).Find(&cols).Error
-	return cols, err
-}
-
 // TrashedCollections — плоский список корзины пользователя (вложенности
 // внутри корзины нет, как в Windows: всё одним списком).
 func (r *CollectionStore) TrashedCollections(ctx context.Context, userID uint, limit, offset int) ([]models.Collection, error) {
@@ -152,13 +145,6 @@ func subtreeIDs(db *gorm.DB, ancestorID uint, includeTrashed bool) ([]uint, erro
 	return ids, err
 }
 
-// IsDescendant проверяет, лежит ли descendantID строго в поддереве
-// ancestorID. Глубина любая: один CTE вместо подъёма с лимитом
-// (лимит молча разрешал цикл на цепочках длиннее него).
-func (r *CollectionStore) IsDescendant(ctx context.Context, ancestorID, descendantID uint) (bool, error) {
-	return isDescendant(r.db.WithContext(ctx), ancestorID, descendantID)
-}
-
 // isDescendant — та же проверка на произвольном *gorm.DB (в т.ч. внутри
 // транзакции): единый код вместо дубля IsDescendant/isDescendantTx.
 func isDescendant(db *gorm.DB, ancestorID, descendantID uint) (bool, error) {
@@ -172,22 +158,6 @@ func isDescendant(db *gorm.DB, ancestorID, descendantID uint) (bool, error) {
 		}
 	}
 	return false, nil
-}
-
-// SetParent переносит коллекцию под нового родителя (nil = в корень).
-// Проверки: сама на себя — нет, потомок — нет (цикл), чужой юзер — нет,
-// другой тип — нет. Всё в одной транзакции с чтением свежих строк.
-func (r *CollectionStore) SetParent(ctx context.Context, id uint, parentID *uint) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var col models.Collection
-		if err := tx.First(&col, id).Error; err != nil {
-			return err
-		}
-		if parentID == nil {
-			return tx.Model(&col).Update("parent_id", nil).Error
-		}
-		return applyParentTx(tx, &col, *parentID)
-	})
 }
 
 // ErrTypeChangeBlocked — смена типа при связанных записях.
@@ -427,12 +397,6 @@ func NewCollectionItemRepository(db *gorm.DB) *CollectionItemStore {
 	return &CollectionItemStore{db: db}
 }
 
-func (r *CollectionItemStore) FindByCollection(ctx context.Context, collectionID uint) ([]models.CollectionItem, error) {
-	var items []models.CollectionItem
-	err := r.db.WithContext(ctx).Where("collection_id = ?", collectionID).Find(&items).Error
-	return items, err
-}
-
 // FindMediaByCollection returns the full media objects of a collection in
 // insertion order, preloading Metadata and Artists (no N+1 on the client).
 // FindMediaByCollection — страница медиа коллекции в порядке элементов
@@ -456,28 +420,6 @@ func (r *CollectionItemStore) FindMediaByCollection(ctx context.Context, collect
 		return nil, 0, err
 	}
 	return media, total, nil
-}
-
-func (r *CollectionItemStore) Add(ctx context.Context, item *models.CollectionItem) error {
-	// Auto-assign next position inside a transaction: MAX(position)+1 must
-	// be computed atomically, otherwise two parallel AddItem calls can
-	// produce the same position and violate the unique index.
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if item.Position == 0 {
-			var maxPos *int
-			if err := tx.
-				Model(&models.CollectionItem{}).
-				Where("collection_id = ?", item.CollectionID).
-				Select("MAX(position)").
-				Scan(&maxPos).Error; err != nil {
-				return err
-			}
-			if maxPos != nil {
-				item.Position = *maxPos + 1
-			}
-		}
-		return tx.Create(item).Error
-	})
 }
 
 // AddItemAtomic добавляет элемент в коллекцию и присваивает следующую
@@ -596,26 +538,4 @@ func (r *CollectionItemStore) MoveItemAtomic(ctx context.Context, sourceID, targ
 		}
 		return models.CollectionItem{}, fmt.Errorf("%w: %w", ErrDuplicateItem, err)
 	}
-}
-
-func (r *CollectionItemStore) FindByCollectionAndMedia(ctx context.Context, collectionID, mediaID uint) (*models.CollectionItem, error) {
-	var item models.CollectionItem
-	err := r.db.WithContext(ctx).Where("collection_id = ? AND media_id = ?", collectionID, mediaID).First(&item).Error
-	return &item, err
-}
-
-func (r *CollectionItemStore) MaxPosition(ctx context.Context, collectionID uint) (int, error) {
-	var maxPos *int
-	err := r.db.WithContext(ctx).
-		Model(&models.CollectionItem{}).
-		Where("collection_id = ?", collectionID).
-		Select("MAX(position)").
-		Scan(&maxPos).Error
-	if err != nil {
-		return 0, err
-	}
-	if maxPos == nil {
-		return 0, nil
-	}
-	return *maxPos, nil
 }

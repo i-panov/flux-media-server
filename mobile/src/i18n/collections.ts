@@ -47,7 +47,6 @@ export const collectionRu = {
 		"Перемещено: {{moved}}, пропущено: {{skipped}}.",
 	"collections.bulkRemovePartial":
 		"Убрано: {{removed}}, пропущено: {{skipped}}.",
-	"collections.empty": "Коллекций пока нет",
 	"collections.emptyHint":
 		"Создайте первую коллекцию, чтобы группировать видео и аудио.",
 	"collections.nested": "вложенная",
@@ -106,7 +105,6 @@ export const collectionEn: Record<keyof typeof collectionRu, string> = {
 	"collections.bulkMovePartial": "Moved: {{moved}}, skipped: {{skipped}}.",
 	"collections.bulkRemovePartial":
 		"Removed: {{removed}}, skipped: {{skipped}}.",
-	"collections.empty": "No collections yet",
 	"collections.emptyHint":
 		"Create your first collection to group videos and audio.",
 	"collections.nested": "nested",

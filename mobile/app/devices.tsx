@@ -129,6 +129,7 @@ export default function DevicesScreen() {
 									]}
 								/>
 								<Pressable
+									accessibilityRole="button"
 									style={[styles.revoke, { borderColor: colors.accent }]}
 									onPress={() =>
 										rename.mutate({
@@ -142,6 +143,7 @@ export default function DevicesScreen() {
 									</Text>
 								</Pressable>
 								<Pressable
+									accessibilityRole="button"
 									style={[styles.revoke, { borderColor: colors.border }]}
 									onPress={() => setEditingId(null)}
 								>
@@ -168,6 +170,7 @@ export default function DevicesScreen() {
 									{device.device_name}
 								</Text>
 								<Pressable
+									accessibilityRole="button"
 									onPress={() => {
 										setEditingId(device.device_id);
 										setDraft(device.device_name);
@@ -185,6 +188,7 @@ export default function DevicesScreen() {
 								: device.platform}
 						</Text>
 						<Pressable
+							accessibilityRole="button"
 							style={[styles.revoke, { borderColor: colors.danger }]}
 							onPress={() => confirmRevoke(device.device_id)}
 						>

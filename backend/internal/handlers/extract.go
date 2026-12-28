@@ -87,7 +87,21 @@ func (h *ExtractHandler) ExtractStatus(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid job ID")
 	}
 
-	status, errMsg, mediaID, ok := h.queue.Get(uint(id))
+	var status, errMsg string
+	var mediaID uint
+	var ok bool
+	if getter, has := h.queue.(interface {
+		GetResult(uint) (string, string, uint, bool, error)
+	}); has {
+		var err error
+		status, errMsg, mediaID, ok, err = getter.GetResult(uint(id))
+		if err != nil {
+			log.Printf("ExtractStatus: %v", err)
+			return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch job")
+		}
+	} else {
+		status, errMsg, mediaID, ok = h.queue.Get(uint(id))
+	}
 	if !ok {
 		return response.Error(c, fiber.StatusNotFound, "Extract job not found")
 	}

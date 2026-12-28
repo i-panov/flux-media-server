@@ -36,7 +36,7 @@ services:
       context: .
       dockerfile: media-loader.Dockerfile
       args:
-        MEDIA_LOADER_REF: ${MEDIA_LOADER_REF:-main}
+        MEDIA_LOADER_REF: ${MEDIA_LOADER_REF:-60b397fafc0489e10caf08d8ffcac5387f2f9d88}
     container_name: flux-media-loader
     restart: unless-stopped
     init: true
@@ -66,7 +66,7 @@ services:
       context: .
       dockerfile: media-loader.Dockerfile
       args:
-        MEDIA_LOADER_REF: ${MEDIA_LOADER_REF:-main}
+        MEDIA_LOADER_REF: ${MEDIA_LOADER_REF:-60b397fafc0489e10caf08d8ffcac5387f2f9d88}
     container_name: flux-media-loader-worker
     restart: unless-stopped
     init: true

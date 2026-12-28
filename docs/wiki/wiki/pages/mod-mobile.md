@@ -12,7 +12,7 @@ updated: 2026-12-27
 
 ## Description
 
-Mobile — Expo-приложение на expo-router с паритетом основных функций web: OTP-вход, видео (поиск и сортировка, детали, плеер, resume, скорость, fullscreen, PiP), аудио (поиск и сортировка, очередь, shuffle/repeat, фон и lock screen, lyrics, артисты), библиотека (continue watching, избранное, коллекции с bulk, корзина), загрузка и метаданные, offline-скачивание и экспорт, тема и локали ru/en.[^1] Текущий релиз — 0.1.64 (versionCode 82).[^2]
+Mobile — Expo-приложение на expo-router с паритетом основных функций web: OTP-вход, видео (поиск и сортировка, детали, плеер, resume, скорость, fullscreen, PiP), аудио (поиск и сортировка, очередь, shuffle/repeat, фон и lock screen, lyrics, артисты), библиотека (continue watching, избранное, коллекции с bulk, корзина), загрузка и метаданные, offline-скачивание и экспорт, тема и локали ru/en.[^1] Текущий релиз — 0.1.65 (versionCode 83).[^2]
 
 Маршруты описаны в `app/`: табы `(tabs)/{video,audio,memes,settings}`, плюс `index`, `login`, `server`, `video/[id]`, `audio/[id]`, `player`, `artists/{index,[id]}`, `collections/[id]`, `upload`, `trash`, `downloads`, `activate`, `devices`, `media/[id]/edit`.[^3] Доменная логика разложена по `src/`: `auth/` (сессия, logout, `SessionResetProvider`, `AuthGate`), `api/` (shared `CoreFetcher` + query-хуки), `media/` (`authSource`/`imageSource`, `useAuthImageSource`), `player/` (`AudioProvider`, `AudioBar`, `VideoPlayer`, очередь, прогресс, offline-source), `downloads/` (`DownloadProvider`, индекс, лимит кеша, экспорт), `collections/`, `artists/`, `upload/`, `lyrics/`, `theme/`, `i18n/`, `components/`.[^4]
 
@@ -71,6 +71,8 @@ Mobile — Expo-приложение на expo-router с паритетом ос
 - Аудио: очередь ограничена 500 треками, снимок пишется с дебаунсом 400 мс; выбор дубликата — по `queueIndex`; очистка очереди и удаление скачанного — с подтверждением.
 - Offline/экспорт: экран отсутствующей загрузки показывает кнопки вместо вечного спиннера; индекс не теряется при параллельном вытеснении; staging для share sheet не удаляется сразу.
 - Прочее: приватные диапазоны URL, `TagsSheet` с ошибкой/retry, i18n `upload.connectionLost`.
+
+- Второй проход: 79 Pressable получили accessibilityRole="button", удалены 5 мёртвых ключей i18n; upload/пикер берут лимит из health, 413 после preflight /auth/me; network-security-config сужен (user-CA только domain-config).
 
 ## Related Concepts
 

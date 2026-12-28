@@ -1,4 +1,5 @@
 import {
+	ApiError,
 	type EnqueuedUpload,
 	parseEnqueueResponse,
 	parseUploadJob,
@@ -21,11 +22,19 @@ export async function enqueueUpload(
 	if (force) {
 		form.set("force", "true");
 	}
-	const body = await apiFetch<unknown>("/media/upload", {
-		method: "POST",
-		body: form,
-	});
-	return parseEnqueueResponse(body, type);
+	const post = () =>
+		apiFetch<unknown>("/media/upload", { method: "POST", body: form });
+	try {
+		return parseEnqueueResponse(await post(), type);
+	} catch (error) {
+		// Истёкший access-токен заставляет HeaderReceived применить узкий
+		// лимит тела -> 413 до хендлера. Лёгкий /auth/me обновит куку.
+		if (error instanceof ApiError && error.status === 413) {
+			await apiFetch<unknown>("/auth/me");
+			return parseEnqueueResponse(await post(), type);
+		}
+		throw error;
+	}
 }
 
 export async function fetchUploadJob(

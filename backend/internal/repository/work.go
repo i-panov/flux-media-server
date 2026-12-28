@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"net/url"
 	"strings"
 
 	"flux/internal/models"
@@ -28,7 +29,47 @@ var (
 	ErrDuplicateWorkItem      = errors.New("media already exists in this work")
 	ErrDuplicateSeason        = errors.New("season number already exists")
 	ErrInvalidOrder           = errors.New("order must contain every item exactly once")
+	ErrCatalogFieldInvalid    = errors.New("catalog field is invalid")
 )
+
+const (
+	maxCatalogTitleLen       = 500
+	maxCatalogDescriptionLen = 20000
+	maxCatalogURLLen         = 2048
+)
+
+func normalizeCatalogTitle(raw string) (string, error) {
+	title := strings.TrimSpace(raw)
+	if title == "" {
+		return "", ErrWorkTitleRequired
+	}
+	if len([]rune(title)) > maxCatalogTitleLen {
+		return "", ErrCatalogFieldInvalid
+	}
+	return title, nil
+}
+
+func validateCatalogDescription(raw string) error {
+	if len([]rune(raw)) > maxCatalogDescriptionLen {
+		return ErrCatalogFieldInvalid
+	}
+	return nil
+}
+
+func normalizeCatalogURL(raw string) (string, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return "", nil
+	}
+	if len(value) > maxCatalogURLLen {
+		return "", ErrCatalogFieldInvalid
+	}
+	u, err := url.Parse(value)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", ErrCatalogFieldInvalid
+	}
+	return value, nil
+}
 
 // WorkStore — глобальный каталог сериалов и серий фильмов.
 type WorkStore struct {
@@ -45,9 +86,19 @@ func (r *WorkStore) Create(ctx context.Context, work *models.Work) error {
 	if !work.Kind.Valid() {
 		return ErrInvalidWorkKind
 	}
-	if work.Title == "" {
-		return ErrWorkTitleRequired
+	title, err := normalizeCatalogTitle(work.Title)
+	if err != nil {
+		return err
 	}
+	if err := validateCatalogDescription(work.Description); err != nil {
+		return err
+	}
+	cover, err := normalizeCatalogURL(work.CoverURL)
+	if err != nil {
+		return err
+	}
+	work.Title = title
+	work.CoverURL = cover
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(work).Error; err != nil {
 			return err
@@ -195,24 +246,125 @@ func (r *WorkStore) Get(ctx context.Context, id uint) (*models.Work, error) {
 		Order("position ASC, id ASC").Find(&work.Seasons).Error; err != nil {
 		return nil, err
 	}
-	all := make([]*models.WorkItem, 0)
+	seasonIDs := make([]uint, 0, len(work.Seasons))
 	for i := range work.Seasons {
-		if err := db.Where("season_id = ?", work.Seasons[i].ID).
-			Order("position ASC, id ASC").Find(&work.Seasons[i].Items).Error; err != nil {
+		seasonIDs = append(seasonIDs, work.Seasons[i].ID)
+	}
+	// Один batched-запрос на все сезоны вместо S отдельных запросов.
+	itemsBySeason := make(map[uint][]models.WorkItem, len(seasonIDs))
+	if len(seasonIDs) > 0 {
+		var seasonItems []models.WorkItem
+		if err := db.Where("season_id IN ?", seasonIDs).
+			Order("season_id ASC, position ASC, id ASC").
+			Find(&seasonItems).Error; err != nil {
 			return nil, err
 		}
-		for j := range work.Seasons[i].Items {
-			all = append(all, &work.Seasons[i].Items[j])
+		for i := range seasonItems {
+			if seasonItems[i].SeasonID != nil {
+				itemsBySeason[*seasonItems[i].SeasonID] = append(itemsBySeason[*seasonItems[i].SeasonID], seasonItems[i])
+			}
 		}
+	}
+	for i := range work.Seasons {
+		work.Seasons[i].Items = itemsBySeason[work.Seasons[i].ID]
 	}
 	if err := db.Where("work_id = ?", id).
 		Order("position ASC, id ASC").Find(&work.Items).Error; err != nil {
 		return nil, err
 	}
+	all := make([]*models.WorkItem, 0)
+	for i := range work.Seasons {
+		for j := range work.Seasons[i].Items {
+			all = append(all, &work.Seasons[i].Items[j])
+		}
+	}
 	for i := range work.Items {
 		all = append(all, &work.Items[i])
 	}
 	if err := r.attachMedia(ctx, all); err != nil {
+		return nil, err
+	}
+	// Медиа в корзине не показываем в каталоге: строка work_items остаётся
+	// до purge/restore, но не должна выглядеть как «#123» без медиа.
+	for i := range work.Seasons {
+		kept := work.Seasons[i].Items[:0]
+		for j := range work.Seasons[i].Items {
+			if work.Seasons[i].Items[j].Media != nil {
+				kept = append(kept, work.Seasons[i].Items[j])
+			}
+		}
+		work.Seasons[i].Items = kept
+	}
+	keptItems := work.Items[:0]
+	for i := range work.Items {
+		if work.Items[i].Media != nil {
+			keptItems = append(keptItems, work.Items[i])
+		}
+	}
+	work.Items = keptItems
+	tags, err := loadWorkTags(db, work.ID)
+	if err != nil {
+		return nil, err
+	}
+	work.Tags = tags
+	return &work, nil
+}
+
+// ItemsPage — постраничная выборка элементов произведения (опционально
+// одного сезона) с подгруженным Media. Скрывает медиа в корзине.
+func (r *WorkStore) ItemsPage(ctx context.Context, workID uint, seasonID *uint, limit, offset int) ([]models.WorkItem, int64, error) {
+	db := r.db.WithContext(ctx).Table("work_items").
+		Joins("JOIN media ON media.id = work_items.media_id AND media.deleted_at IS NULL")
+	if seasonID != nil {
+		db = db.Where("work_items.season_id = ?", *seasonID)
+	} else {
+		db = db.Where("work_items.work_id = ? OR work_items.season_id IN (SELECT id FROM seasons WHERE work_id = ?)", workID, workID)
+	}
+	var total int64
+	if err := db.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	var rows []models.WorkItem
+	if err := db.Select("work_items.*").
+		Order("work_items.season_id ASC, work_items.position ASC, work_items.id ASC").
+		Limit(limit).Offset(offset).Find(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+	ptrs := make([]*models.WorkItem, 0, len(rows))
+	for i := range rows {
+		ptrs = append(ptrs, &rows[i])
+	}
+	if err := r.attachMedia(ctx, ptrs); err != nil {
+		return nil, 0, err
+	}
+	kept := rows[:0]
+	for i := range rows {
+		if rows[i].Media != nil {
+			kept = append(kept, rows[i])
+		}
+	}
+	return kept, total, nil
+}
+
+// GetMetadata загружает work без эпизодов и Media (сезоны + теги):
+// публичная страница получает элементы постранично из ItemsPage.
+func (r *WorkStore) GetMetadata(ctx context.Context, id uint) (*models.Work, error) {
+	var work models.Work
+	db := r.db.WithContext(ctx)
+	if err := db.First(&work, id).Error; err != nil {
+		return nil, err
+	}
+	if err := db.Where("work_id = ?", id).
+		Order("position ASC, id ASC").Find(&work.Seasons).Error; err != nil {
 		return nil, err
 	}
 	tags, err := loadWorkTags(db, work.ID)
@@ -241,6 +393,13 @@ func (r *WorkStore) GetSeason(ctx context.Context, id uint) (*models.Season, err
 	if err := r.attachMedia(ctx, items); err != nil {
 		return nil, err
 	}
+	kept := season.Items[:0]
+	for i := range season.Items {
+		if season.Items[i].Media != nil {
+			kept = append(kept, season.Items[i])
+		}
+	}
+	season.Items = kept
 	return &season, nil
 }
 
@@ -288,16 +447,24 @@ type WorkPatch struct {
 func (r *WorkStore) Update(ctx context.Context, id uint, patch WorkPatch) (*models.Work, error) {
 	updates := map[string]any{}
 	if patch.Title != nil {
-		if *patch.Title == "" {
-			return nil, ErrWorkTitleRequired
+		title, err := normalizeCatalogTitle(*patch.Title)
+		if err != nil {
+			return nil, err
 		}
-		updates["title"] = *patch.Title
+		updates["title"] = title
 	}
 	if patch.Description != nil {
+		if err := validateCatalogDescription(*patch.Description); err != nil {
+			return nil, err
+		}
 		updates["description"] = *patch.Description
 	}
 	if patch.CoverURL != nil {
-		updates["cover_url"] = *patch.CoverURL
+		cover, err := normalizeCatalogURL(*patch.CoverURL)
+		if err != nil {
+			return nil, err
+		}
+		updates["cover_url"] = cover
 	}
 	if patch.Year != nil {
 		updates["year"] = *patch.Year

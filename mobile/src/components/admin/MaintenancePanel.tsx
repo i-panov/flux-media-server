@@ -30,6 +30,7 @@ export function MaintenancePanel() {
 			</Text>
 			<View style={[styles.row, { gap: spacing.sm }]}>
 				<Pressable
+					accessibilityRole="button"
 					testID="admin-backfill-thumbnails"
 					disabled={busy || thumbs.isPending}
 					onPress={() =>
@@ -47,6 +48,7 @@ export function MaintenancePanel() {
 					</Text>
 				</Pressable>
 				<Pressable
+					accessibilityRole="button"
 					testID="admin-backfill-covers"
 					disabled={busy || covers.isPending}
 					onPress={() =>

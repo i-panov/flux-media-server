@@ -74,7 +74,10 @@ export function MediaPickerModal({
 					{list.isPending ? (
 						<ActivityIndicator color={colors.accent} />
 					) : list.isError ? (
-						<Pressable onPress={() => void list.refetch()}>
+						<Pressable
+							accessibilityRole="button"
+							onPress={() => void list.refetch()}
+						>
 							<Text style={{ color: colors.danger }}>
 								{t("catalog.loadError")} · {t("common.retry")}
 							</Text>
@@ -87,6 +90,7 @@ export function MediaPickerModal({
 						<ScrollView>
 							{items.map((media) => (
 								<Pressable
+									accessibilityRole="button"
 									key={media.id}
 									onPress={() => onSelect(media.id)}
 									style={{ padding: spacing.sm }}
@@ -98,6 +102,7 @@ export function MediaPickerModal({
 							))}
 							{list.hasNextPage && (
 								<Pressable
+									accessibilityRole="button"
 									onPress={() => void list.fetchNextPage()}
 									disabled={list.isFetchingNextPage}
 								>
@@ -110,7 +115,7 @@ export function MediaPickerModal({
 							)}
 						</ScrollView>
 					)}
-					<Pressable onPress={onClose}>
+					<Pressable accessibilityRole="button" onPress={onClose}>
 						<Text style={{ color: colors.accent }}>{t("common.cancel")}</Text>
 					</Pressable>
 				</View>

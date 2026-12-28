@@ -166,10 +166,11 @@ func TestHealthEndpoint(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
 
-	var body map[string]string
+	var body map[string]interface{}
 	parseDataResp(t, resp, &body)
 	assert.Equal(t, "ok", body["status"])
 	assert.NotEmpty(t, body["version"])
+	assert.Greater(t, body["max_upload_size"], float64(0))
 }
 
 func TestLegacyHealthEndpointGone(t *testing.T) {
