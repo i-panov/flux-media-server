@@ -399,6 +399,25 @@ func (s *ClipService) waitTranscode(ctx context.Context, id uint64) uint {
 		if ctx.Err() != nil {
 			return 0
 		}
+		if getter, has := s.transcode.(interface {
+			GetResult(uint64) (TranscodeJobStatus, bool, error)
+		}); has {
+			snap, ok, err := getter.GetResult(id)
+			if err != nil {
+				time.Sleep(2 * time.Second)
+				continue
+			}
+			if ok {
+				switch snap.Status {
+				case TranscodeTaskDone:
+					return snap.MediaID
+				case TranscodeTaskError, TranscodeTaskCancelled:
+					return 0
+				}
+			}
+			time.Sleep(2 * time.Second)
+			continue
+		}
 		if snap, ok := s.transcode.Get(id); ok {
 			switch snap.Status {
 			case TranscodeTaskDone:

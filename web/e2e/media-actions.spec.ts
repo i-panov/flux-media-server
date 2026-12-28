@@ -405,6 +405,15 @@ test("перенос элемента в другую коллекцию", async
 			}),
 	);
 	await page.route(
+		(url) => url.pathname === "/api/collections/1",
+		(route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({ data: collectionItem(1, "Исходная") }),
+			}),
+	);
+	await page.route(
 		(url) => url.pathname === "/api/collections/1/items",
 		(route) =>
 			route.fulfill({

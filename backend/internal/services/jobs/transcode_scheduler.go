@@ -194,11 +194,14 @@ func (q *TranscodeQueue) Enqueue(sourcePath, filename string) (uint64, error) {
 	return uint64(task.ID), nil
 }
 
-// Get возвращает статус задания для API. ok=false — задания нет.
-func (q *TranscodeQueue) Get(id uint64) (TranscodeJobStatus, bool) {
+// GetResult различает «задания нет» (ok=false, err=nil) и сбой БД.
+func (q *TranscodeQueue) GetResult(id uint64) (TranscodeJobStatus, bool, error) {
 	task, err := q.tasks.Get(context.Background(), uint(id))
 	if err != nil {
-		return TranscodeJobStatus{}, false
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return TranscodeJobStatus{}, false, nil
+		}
+		return TranscodeJobStatus{}, false, err
 	}
 	return TranscodeJobStatus{
 		Status:     task.Status,
@@ -207,7 +210,13 @@ func (q *TranscodeQueue) Get(id uint64) (TranscodeJobStatus, bool) {
 		Progress:   task.Progress,
 		Speed:      task.Speed,
 		ETASeconds: estimateSeconds(task),
-	}, true
+	}, true, nil
+}
+
+// Get возвращает статус задания для API. ok=false — задания нет.
+func (q *TranscodeQueue) Get(id uint64) (TranscodeJobStatus, bool) {
+	st, ok, _ := q.GetResult(id)
+	return st, ok
 }
 
 // EstimateTranscodeETA — ETA для списков API из той же формулы, что у
@@ -476,6 +485,33 @@ func (q *TranscodeQueue) OriginalsStatus() ([]OriginalInfo, error) {
 		return nil, err
 	}
 	ctx := context.Background()
+	paths := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		paths = append(paths, filepath.Join(q.cfg.OriginalsDir, entry.Name()))
+	}
+	latest, taskErr := q.tasks.FindLatestBySourcePaths(ctx, paths)
+	if taskErr != nil {
+		log.Printf("transcode: batch task lookup: %v", taskErr)
+	}
+	mediaIDs := make([]uint, 0)
+	for _, task := range latest {
+		if task.Status == TranscodeTaskDone && task.MediaID != 0 {
+			mediaIDs = append(mediaIDs, task.MediaID)
+		}
+	}
+	mediaByID := make(map[uint]models.Media, len(mediaIDs))
+	if len(mediaIDs) > 0 {
+		if mediaList, err := q.media.FindByIDs(ctx, mediaIDs); err == nil {
+			for i := range mediaList {
+				mediaByID[mediaList[i].ID] = mediaList[i]
+			}
+		} else {
+			log.Printf("transcode: batch media lookup: %v", err)
+		}
+	}
 	infos := make([]OriginalInfo, 0, len(entries))
 	for _, entry := range entries {
 		if entry.IsDir() {
@@ -492,27 +528,20 @@ func (q *TranscodeQueue) OriginalsStatus() ([]OriginalInfo, error) {
 			Modified: info.ModTime(),
 			Status:   "untracked",
 		}
-		if task, err := q.tasks.FindLatestBySourcePath(ctx, full); err == nil && task != nil {
+		if task, ok := latest[full]; ok {
 			item.Status = task.Status
 			item.MediaID = task.MediaID
 			if task.Status == TranscodeTaskDone && task.MediaID != 0 {
-				if media, err := q.media.FindByID(ctx, task.MediaID); err == nil && media != nil {
-					// Живой строки мало: файл копии обязан существовать
-					// (удалён вручную — сканер ещё не убрал строку).
-					// Иначе авточистка снесла бы последнюю копию.
+				if media, exists := mediaByID[task.MediaID]; exists {
 					if st, statErr := os.Stat(media.FilePath); statErr == nil && !st.IsDir() {
 						item.Views = media.ViewCount
 					} else {
 						item.Status = "orphaned"
 					}
 				} else {
-					// Копии нет (purged) или она в корзине: удалять
-					// оригинал нельзя — помечаем отдельно.
 					item.Status = "orphaned"
 				}
 			}
-		} else if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-			log.Printf("transcode: task lookup %s: %v", full, err)
 		}
 		infos = append(infos, item)
 	}

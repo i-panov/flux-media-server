@@ -8,9 +8,9 @@ import {
 	Title,
 } from "@mantine/core";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiError } from "../../api/client";
+import { ApiError, apiFetch } from "../../api/client";
 import {
 	useMedia,
 	useMediaReload,
@@ -101,6 +101,9 @@ export function VideoDetailPage() {
 	const subs = useMediaSubs(valid ? mediaId : 0, valid);
 	const reload = useMediaReload(valid ? mediaId : 0);
 	const videoRef = useRef<HTMLVideoElement | null>(null);
+	const [trackNonce, setTrackNonce] = useState(0);
+	const [trackFailedFor, setTrackFailedFor] = useState<number | null>(null);
+	const trackTriedFor = useRef<number | null>(null);
 	// ТВ-режим: секция и кнопка назад — точки входа spatial-навигации.
 	const { targetRef: tvRef, tvMode } =
 		useTVFocusable<HTMLDivElement>("video-detail");
@@ -146,6 +149,22 @@ export function VideoDetailPage() {
 		savePosition();
 		handleReloadError();
 	}, [savePosition, handleReloadError]);
+	// Ошибка дорожки субтитров не должна перемонтировать <video> и ронять
+	// воспроизведение: пробуем обновить сессию зондом и перемонтировать
+	// только <track> (nonce в key), а после повтора помечаем дорожку
+	// недоступной без блокировки плеера.
+	const handleTrackError = useCallback(() => {
+		if (trackTriedFor.current !== mediaId) {
+			trackTriedFor.current = mediaId;
+			void apiFetch(`/media/${mediaId}`).then(
+				() => setTrackNonce((n) => n + 1),
+				() => setTrackFailedFor(mediaId),
+			);
+			return;
+		}
+		setTrackFailedFor(mediaId);
+	}, [mediaId]);
+	const trackFailed = trackFailedFor === mediaId;
 	const handleRetry = () => {
 		position.save();
 		reload.retry();
@@ -267,11 +286,11 @@ export function VideoDetailPage() {
 							const { base, label } = splitSubLang(track.lang);
 							return (
 								<SubTrack
-									key={track.lang}
+									key={`${track.lang}-${trackNonce}`}
 									base={base}
 									label={label}
 									url={track.url}
-									onError={handleMediaError}
+									onError={handleTrackError}
 								/>
 							);
 						})}
@@ -295,6 +314,11 @@ export function VideoDetailPage() {
 				{subs.isError && (
 					<Alert color="yellow" variant="light">
 						{t("video.subsError")}
+					</Alert>
+				)}
+				{trackFailed && (
+					<Alert color="yellow" variant="light">
+						{t("video.subsTrackError")}
 					</Alert>
 				)}
 				<Stack gap="xs" maw={1100}>

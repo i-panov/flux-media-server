@@ -68,6 +68,7 @@ export function TranscodesPanel() {
 					</Text>
 					{(row.status === "processing" || row.status === "queued") && (
 						<Pressable
+							accessibilityRole="button"
 							testID={`admin-transcode-cancel-${row.id}`}
 							disabled={cancel.isPending}
 							onPress={() =>
@@ -86,6 +87,7 @@ export function TranscodesPanel() {
 								{row.error ?? errorLabel}
 							</Text>
 							<Pressable
+								accessibilityRole="button"
 								testID={`admin-transcode-retry-${row.id}`}
 								disabled={retry.isPending}
 								onPress={() =>
@@ -105,6 +107,7 @@ export function TranscodesPanel() {
 			))}
 			{rows.hasNextPage && (
 				<Pressable
+					accessibilityRole="button"
 					testID="admin-transcodes-more"
 					disabled={rows.isFetchingNextPage}
 					onPress={() => void rows.fetchNextPage()}

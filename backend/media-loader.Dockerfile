@@ -3,7 +3,7 @@
 # Контекст — backend/; исходники клонируются внутри Dockerfile.
 
 ARG MEDIA_LOADER_REPOSITORY=https://github.com/i-panov/media-loader.git
-ARG MEDIA_LOADER_REF=main
+ARG MEDIA_LOADER_REF=60b397fafc0489e10caf08d8ffcac5387f2f9d88
 
 # Python 3.13 закреплён: uv.lock media-loader (brotli 1.2.0) не имеет
 # cp315 wheel под arm64, на 3.15 сборка из исходников требует gcc.

@@ -6,13 +6,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// RunV18 добавляет file_mtime в media и rotated_to в refresh_tokens.
-// Идемпотентно: отсутствующие таблицы (старые/минимальные БД в тестах)
-// пропускаются, уже существующие колонки не пересоздаются.
-func RunV18(db *gorm.DB) error {
-	return runVersion(db, 18, v18)
-}
-
 func v18(tx *gorm.DB) error {
 	columns := []struct{ table, column, ddl string }{
 		{"media", "file_mtime", "ALTER TABLE media ADD COLUMN file_mtime integer DEFAULT 0"},

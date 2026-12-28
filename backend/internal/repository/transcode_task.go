@@ -56,6 +56,32 @@ func (r *TranscodeTaskStore) FindLatestBySourcePath(ctx context.Context, sourceP
 	return &task, err
 }
 
+// FindLatestBySourcePaths — batched-вариант FindLatestBySourcePath:
+// последнее задание для каждого пути одним/несколькими запросами чанками.
+func (r *TranscodeTaskStore) FindLatestBySourcePaths(ctx context.Context, sourcePaths []string) (map[string]models.TranscodeTask, error) {
+	result := make(map[string]models.TranscodeTask, len(sourcePaths))
+	if len(sourcePaths) == 0 {
+		return result, nil
+	}
+	const chunkSize = 400
+	for start := 0; start < len(sourcePaths); start += chunkSize {
+		end := start + chunkSize
+		if end > len(sourcePaths) {
+			end = len(sourcePaths)
+		}
+		var rows []models.TranscodeTask
+		if err := r.db.WithContext(ctx).
+			Where("source_path IN ?", sourcePaths[start:end]).
+			Order("id ASC").Find(&rows).Error; err != nil {
+			return nil, err
+		}
+		for i := range rows {
+			result[rows[i].SourcePath] = rows[i]
+		}
+	}
+	return result, nil
+}
+
 // FindActiveBySourceHash ищет активное (queued/processing) задание с тем
 // же хэшем исходника: повторная заливка во время обработки — дубль,
 // а не вторая нормализация того же файла.

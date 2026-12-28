@@ -237,6 +237,7 @@ function CatalogAdminContent() {
 				/>
 				<View style={{ flexDirection: "row", gap: spacing.md }}>
 					<Pressable
+						accessibilityRole="button"
 						onPress={() =>
 							void run(() =>
 								updateWork.mutateAsync({
@@ -255,6 +256,7 @@ function CatalogAdminContent() {
 						<Text style={{ color: colors.accent }}>{t("common.save")}</Text>
 					</Pressable>
 					<Pressable
+						accessibilityRole="button"
 						onPress={() =>
 							confirm(
 								deleteItemConfirm,
@@ -276,6 +278,7 @@ function CatalogAdminContent() {
 					<>
 						<View style={{ flexDirection: "row", gap: spacing.md }}>
 							<Pressable
+								accessibilityRole="button"
 								onPress={() =>
 									void run(() =>
 										createSeason.mutateAsync({
@@ -293,7 +296,10 @@ function CatalogAdminContent() {
 									{t("catalog.adminAddSeason")}
 								</Text>
 							</Pressable>
-							<Pressable onPress={() => setSortKind("seasons")}>
+							<Pressable
+								accessibilityRole="button"
+								onPress={() => setSortKind("seasons")}
+							>
 								<Text style={{ color: colors.accent }}>{sortLabel}</Text>
 							</Pressable>
 						</View>
@@ -321,6 +327,7 @@ function CatalogAdminContent() {
 											t("catalog.season", { number: season.season_number })}
 									</Text>
 									<Pressable
+										accessibilityRole="button"
 										disabled={index === 0}
 										onPress={() => {
 											const rows = data.seasons ?? [];
@@ -341,6 +348,7 @@ function CatalogAdminContent() {
 										/>
 									</Pressable>
 									<Pressable
+										accessibilityRole="button"
 										disabled={index === (data.seasons?.length ?? 1) - 1}
 										onPress={() => {
 											const rows = data.seasons ?? [];
@@ -363,6 +371,7 @@ function CatalogAdminContent() {
 										/>
 									</Pressable>
 									<Pressable
+										accessibilityRole="button"
 										disabled={(data.seasons?.length ?? 0) <= 1}
 										onPress={() =>
 											confirm(
@@ -381,6 +390,7 @@ function CatalogAdminContent() {
 								</View>
 								<View style={{ flexDirection: "row", gap: spacing.md }}>
 									<Pressable
+										accessibilityRole="button"
 										onPress={() => {
 											setPickerSeason(season.id);
 											setPicker("episode");
@@ -391,6 +401,7 @@ function CatalogAdminContent() {
 										</Text>
 									</Pressable>
 									<Pressable
+										accessibilityRole="button"
 										onPress={() => {
 											setSortSeason(season.id);
 											setSortKind("episodes");
@@ -412,6 +423,7 @@ function CatalogAdminContent() {
 											{item.media?.title || `#${item.media_id}`}
 										</Text>
 										<Pressable
+											accessibilityRole="button"
 											disabled={itemIndex === 0}
 											onPress={() => {
 												const rows = season.items ?? [];
@@ -432,6 +444,7 @@ function CatalogAdminContent() {
 											/>
 										</Pressable>
 										<Pressable
+											accessibilityRole="button"
 											onPress={() =>
 												confirm(
 													deleteItemConfirm,
@@ -455,12 +468,18 @@ function CatalogAdminContent() {
 				) : (
 					<>
 						<View style={{ flexDirection: "row", gap: spacing.md }}>
-							<Pressable onPress={() => setPicker("film")}>
+							<Pressable
+								accessibilityRole="button"
+								onPress={() => setPicker("film")}
+							>
 								<Text style={{ color: colors.accent }}>
 									{t("catalog.adminAddFilm")}
 								</Text>
 							</Pressable>
-							<Pressable onPress={() => setSortKind("films")}>
+							<Pressable
+								accessibilityRole="button"
+								onPress={() => setSortKind("films")}
+							>
 								<Text style={{ color: colors.accent }}>{sortLabel}</Text>
 							</Pressable>
 						</View>
@@ -473,6 +492,7 @@ function CatalogAdminContent() {
 									{item.media?.title || `#${item.media_id}`}
 								</Text>
 								<Pressable
+									accessibilityRole="button"
 									disabled={index === 0}
 									onPress={() => {
 										const rows = data.items ?? [];
@@ -494,6 +514,7 @@ function CatalogAdminContent() {
 									/>
 								</Pressable>
 								<Pressable
+									accessibilityRole="button"
 									onPress={() =>
 										confirm(
 											deleteItemConfirm,
@@ -625,6 +646,7 @@ function CatalogAdminContent() {
 			/>
 			<View style={{ flexDirection: "row", gap: spacing.md }}>
 				<Pressable
+					accessibilityRole="button"
 					onPress={() =>
 						void run(() =>
 							updateFranchise.mutateAsync({
@@ -639,6 +661,7 @@ function CatalogAdminContent() {
 					<Text style={{ color: colors.accent }}>{t("common.save")}</Text>
 				</Pressable>
 				<Pressable
+					accessibilityRole="button"
 					onPress={() =>
 						confirm(
 							deleteItemConfirm,
@@ -657,12 +680,15 @@ function CatalogAdminContent() {
 				</Pressable>
 			</View>
 			<View style={{ flexDirection: "row", gap: spacing.md }}>
-				<Pressable onPress={() => setPicker("work")}>
+				<Pressable accessibilityRole="button" onPress={() => setPicker("work")}>
 					<Text style={{ color: colors.accent }}>
 						{t("catalog.adminAddEntry")}
 					</Text>
 				</Pressable>
-				<Pressable onPress={() => setFranchiseSort(true)}>
+				<Pressable
+					accessibilityRole="button"
+					onPress={() => setFranchiseSort(true)}
+				>
 					<Text style={{ color: colors.accent }}>{sortLabel}</Text>
 				</Pressable>
 			</View>
@@ -675,6 +701,7 @@ function CatalogAdminContent() {
 					>
 						<Text style={{ color: colors.text, flex: 1 }}>{label}</Text>
 						<Pressable
+							accessibilityRole="button"
 							disabled={index === 0}
 							onPress={() => {
 								const rows = data.entries ?? [];
@@ -695,6 +722,7 @@ function CatalogAdminContent() {
 							/>
 						</Pressable>
 						<Pressable
+							accessibilityRole="button"
 							onPress={() =>
 								confirm(
 									deleteItemConfirm,
@@ -739,6 +767,7 @@ function CatalogAdminContent() {
 						.map((w) => ({ id: w.id, label: `${w.title}` }))
 						.map((row) => (
 							<Pressable
+								accessibilityRole="button"
 								key={row.id}
 								onPress={() => {
 									void run(async () => {
@@ -754,12 +783,15 @@ function CatalogAdminContent() {
 								<Text style={{ color: colors.text }}>{row.label}</Text>
 							</Pressable>
 						))}
-					<Pressable onPress={() => setPicker("media")}>
+					<Pressable
+						accessibilityRole="button"
+						onPress={() => setPicker("media")}
+					>
 						<Text style={{ color: colors.accent }}>
 							{t("catalog.adminPickMovie")}
 						</Text>
 					</Pressable>
-					<Pressable onPress={() => setPicker(null)}>
+					<Pressable accessibilityRole="button" onPress={() => setPicker(null)}>
 						<Text style={{ color: colors.accent }}>{t("common.cancel")}</Text>
 					</Pressable>
 				</ScrollView>

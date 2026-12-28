@@ -12,18 +12,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// RunV14 — относительные пути, записанные до канонизации
-// каталогов конфига, приводим к абсолютным.
-//
-// Сканер хранил file_path ровно тем, что вернул Walk от пути конфига
-// (`./data/video` → `data/video/x.mkv`). После перехода на абсолютные
-// каталоги такие строки перестают находиться по путю: sweep их не видит,
-// а createNewMedia считает файл новым и упирается в дедуп по хэшу.
-// Миграция идемпотентна: абсолютные пути не трогаем.
-func RunV14(db *gorm.DB, contentRoots []string) error {
-	return runVersion(db, 14, v14(contentRoots))
-}
-
 func v14(contentRoots []string) func(tx *gorm.DB) error {
 	return func(tx *gorm.DB) error {
 		targets := []struct {

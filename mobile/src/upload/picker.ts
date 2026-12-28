@@ -24,6 +24,7 @@ export interface PickedUploadSources {
 // обязателен: XHR читает файл из кэша приложения, а не из чужого provider.
 export async function pickUploadSources(
 	mediaType?: MediaType,
+	maxBytes = Number.POSITIVE_INFINITY,
 ): Promise<PickedUploadSources> {
 	const filter =
 		mediaType === undefined
@@ -51,7 +52,7 @@ export async function pickUploadSources(
 			(mediaType !== undefined && source.mediaType !== mediaType)
 		) {
 			skipped += 1;
-		} else if (isFileTooLarge(asset.size)) {
+		} else if (isFileTooLarge(asset.size, maxBytes)) {
 			oversized.push({ name: source.name, size: asset.size ?? 0 });
 		} else {
 			sources.push(source);

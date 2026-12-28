@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { useWork } from "../../src/api/catalog";
+import { useWork, useWorkItemsInfinite } from "../../src/api/catalog";
 import { useSession } from "../../src/auth/session";
 import { CatalogHeader } from "../../src/catalog/CatalogHeader";
 import { parseCatalogID } from "../../src/catalog/catalogView";
@@ -21,6 +21,7 @@ export default function SeriesDetailScreen() {
 	);
 }
 
+// eslint-disable-next-line complexity -- экран совмещает метаданные, пагинацию эпизодов и админ-действия.
 function SeriesDetailContent() {
 	useLanguage();
 	const params = useLocalSearchParams<{ id?: string | string[] }>();
@@ -29,10 +30,30 @@ function SeriesDetailContent() {
 	const valid = parsed !== null;
 	const numeric = parsed ?? 0;
 	const work = useWork(numeric, valid);
+	const hasInlineData =
+		work.data !== undefined &&
+		((work.data.items ?? []).length > 0 ||
+			(work.data.seasons ?? []).some(
+				(season) => (season.items ?? []).length > 0,
+			));
+	const paged = useWorkItemsInfinite(
+		numeric,
+		valid && work.data !== undefined && !hasInlineData,
+	);
 	const session = useSession();
 	const [tagsOpen, setTagsOpen] = useState(false);
 	const { colors, spacing } = useTheme();
 	const data = work.data;
+	const pagedItems = paged.data?.pages.flatMap((page) => page.items) ?? [];
+	const filmItems = data
+		? hasInlineData
+			? (data.items ?? [])
+			: pagedItems
+		: [];
+	const seasonItems = (seasonId: number, inline: typeof filmItems) =>
+		hasInlineData
+			? inline
+			: pagedItems.filter((item) => item.season_id === seasonId);
 	if (!valid) {
 		return (
 			<Screen scroll>
@@ -56,6 +77,7 @@ function SeriesDetailContent() {
 			{session.data?.is_admin === true && (
 				<View style={{ flexDirection: "row", gap: spacing.md }}>
 					<Pressable
+						accessibilityRole="button"
 						onPress={() =>
 							router.push(`/catalog-admin?kind=work&id=${numeric}`)
 						}
@@ -64,7 +86,11 @@ function SeriesDetailContent() {
 							{t("catalog.adminTitle")}
 						</Text>
 					</Pressable>
-					<Pressable onPress={() => setTagsOpen(true)} testID="work-tags">
+					<Pressable
+						accessibilityRole="button"
+						onPress={() => setTagsOpen(true)}
+						testID="work-tags"
+					>
 						<Text style={{ color: colors.accent, fontWeight: "600" }}>
 							{t("tags.title")}
 						</Text>
@@ -87,10 +113,10 @@ function SeriesDetailContent() {
 					onRetry={() => void work.refetch()}
 				/>
 			) : data.kind === "film_series" ? (
-				(data.items ?? []).length === 0 ? (
+				filmItems.length === 0 && !paged.hasNextPage ? (
 					<EmptyState title={t("catalog.noFilms")} />
 				) : (
-					(data.items ?? []).map((item) => (
+					filmItems.map((item) => (
 						<Pressable
 							key={item.id}
 							accessibilityRole="button"
@@ -119,12 +145,13 @@ function SeriesDetailContent() {
 							{season.title ||
 								t("catalog.season", { number: season.season_number })}
 						</Text>
-						{(season.items ?? []).length === 0 ? (
+						{seasonItems(season.id, season.items ?? []).length === 0 &&
+						!paged.hasNextPage ? (
 							<Text style={{ color: colors.textMuted }}>
 								{t("catalog.noEpisodes")}
 							</Text>
 						) : (
-							season.items?.map((item) => (
+							seasonItems(season.id, season.items ?? []).map((item) => (
 								<Pressable
 									key={item.id}
 									accessibilityRole="button"
@@ -147,6 +174,17 @@ function SeriesDetailContent() {
 						)}
 					</View>
 				))
+			)}
+			{paged.hasNextPage && (
+				<Pressable
+					accessibilityRole="button"
+					onPress={() => void paged.fetchNextPage()}
+					style={{ padding: spacing.md, alignItems: "center" }}
+				>
+					<Text style={{ color: colors.accent, fontWeight: "600" }}>
+						{t("common.showMore")}
+					</Text>
+				</Pressable>
 			)}
 		</Screen>
 	);

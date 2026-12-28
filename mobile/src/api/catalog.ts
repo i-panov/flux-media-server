@@ -17,6 +17,7 @@ import {
 	fetchFranchisesPage,
 	fetchMediaCatalogContext,
 	fetchWork,
+	fetchWorkItemsPage,
 	fetchWorks,
 	fetchWorksPage,
 	type MediaCatalogContext,
@@ -71,6 +72,17 @@ export function useWorksInfinite(kind: WorkKind, tagIDs: number[] = []) {
 		queryKey: ["works", kind, tagIDs.join(","), "infinite"],
 		queryFn: ({ pageParam }) =>
 			fetchWorksPage(kind, tagIDs, undefined, pageParam),
+		initialPageParam: 0,
+		getNextPageParam: nextPageParam,
+	});
+}
+
+export function useWorkItemsInfinite(workID: number, enabled = true) {
+	return useInfiniteQuery({
+		queryKey: ["works", workID, "items", "infinite"],
+		queryFn: ({ pageParam }) =>
+			fetchWorkItemsPage(workID, undefined, 50, pageParam),
+		enabled: enabled && workID > 0,
 		initialPageParam: 0,
 		getNextPageParam: nextPageParam,
 	});

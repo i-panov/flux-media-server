@@ -14,6 +14,7 @@ import {
 	fetchFranchisesPage,
 	fetchMediaCatalogContext,
 	fetchWork,
+	fetchWorkItemsPage,
 	fetchWorksPage,
 	removeEpisode,
 	removeFilm,
@@ -65,6 +66,20 @@ export function useWorksInfinite(kind?: WorkKind, tagIDs: number[] = []) {
 		queryKey: ["works", kind ?? "all", tagIDs.join(","), "infinite"],
 		queryFn: ({ pageParam }) =>
 			fetchWorksPage(kind, tagIDs, undefined, pageParam),
+		initialPageParam: 0,
+		getNextPageParam: (lastPage) =>
+			lastPage.offset + lastPage.items.length < lastPage.total
+				? lastPage.offset + lastPage.items.length
+				: undefined,
+	});
+}
+
+export function useWorkItemsInfinite(workID: number, enabled = true) {
+	return useInfiniteQuery({
+		queryKey: ["works", workID, "items", "infinite"],
+		queryFn: ({ pageParam }) =>
+			fetchWorkItemsPage(workID, undefined, 50, pageParam),
+		enabled: enabled && workID > 0,
 		initialPageParam: 0,
 		getNextPageParam: (lastPage) =>
 			lastPage.offset + lastPage.items.length < lastPage.total

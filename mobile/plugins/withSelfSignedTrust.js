@@ -8,16 +8,54 @@ const { withAndroidManifest, withDangerousMod } = require("@expo/config-plugins"
 // network-security-config к приложению. Пользователь один раз ставит
 // сертификат сервера как CA (Настройки → Безопасность → Шифрование).
 // Плагин намеренно НЕ отключает проверку сертификатов целиком.
-const NETWORK_SECURITY_CONFIG = `<?xml version="1.0" encoding="utf-8"?>
+// Доверяем user-CA только для локальных адресов и явно заданного сервера
+// (EXPO_PUBLIC_API_BASE / FLUX_TRUSTED_SELF_SIGNED_HOSTS): глобальный
+// user-CA в base-config доверял бы любому установленному CA для всех
+// доменов. Android domain-config не поддерживает CIDR, поэтому для
+// произвольного LAN-IP с самоподписанным сертификатом укажите его в env.
+function trustedHosts() {
+	const hosts = new Set(["localhost", "10.0.2.2"]);
+	const extra = process.env.FLUX_TRUSTED_SELF_SIGNED_HOSTS ?? "";
+	for (const raw of extra.split(",")) {
+		const host = raw.trim();
+		if (host !== "") hosts.add(host);
+	}
+	const base = process.env.EXPO_PUBLIC_API_BASE ?? "";
+	if (base !== "") {
+		try {
+			const { hostname } = new URL(base);
+			if (hostname !== "") hosts.add(hostname);
+		} catch {
+			// Некорректный env не должен ломать prebuild.
+		}
+	}
+	return [...hosts];
+}
+
+function networkSecurityConfig() {
+	const domains = trustedHosts()
+		.map(
+			(host) => `        <domain includeSubdomains="true">${host}</domain>`,
+		)
+		.join("\n");
+	return `<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
-            <certificates src="user" />
         </trust-anchors>
     </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+${domains}
+        <domain includeSubdomains="true">local</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </domain-config>
 </network-security-config>
 `;
+}
 
 module.exports = function withSelfSignedTrust(config) {
 	const withManifest = withAndroidManifest(config, (cfg) => {
@@ -44,7 +82,7 @@ module.exports = function withSelfSignedTrust(config) {
 			fs.mkdirSync(dir, { recursive: true });
 			fs.writeFileSync(
 				path.join(dir, "network_security_config.xml"),
-				NETWORK_SECURITY_CONFIG,
+				networkSecurityConfig(),
 			);
 			return cfg;
 		},

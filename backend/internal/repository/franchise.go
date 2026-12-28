@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"flux/internal/models"
 
@@ -27,9 +28,21 @@ func NewFranchiseRepository(db *gorm.DB) *FranchiseStore {
 }
 
 func (r *FranchiseStore) Create(ctx context.Context, franchise *models.Franchise) error {
-	if franchise.Name == "" {
+	name := strings.TrimSpace(franchise.Name)
+	if name == "" {
 		return ErrFranchiseNameRequired
 	}
+	if len([]rune(name)) > maxCatalogTitleLen {
+		return ErrCatalogFieldInvalid
+	}
+	if err := validateCatalogDescription(franchise.Description); err != nil {
+		return err
+	}
+	cover, err := normalizeCatalogURL(franchise.CoverURL)
+	if err != nil {
+		return err
+	}
+	franchise.Name, franchise.CoverURL = name, cover
 	return r.db.WithContext(ctx).Create(franchise).Error
 }
 
@@ -87,6 +100,15 @@ func (r *FranchiseStore) Get(ctx context.Context, id uint) (*models.Franchise, e
 		return nil, err
 	}
 	row.Tags = tags
+	kept := row.Entries[:0]
+	for i := range row.Entries {
+		// Медиа в корзине (Preload скрывает soft-deleted) не показываем.
+		if row.Entries[i].MediaID != nil && row.Entries[i].Media == nil {
+			continue
+		}
+		kept = append(kept, row.Entries[i])
+	}
+	row.Entries = kept
 	return &row, nil
 }
 
@@ -105,16 +127,27 @@ func (r *FranchiseStore) GetEntry(ctx context.Context, id uint) (*models.Franchi
 func (r *FranchiseStore) Update(ctx context.Context, id uint, patch FranchisePatch) (*models.Franchise, error) {
 	updates := map[string]any{}
 	if patch.Name != nil {
-		if *patch.Name == "" {
+		name := strings.TrimSpace(*patch.Name)
+		if name == "" {
 			return nil, ErrFranchiseNameRequired
 		}
-		updates["name"] = *patch.Name
+		if len([]rune(name)) > maxCatalogTitleLen {
+			return nil, ErrCatalogFieldInvalid
+		}
+		updates["name"] = name
 	}
 	if patch.Description != nil {
+		if err := validateCatalogDescription(*patch.Description); err != nil {
+			return nil, err
+		}
 		updates["description"] = *patch.Description
 	}
 	if patch.CoverURL != nil {
-		updates["cover_url"] = *patch.CoverURL
+		cover, err := normalizeCatalogURL(*patch.CoverURL)
+		if err != nil {
+			return nil, err
+		}
+		updates["cover_url"] = cover
 	}
 	if len(updates) > 0 {
 		if err := r.db.WithContext(ctx).Model(&models.Franchise{}).Where("id = ?", id).

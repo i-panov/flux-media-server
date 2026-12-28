@@ -31,7 +31,8 @@ function firstParam(value: string | string[] | undefined): string {
 	return Array.isArray(value) ? (value[0] ?? "") : "";
 }
 
-export default function ActivateScreen() {
+export default // eslint-disable-next-line max-lines-per-function -- экран подтверждения устройства с QR/кодом и диалогами.
+function ActivateScreen() {
 	useLanguage();
 	const { colors, radii, spacing } = useTheme();
 	const params = useLocalSearchParams<{ code?: string | string[] }>();
@@ -111,6 +112,7 @@ export default function ActivateScreen() {
 					{t("auth.activateLoginFirst")}
 				</Text>
 				<Pressable
+					accessibilityRole="button"
 					style={[styles.button, { backgroundColor: colors.accent }]}
 					onPress={() => router.replace("/login")}
 				>
@@ -135,6 +137,7 @@ export default function ActivateScreen() {
 						{t("auth.activateSuccess")}
 					</Text>
 					<Pressable
+						accessibilityRole="button"
 						style={[styles.button, { backgroundColor: colors.accent }]}
 						onPress={() => router.replace("/")}
 					>
@@ -183,6 +186,7 @@ export default function ActivateScreen() {
 								{t("auth.activateDeviceHint")}
 							</Text>
 							<Pressable
+								accessibilityRole="button"
 								disabled={loading || inspectedCode !== codeDigits}
 								style={[
 									styles.button,
@@ -202,6 +206,7 @@ export default function ActivateScreen() {
 					)}
 					{!isTV && (
 						<Pressable
+							accessibilityRole="button"
 							style={[
 								styles.button,
 								{ borderColor: colors.accent, borderWidth: 1 },
@@ -215,6 +220,7 @@ export default function ActivateScreen() {
 						</Pressable>
 					)}
 					<Pressable
+						accessibilityRole="button"
 						disabled={loading}
 						style={[styles.button, { backgroundColor: colors.accent }]}
 						onPress={() => void inspect(code)}

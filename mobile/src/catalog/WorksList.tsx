@@ -38,7 +38,10 @@ export function WorksList({
 	}
 	if (works.isError) {
 		return (
-			<Pressable onPress={() => void works.refetch()}>
+			<Pressable
+				accessibilityRole="button"
+				onPress={() => void works.refetch()}
+			>
 				<Text style={{ color: colors.danger }}>
 					{t("catalog.loadError")} · {t("common.retry")}
 				</Text>

@@ -6,15 +6,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// RunV5 — висящие source_media_id. Работа с таблицей metadata
-// (1:1, external_id) убрана вместе с моделью: таблица больше не
-// используется кодом. В старых базах она остаётся пустым балластом —
-// удалять её нельзя: внешний ключ media.metadata_id (созданный AutoMigrate
-// в старых версиях) после DROP TABLE ломает INSERT INTO media.
-func RunV5(db *gorm.DB) error {
-	return runVersion(db, 5, v5)
-}
-
 func v5(tx *gorm.DB) error {
 	if ok, err := tableExists(tx, "media"); err != nil {
 		return fmt.Errorf("check media for v5: %w", err)

@@ -59,6 +59,7 @@ Backend — слой, владеющий данными и отдающий API 
 - SendFile экранирует путь (`EscapedPath`) во всех точках; upload — потоковый multipart с проверкой `media_type` по расширению.
 - AuthMiddleware проверяет живой `sid` (TTL-кэш 10 с), Refresh различает 401/500 и идемпотентно ротирует токен в окне перекрытия; OTP-lockout снимается перевыпуском, pepper выводится из jwt_secret.
 - ffmpeg ограничен `-protocol_whitelist file`, ошибки Direct не ретраятся, краш после Create распознаётся как свой media_id; lyrics/теги/коллекции/сортировки закрыты по P3.
+- Второй проход: `/works/:id/items` с пагинацией, batched-загрузка сезонов и скрытие медиа в корзине; валидация каталога; RunV*/runVersion удалены; `OriginalsStatus` без N+1; очереди различают 404/500; health отдаёт `max_upload_size`; publish-резерв upload держится до Media; request-code шлёт SMTP асинхронно.
 
 ## Related Concepts
 

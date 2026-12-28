@@ -177,8 +177,6 @@ type CollectionRepository interface {
 	// FindByUser — страница коллекций пользователя (limit/offset) и их общее число.
 	FindByUser(ctx context.Context, userID uint, limit, offset int) ([]models.Collection, int64, error)
 	FindByID(ctx context.Context, id uint) (*models.Collection, error)
-	// FindChildren возвращает непосредственных детей коллекции.
-	FindChildren(ctx context.Context, id uint) ([]models.Collection, error)
 	Create(ctx context.Context, collection *models.Collection) error
 	// CreateWithParent создаёт коллекцию сразу под родителем в одной
 	// транзакции (без сироты при отказе проверок).
@@ -203,21 +201,12 @@ type CollectionRepository interface {
 	FindTrashedCollection(ctx context.Context, userID, id uint) (*models.Collection, error)
 	// SubtreeStats — живые счётчики поддерева для confirm-диалога.
 	SubtreeStats(ctx context.Context, id uint) (collections int64, items int64, err error)
-	// SetParent переносит коллекцию под нового родителя (nil = в корень)
-	// с проверкой циклов и владения внутри одной транзакции.
-	SetParent(ctx context.Context, id uint, parentID *uint) error
-	// IsDescendant проверяет, лежит ли descendantID в поддереве ancestorID
-	// (защита от циклов при переносе).
-	IsDescendant(ctx context.Context, ancestorID, descendantID uint) (bool, error)
 }
 
 // CollectionItemRepository defines data access methods for CollectionItem entities.
 type CollectionItemRepository interface {
-	FindByCollection(ctx context.Context, collectionID uint) ([]models.CollectionItem, error)
-	FindByCollectionAndMedia(ctx context.Context, collectionID, mediaID uint) (*models.CollectionItem, error)
 	// FindMediaByCollection — страница медиа коллекции (limit/offset) и их общее число.
 	FindMediaByCollection(ctx context.Context, collectionID uint, limit, offset int) ([]models.Media, int64, error)
-	Add(ctx context.Context, item *models.CollectionItem) error
 	// AddItemAtomic добавляет элемент и присваивает позицию MAX(position)+1
 	// в одной транзакции. Дубликат (collection_id, media_id) возвращается
 	// как ErrDuplicateItem.
@@ -232,7 +221,6 @@ type CollectionItemRepository interface {
 	// Remove удаляет элемент из коллекции и возвращает число затронутых
 	// строк: 0 — элемента в коллекции не было.
 	Remove(ctx context.Context, collectionID, mediaID uint) (int64, error)
-	MaxPosition(ctx context.Context, collectionID uint) (int, error)
 }
 
 // LyricsRepository defines data access methods for Lyrics entities.
@@ -277,6 +265,7 @@ type TranscodeTaskRepository interface {
 	// не даёт прогрессу/финалу затоптать чужой terminal-статус.
 	UpdateIfStatus(ctx context.Context, task *models.TranscodeTask, allowed ...string) (bool, error)
 	FindLatestBySourcePath(ctx context.Context, sourcePath string) (*models.TranscodeTask, error)
+	FindLatestBySourcePaths(ctx context.Context, sourcePaths []string) (map[string]models.TranscodeTask, error)
 	FindActiveBySourceHash(ctx context.Context, hash string, active ...string) (*models.TranscodeTask, error)
 	// ClaimNextQueued атомарно забирает старейшее queued-задание.
 	// Нет заданий — gorm.ErrRecordNotFound (как и проигрыш гонки).

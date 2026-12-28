@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"flux/internal/metadata"
+	"flux/internal/middleware"
 	"flux/internal/models"
 	"flux/internal/repository"
 	"flux/internal/response"
@@ -61,12 +62,39 @@ func (h *CatalogHandler) GetMediaContext(c *fiber.Ctx) error {
 	return response.OK(c, result)
 }
 
+func (h *CatalogHandler) ListWorkItems(c *fiber.Ctx) error {
+	workID, err := parseIDParam(c, "id")
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "Invalid work ID")
+	}
+	var seasonID *uint
+	if raw := strings.TrimSpace(c.Query("season_id")); raw != "" {
+		id, err := strconv.ParseUint(raw, 10, 32)
+		if err != nil || id == 0 {
+			return response.Error(c, fiber.StatusBadRequest, "Invalid season_id")
+		}
+		parsed := uint(id)
+		seasonID = &parsed
+	}
+	limit, offset := response.ClampPage(c.QueryInt("limit", defaultPageSize), c.QueryInt("offset", 0), defaultPageSize)
+	items, total, err := h.works.ItemsPage(c.UserContext(), workID, seasonID, limit, offset)
+	if err != nil {
+		return h.mapError(c, err)
+	}
+	return response.Paginated(c, items, total, limit, offset)
+}
+
 func (h *CatalogHandler) GetWork(c *fiber.Ctx) error {
 	id, err := parseIDParam(c, "id")
 	if err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid work ID")
 	}
-	work, err := h.works.Get(c.UserContext(), id)
+	var work *models.Work
+	if isAdmin, known := middleware.GetIsAdmin(c); !known || isAdmin {
+		work, err = h.works.Get(c.UserContext(), id)
+	} else {
+		work, err = h.works.GetMetadata(c.UserContext(), id)
+	}
 	if err != nil {
 		return h.mapError(c, err)
 	}
@@ -504,7 +532,8 @@ func (h *CatalogHandler) mapError(c *fiber.Ctx, err error) error {
 		errors.Is(err, repository.ErrFranchiseEntryTarget),
 		errors.Is(err, repository.ErrFranchiseWorkInvalid),
 		errors.Is(err, repository.ErrFranchiseMediaInvalid),
-		errors.Is(err, repository.ErrFranchiseNameRequired):
+		errors.Is(err, repository.ErrFranchiseNameRequired),
+		errors.Is(err, repository.ErrCatalogFieldInvalid):
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	default:
 		log.Printf("Catalog: %v", err)

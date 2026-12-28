@@ -73,6 +73,7 @@ export function OriginalsPanel() {
 						{t("admin.originals.views", { count: row.views })}
 					</Text>
 					<Pressable
+						accessibilityRole="button"
 						testID={`admin-original-delete-${row.name}`}
 						onPress={() =>
 							Alert.alert(deleteLabel, row.name, [
@@ -98,6 +99,7 @@ export function OriginalsPanel() {
 			))}
 			{originals.hasNextPage && (
 				<Pressable
+					accessibilityRole="button"
 					testID="admin-originals-more"
 					disabled={originals.isFetchingNextPage}
 					onPress={() => void originals.fetchNextPage()}

@@ -42,6 +42,7 @@ export function ReorderModal({
 	}: RenderItemParams<ReorderRow>) => (
 		<ScaleDecorator>
 			<Pressable
+				accessibilityRole="button"
 				onLongPress={drag}
 				disabled={isActive}
 				style={{
@@ -89,12 +90,13 @@ export function ReorderModal({
 							gap: spacing.md,
 						}}
 					>
-						<Pressable onPress={onClose}>
+						<Pressable accessibilityRole="button" onPress={onClose}>
 							<Text style={{ color: colors.textMuted }}>
 								{t("common.cancel")}
 							</Text>
 						</Pressable>
 						<Pressable
+							accessibilityRole="button"
 							onPress={() => {
 								onSave(items.map((item) => item.id));
 								onClose();

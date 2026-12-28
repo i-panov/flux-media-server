@@ -10,7 +10,11 @@ import {
 import { Link } from "@tanstack/react-router";
 import { Clapperboard } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useWork } from "../../api/catalog";
+import {
+	type CatalogSeason,
+	useWork,
+	useWorkItemsInfinite,
+} from "../../api/catalog";
 import { EmptyState } from "../../components/EmptyState";
 import { formatDuration } from "../../core/format";
 import { clickFirstLink, useTVFocusable } from "../tv/tvFocus";
@@ -54,6 +58,16 @@ function EpisodeLink({
 export function SeriesDetailPage({ id }: { id: number }) {
 	const { t } = useTranslation();
 	const work = useWork(id);
+	const hasInlineData =
+		work.data !== undefined &&
+		((work.data.items ?? []).length > 0 ||
+			(work.data.seasons ?? []).some(
+				(season) => (season.items ?? []).length > 0,
+			));
+	const paged = useWorkItemsInfinite(
+		id,
+		work.data !== undefined && !hasInlineData,
+	);
 	const { targetRef: tvRef, tvMode } = useTVFocusable<HTMLDivElement>(
 		`series-detail-page-${id}`,
 	);
@@ -91,6 +105,12 @@ export function SeriesDetailPage({ id }: { id: number }) {
 	}
 
 	const data = work.data;
+	const pagedItems = paged.data?.pages.flatMap((page) => page.items) ?? [];
+	const filmItems = hasInlineData ? (data.items ?? []) : pagedItems;
+	const seasonItems = (season: CatalogSeason) =>
+		hasInlineData
+			? (season.items ?? [])
+			: pagedItems.filter((item) => item.season_id === season.id);
 	const titleOf = (title: string | undefined, fallbackID: number) =>
 		title?.trim() || `#${fallbackID}`;
 	return (
@@ -106,7 +126,7 @@ export function SeriesDetailPage({ id }: { id: number }) {
 			</Title>
 			{data.description && <Text c="dimmed">{data.description}</Text>}
 			{data.kind === "film_series" ? (
-				(data.items ?? []).length === 0 ? (
+				filmItems.length === 0 && !paged.hasNextPage ? (
 					<EmptyState
 						compact
 						icon={Clapperboard}
@@ -116,7 +136,7 @@ export function SeriesDetailPage({ id }: { id: number }) {
 					/>
 				) : (
 					<Stack gap="xs">
-						{data.items?.map((item) => (
+						{filmItems.map((item) => (
 							<EpisodeLink
 								key={item.id}
 								mediaId={item.media_id}
@@ -141,7 +161,7 @@ export function SeriesDetailPage({ id }: { id: number }) {
 							{season.title ||
 								t("catalog.season", { number: season.season_number })}
 						</Title>
-						{(season.items ?? []).length === 0 ? (
+						{seasonItems(season).length === 0 && !paged.hasNextPage ? (
 							<EmptyState
 								compact
 								icon={Clapperboard}
@@ -149,7 +169,7 @@ export function SeriesDetailPage({ id }: { id: number }) {
 							/>
 						) : (
 							<Stack gap="xs">
-								{season.items?.map((item) => (
+								{seasonItems(season).map((item) => (
 									<EpisodeLink
 										key={item.id}
 										mediaId={item.media_id}
@@ -166,6 +186,15 @@ export function SeriesDetailPage({ id }: { id: number }) {
 						)}
 					</Stack>
 				))
+			)}
+			{paged.hasNextPage && (
+				<Button
+					variant="light"
+					loading={paged.isFetchingNextPage}
+					onClick={() => void paged.fetchNextPage()}
+				>
+					{t("video.loadMore")}
+				</Button>
 			)}
 			<WorkAdminPanel work={data} />
 		</Stack>

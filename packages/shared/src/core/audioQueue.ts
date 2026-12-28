@@ -185,12 +185,26 @@ export function pickPreviousIndex(
 		shuffle: boolean;
 		repeat: RepeatMode;
 		random?: () => number;
+		/** История воспроизведения (последние индексы): «назад» идёт по ней. */
+		history?: readonly number[];
 	},
 ): number | null {
 	if (state.items.length === 0) {
 		return null;
 	}
 	if (options.shuffle && state.items.length > 1) {
+		const history = options.history ?? [];
+		for (let i = history.length - 1; i >= 0; i -= 1) {
+			const candidate = history[i];
+			if (
+				candidate !== undefined &&
+				candidate >= 0 &&
+				candidate < state.items.length &&
+				candidate !== state.index
+			) {
+				return candidate;
+			}
+		}
 		const random = options.random ?? Math.random;
 		const pool: number[] = [];
 		for (let index = 0; index < state.items.length; index += 1) {

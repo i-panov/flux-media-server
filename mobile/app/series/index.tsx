@@ -38,14 +38,20 @@ function SeriesContent() {
 			) : (
 				<>
 					{series.isError && (
-						<Pressable onPress={() => void series.refetch()}>
+						<Pressable
+							accessibilityRole="button"
+							onPress={() => void series.refetch()}
+						>
 							<Text style={{ color: colors.danger }}>
 								{t("catalog.loadError")} · {t("common.retry")}
 							</Text>
 						</Pressable>
 					)}
 					{films.isError && (
-						<Pressable onPress={() => void films.refetch()}>
+						<Pressable
+							accessibilityRole="button"
+							onPress={() => void films.refetch()}
+						>
 							<Text style={{ color: colors.danger }}>
 								{t("catalog.loadError")} · {t("common.retry")}
 							</Text>

@@ -6,14 +6,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// RunV15 — обнуляет clip_source_media_id, ссылающиеся на удалённые медиа.
-// Колонка появилась раньше защиты на уровне БД, поэтому в существующих
-// базах могла остаться висящая ссылка. Триггеры media_clip_source_*
-// (те же, что у source_media_id) создаёт AutoMigrate — здесь только данные.
-func RunV15(db *gorm.DB) error {
-	return runVersion(db, 15, v15)
-}
-
 func v15(tx *gorm.DB) error {
 	// На свежей БД таблицы media ещё нет: миграция идёт до AutoMigrate.
 	hasColumn, err := tableHasColumn(tx, "media", "clip_source_media_id")

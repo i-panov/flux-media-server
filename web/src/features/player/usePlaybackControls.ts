@@ -13,11 +13,35 @@ import {
 	shiftPlayedIndices,
 	startQueue,
 } from "@flux/shared";
-import { type RefObject, useCallback, useState } from "react";
+import { type RefObject, useCallback, useRef, useState } from "react";
 import type { Media } from "../../core/media";
 import type { useMediaProgress } from "../media/useMediaProgress";
 import { playAudio } from "./audioPlayback";
 import { clearPersistedQueue } from "./playerPersistence";
+
+const MAX_HISTORY = 50;
+
+function pushHistory(history: number[], index: number): void {
+	history.push(index);
+	if (history.length > MAX_HISTORY) {
+		history.shift();
+	}
+}
+
+function popHistory(history: number[], state: AudioQueueState): number | null {
+	while (history.length > 0) {
+		const candidate = history.pop();
+		if (
+			candidate !== undefined &&
+			candidate >= 0 &&
+			candidate < state.items.length &&
+			candidate !== state.index
+		) {
+			return candidate;
+		}
+	}
+	return null;
+}
 
 type Progress = Pick<ReturnType<typeof useMediaProgress>, "handlePause">;
 
@@ -37,6 +61,7 @@ function useQueueMove(
 // Кнопки транспорта: очередь, воспроизведение, громкость и режимы.
 // Провайдер отвечает за элемент и эффекты, а вся механика — здесь,
 // чтобы компонент оставался в лимите размера.
+// eslint-disable-next-line max-lines-per-function -- очередь, транспорт и история shuffle в одном контроллере.
 export function usePlaybackControls({
 	queueState,
 	setQueueState,
@@ -76,6 +101,7 @@ export function usePlaybackControls({
 	const [played, setPlayed] = useState<ReadonlySet<number>>(
 		() => initialPlayed ?? new Set([queueState.index]),
 	);
+	const historyRef = useRef<number[]>([]);
 
 	const playQueue = useCallback(
 		(items: Media[], startIndex = 0) => {
@@ -85,6 +111,7 @@ export function usePlaybackControls({
 			const nextState = startQueue(items, startIndex);
 			shouldPlayRef.current = true;
 			setError(null);
+			historyRef.current = [];
 			setQueueState(nextState);
 			setPlayed(new Set([nextState.index]));
 			const element = audioRef.current;
@@ -125,7 +152,7 @@ export function usePlaybackControls({
 		}
 	}, [audioRef, current, onPlayError, progress, setError, shouldPlayRef]);
 
-	const select = useCallback(
+	const selectRaw = useCallback(
 		(nextIndex: number) => {
 			if (nextIndex < 0 || nextIndex >= queue.length) {
 				return;
@@ -136,6 +163,15 @@ export function usePlaybackControls({
 			setQueueState((prev) => selectIndex(prev, nextIndex));
 		},
 		[queue.length, setError, setQueueState, shouldPlayRef],
+	);
+	const select = useCallback(
+		(nextIndex: number) => {
+			if (nextIndex !== queueState.index) {
+				pushHistory(historyRef.current, queueState.index);
+			}
+			selectRaw(nextIndex);
+		},
+		[queueState.index, selectRaw],
 	);
 
 	const next = useCallback(() => {
@@ -156,14 +192,15 @@ export function usePlaybackControls({
 		} else {
 			setPlayed((prev) => new Set(prev).add(target));
 		}
-		select(target);
+		pushHistory(historyRef.current, queueState.index);
+		selectRaw(target);
 	}, [
 		audioRef,
 		played,
 		progress,
 		queueState,
 		repeat,
-		select,
+		selectRaw,
 		shouldPlayRef,
 		shuffle,
 	]);
@@ -175,12 +212,19 @@ export function usePlaybackControls({
 			markTime(0);
 			return;
 		}
-		const target = pickPreviousIndex(queueState, { shuffle, repeat });
+		let target = popHistory(historyRef.current, queueState);
+		if (target === null) {
+			target = pickPreviousIndex(queueState, {
+				shuffle,
+				repeat,
+				history: historyRef.current,
+			});
+		}
 		if (target === null) {
 			return;
 		}
-		select(target);
-	}, [audioRef, markTime, queueState, repeat, select, shuffle]);
+		selectRaw(target);
+	}, [audioRef, markTime, queueState, repeat, selectRaw, shuffle]);
 
 	const seek = useCallback(
 		(seconds: number) => {
@@ -216,6 +260,7 @@ export function usePlaybackControls({
 		setQueueState(emptyQueue);
 		setPlaying(false);
 		setError(null);
+		historyRef.current = [];
 		setPlayed(new Set());
 		clearPersistedQueue();
 	}, [audioRef, setError, setPlaying, setQueueState, shouldPlayRef]);

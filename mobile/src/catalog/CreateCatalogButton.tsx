@@ -73,7 +73,10 @@ export function CreateCatalogButton({ mode }: { mode: "work" | "franchise" }) {
 						</Text>
 						{mode === "work" && (
 							<View style={{ flexDirection: "row", gap: spacing.md }}>
-								<Pressable onPress={() => setKind("series")}>
+								<Pressable
+									accessibilityRole="button"
+									onPress={() => setKind("series")}
+								>
 									<Text
 										style={{
 											color:
@@ -83,7 +86,10 @@ export function CreateCatalogButton({ mode }: { mode: "work" | "franchise" }) {
 										{t("catalog.seriesOne")}
 									</Text>
 								</Pressable>
-								<Pressable onPress={() => setKind("film_series")}>
+								<Pressable
+									accessibilityRole="button"
+									onPress={() => setKind("film_series")}
+								>
 									<Text
 										style={{
 											color:
@@ -115,6 +121,7 @@ export function CreateCatalogButton({ mode }: { mode: "work" | "franchise" }) {
 						/>
 						{error && <Text style={{ color: colors.danger }}>{error}</Text>}
 						<Pressable
+							accessibilityRole="button"
 							disabled={value.trim() === ""}
 							onPress={() => void submit()}
 						>
@@ -127,7 +134,10 @@ export function CreateCatalogButton({ mode }: { mode: "work" | "franchise" }) {
 								{t("common.create")}
 							</Text>
 						</Pressable>
-						<Pressable onPress={() => setOpen(false)}>
+						<Pressable
+							accessibilityRole="button"
+							onPress={() => setOpen(false)}
+						>
 							<Text style={{ color: colors.textMuted }}>
 								{t("common.cancel")}
 							</Text>
