@@ -313,11 +313,12 @@ test("видео: 401 потока и деталей чинится повтор
 		.toBeGreaterThanOrEqual(2);
 });
 
-test("видео: ошибка дорожки ведёт к перемонтированию плеера", async ({
+test("видео: ошибка дорожки перемонтирует дорожку, а не плеер", async ({
 	page,
 }) => {
 	await stubAuthedSession(page);
 	let streamHits = 0;
+	let mediaHits = 0;
 	await page.route(
 		(url) => url.pathname === "/api/media",
 		(route) =>
@@ -329,12 +330,14 @@ test("видео: ошибка дорожки ведёт к перемонтир
 	);
 	await page.route(
 		(url) => url.pathname === "/api/media/1",
-		(route) =>
-			route.fulfill({
+		(route) => {
+			mediaHits += 1;
+			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({ data: videoItem(1, "Первый фильм") }),
-			}),
+			});
+		},
 	);
 	await page.route(
 		(url) => url.pathname === "/api/media/1/subs",
@@ -377,16 +380,21 @@ test("видео: ошибка дорожки ведёт к перемонтир
 		if (track === null) {
 			return false;
 		}
+		track.setAttribute("data-stale", "1");
 		track.dispatchEvent(new Event("error"));
 		return true;
 	});
 	expect(dispatched).toBe(true);
 
-	// Ошибка дорожки прошла SubTrack → зонд → remount: поток запрошен
-	// заново уже новым элементом video.
+	// Ошибка дорожки прошла SubTrack → зонд: запрос /api/media/1 обновляет
+	// сессию, после чего <track> монтируется заново по nonce, а <video>
+	// остаётся тем же — поток не запрашивается повторно.
 	await expect
-		.poll(() => streamHits, { timeout: 15_000 })
+		.poll(() => mediaHits, { timeout: 15_000 })
 		.toBeGreaterThanOrEqual(2);
+	await expect(page.locator("track")).toHaveCount(1);
+	await expect(page.locator("track[data-stale]")).toHaveCount(0);
+	expect(streamHits).toBe(1);
 });
 
 test("видео: ошибка догрузки не скрывает загруженный список", async ({

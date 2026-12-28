@@ -64,7 +64,7 @@ backend-lint-install: ## Install golangci-lint
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 
 backend-vulncheck: ## Scan stdlib и зависимости на известные CVE (достижимые уязвимости)
-	cd backend && $(GO) run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+	cd backend && $(GO) run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 deslop-install: ## Install deslop-please architectural linter (pinned, cf. backend-lint-install)
 	cargo install deslop-please --version 0.2.0
