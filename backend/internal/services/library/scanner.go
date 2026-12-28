@@ -984,7 +984,7 @@ func DetermineMediaType(filePath string) models.MediaType {
 	data, err := ffprobe.ProbeURL(ctx, filePath)
 	if err != nil {
 		// Fallback to extension-based detection.
-		log.Printf("DetermineMediaType: ffprobe %s: %v, using extension fallback", filePath, err)
+		log.Printf("DetermineMediaType: ffprobe %q: %q, using extension fallback", filePath, err)
 		return determineMediaTypeByExt(filePath)
 	}
 

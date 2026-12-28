@@ -142,7 +142,7 @@ func (h *UploadHandler) Upload(c *fiber.Ctx) error {
 	if _, err := os.Stat(dstPath); err == nil {
 		existing, err := h.mediaRepo.FindByPathBasic(c.UserContext(), dstPath)
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-			log.Printf("upload: FindByPath %s: %v", dstPath, err)
+			log.Printf("upload: FindByPath %q: %q", dstPath, err)
 			return response.Error(c, fiber.StatusInternalServerError, "Failed to check file")
 		}
 		if err == nil && existing != nil && existing.ID != 0 {
@@ -157,7 +157,7 @@ func (h *UploadHandler) Upload(c *fiber.Ctx) error {
 	// друг друга и не удаляют файл активного задания.
 	savedPath, release, saveErr := publishTempExclusive(src.tmpPath, destPath, filename)
 	if saveErr != nil {
-		log.Printf("upload: save file: %v", saveErr)
+		log.Printf("upload: save file: %q", saveErr)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to save file")
 	}
 	var releaseOnce sync.Once
@@ -179,7 +179,7 @@ func (h *UploadHandler) Upload(c *fiber.Ctx) error {
 		releasePath()
 		log.Printf("upload: enqueue: %v", err)
 		if rmErr := os.Remove(dstPath); rmErr != nil {
-			log.Printf("upload: remove orphaned file %s: %v", dstPath, rmErr)
+			log.Printf("upload: remove orphaned file %q: %q", dstPath, rmErr)
 		}
 		if errors.Is(err, services.ErrUploadQueueFull) {
 			return response.Error(c, fiber.StatusTooManyRequests, "Upload queue is full")
@@ -376,7 +376,7 @@ func (h *UploadHandler) uploadVideoStaged(c *fiber.Ctx, src *uploadSource, filen
 		if errors.Is(err, services.ErrDestinationExists) {
 			return response.Error(c, fiber.StatusConflict, "Too many files with this name, rename and retry")
 		}
-		log.Printf("upload: save file: %v", err)
+		log.Printf("upload: save file: %q", err)
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to save file")
 	}
 	defer release()
@@ -386,7 +386,7 @@ func (h *UploadHandler) uploadVideoStaged(c *fiber.Ctx, src *uploadSource, filen
 	if err != nil {
 		log.Printf("upload: enqueue transcode: %v", err)
 		if rmErr := os.Remove(dstPath); rmErr != nil {
-			log.Printf("upload: remove orphaned file %s: %v", dstPath, rmErr)
+			log.Printf("upload: remove orphaned file %q: %q", dstPath, rmErr)
 		}
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to queue file")
 	}

@@ -139,7 +139,7 @@ func AuthMiddleware(jwtService services.JWTService, users repository.UserReposit
 				var err error
 				alive, err = checker.HasActiveDeviceSession(c.UserContext(), user.ID, claims.SessionID)
 				if err != nil {
-					log.Printf("Auth: check session %d/%s: %v", user.ID, claims.SessionID, err)
+					log.Printf("Auth: check session %d/%q: %q", user.ID, claims.SessionID, err)
 					return response.Error(c, fiber.StatusInternalServerError, "Internal server error")
 				}
 				cacheMu.Lock()
