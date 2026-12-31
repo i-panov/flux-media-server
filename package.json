@@ -34,13 +34,19 @@
 			"nanoid": "5.1.16"
 		},
 		"workbox-build": {
-			"glob": "14.0.6"
+			"glob": {
+				".": "14.0.6",
+				"minimatch": "11.0.25"
+			}
 		},
 		"@react-native-tvos/config-tv": {
-			"glob": "14.0.6"
+			"glob": {
+				".": "14.0.6",
+				"minimatch": "11.0.25"
+			}
 		},
 		"@expo/fingerprint": {
-			"minimatch": "11.0.12"
+			"minimatch": "11.0.25"
 		},
 		"get-uri": {
 			"basic-ftp": "6.2.6"
