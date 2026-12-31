@@ -18,7 +18,7 @@ require (
 	github.com/mattn/go-sqlite3 v1.14.55
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/stretchr/testify v1.12.1
-	github.com/valyala/fasthttp v1.84.0
+	github.com/valyala/fasthttp v1.85.0
 	gopkg.in/vansante/go-ffprobe.v2 v2.3.1
 	gopkg.in/yaml.v3 v3.0.1
 	gorm.io/driver/sqlite v1.6.0
