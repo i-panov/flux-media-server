@@ -35,14 +35,14 @@
 		},
 		"workbox-build": {
 			"glob": {
-				".": "14.0.6",
-				"minimatch": "11.0.25"
+				".": "15.0.14",
+				"minimatch": "11.0.33"
 			}
 		},
 		"@react-native-tvos/config-tv": {
 			"glob": {
-				".": "14.0.6",
-				"minimatch": "11.0.25"
+				".": "15.0.14",
+				"minimatch": "11.0.33"
 			}
 		},
 		"@expo/fingerprint": {
